@@ -206,8 +206,9 @@ class PrognosisAndPassTests(Base):
         self.assertContains(response, "Überraschung!")
 
     def test_noxt_pass_badges_only_with_the_kickerliga(self):
-        self.assertNotIn("double_agent", {b.key for b in g.all_badges([])})
         original = apps.is_installed
+        with mock.patch.object(apps, "is_installed", lambda name: name != "kicker" and original(name)):
+            self.assertNotIn("double_agent", {b.key for b in g.all_badges([])})
         with mock.patch.object(apps, "is_installed", lambda name: name == "kicker" or original(name)), \
                 mock.patch("quizliga.services.noxt_pass.kicker_weeks",
                            lambda ids: {(self.users["anna"].pk, 2026, 1)}), \
