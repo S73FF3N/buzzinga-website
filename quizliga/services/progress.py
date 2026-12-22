@@ -102,23 +102,34 @@ class Replay:
         self.category_plays = Counter()
         self.quiz_stars = defaultdict(list)
         self.showered = set()
+        self.loved_paid = set()
+        self.hosted = set()                    # results whose hosting counted (vouched for)
+        self.week_elements = Counter()
 
     # -- entries --------------------------------------------------------------------------------
     def entry(self, uid, kind, result_id, day):
         return {"user_id": uid, "kind": kind, "result_id": result_id, "earned_on": day, "xp": 0,
-                "breakdown": [], "badges": [], "level_before": g.level_for_xp(self.progress[uid].xp)}
+                "breakdown": [], "badges": [], "level_before": g.level_for_xp(self.progress[uid].xp),
+                "coins": 0, "coin_breakdown": []}
 
     def gain(self, entry, label, xp):
         entry["xp"] += xp
         entry["breakdown"].append({"label": label, "xp": xp})
         self.progress[entry["user_id"]].xp += xp
 
+    def earn(self, entry, label, coins):
+        """Geistesblitze for this entry."""
+        entry["coins"] += coins
+        entry["coin_breakdown"].append({"label": label, "coins": coins})
+
     def close(self, entry):
         self.check_counters(entry)
-        if entry["xp"] or entry["badges"]:
+        entry["level_after"] = g.level_for_xp(self.progress[entry["user_id"]].xp)
+        for level in range(entry["level_before"] + 1, entry["level_after"] + 1):
+            self.earn(entry, f"Level {level}", g.COINS_PER_LEVEL * level)
+        if entry["xp"] or entry["badges"] or entry["coins"]:
             self.seq += 1
             entry["seq"] = self.seq
-            entry["level_after"] = g.level_for_xp(self.progress[entry["user_id"]].xp)
             self.entries.append(entry)
 
     def unlock(self, entry, key):
@@ -130,10 +141,12 @@ class Replay:
                              "last": entry["earned_on"]}
             entry["badges"].append({"key": key, "count": 1, "new": True})
             self.gain(entry, f"Badge: {badge.name}", badge.xp)
+            self.earn(entry, f"Badge: {badge.name}", g.COINS_BADGE[badge.rarity])
         elif badge.repeatable:
             record["count"] += 1
             record["last"] = entry["earned_on"]
             entry["badges"].append({"key": key, "count": record["count"], "new": False})
+            self.earn(entry, f"Badge: {badge.name} ({record['count']}.)", g.COINS_BADGE_REPEAT[badge.rarity])
 
     def check_counters(self, entry):
         p = self.progress[entry["user_id"]]
@@ -166,6 +179,7 @@ class Replay:
                 e = entries[uid] = self.entry(uid, "quiz", result.pk, day)
                 p.quizzes += 1
                 self.gain(e, "Quiz gespielt", g.XP_QUIZ)
+                self.earn(e, "Quiz gespielt", g.COINS_QUIZ)
                 snap = snapshots.get((result.pk, uid))
                 if snap:
                     p.rated_quizzes += 1
@@ -184,6 +198,7 @@ class Replay:
                     p.wins += 1
                     p.streak += 1
                     self.gain(e, "Sieg", g.XP_WIN)
+                    self.earn(e, "Sieg", g.COINS_WIN)
                     if p.streak == 3:
                         self.unlock(e, "hattrick")
                     p.partners_won.update(partners)
@@ -201,6 +216,7 @@ class Replay:
                     p.streak = 0
                 if place == 2 and len(teams) >= 3:
                     self.gain(e, "Platz 2", g.XP_SECOND)
+                    self.earn(e, "Platz 2", g.COINS_SECOND)
                 p.second_streak = p.second_streak + 1 if place == 2 else 0
                 if p.second_streak == 3:
                     self.unlock(e, "silver_spoon")
@@ -212,7 +228,9 @@ class Replay:
         if result.created_by_id not in (None, master) or result.pk in reviewed:
             p = self.progress[master]
             p.hosts += 1
+            self.hosted.add(result.pk)
             self.gain(host_entry, "Quiz moderiert", g.XP_HOST)
+            self.earn(host_entry, "Quiz moderiert", g.COINS_HOST)
             p.hosted_types.add(gt)
             p.hosted_all_types = int(bool(self.available_types) and self.available_types <= p.hosted_types)
             p.host_days[day] += 1
@@ -241,6 +259,7 @@ class Replay:
             p.best_category_plays = max(p.best_category_plays, self.category_plays[result.category_ref_id])
             if owner not in entries:
                 owner_entry = self.entry(owner, "content", result.pk, day)
+            self.earn(entries.get(owner) or owner_entry, "Deine Kategorie wurde gespielt", g.COINS_CATEGORY_PLAYED)
 
         for e in entries.values():
             self.close(e)
@@ -270,6 +289,7 @@ class Replay:
         e = self.entry(review.user_id, "review", result.pk, day)
         self.progress[review.user_id].reviews += 1
         self.gain(e, "Quiz bewertet", g.XP_REVIEW)
+        self.earn(e, "Quiz bewertet", g.COINS_REVIEW)
         self.close(e)
 
         stars = self.quiz_stars[result.pk]
@@ -282,6 +302,10 @@ class Replay:
         else:
             p.loved.discard(result.pk)
         me = self.entry(master, "review", result.pk, day)
+        if (len(stars) >= g.LOVED_REVIEWS and average >= g.LOVED_AVERAGE and result.pk not in self.loved_paid
+                and result.pk in self.hosted):
+            self.loved_paid.add(result.pk)
+            self.earn(me, "Dein Quiz kam gut an", g.COINS_LOVED)
         if len(stars) >= SHOWER_MIN_REVIEWS and min(stars) == 5 and result.pk not in self.showered:
             self.showered.add(result.pk)
             self.unlock(me, "star_shower")
@@ -292,11 +316,16 @@ class Replay:
     # -- contributions --------------------------------------------------------------------------
     def contribution(self, uid, kind, day):
         p = self.progress[uid]
+        e = self.entry(uid, "content", None, day)
         if kind == "category":
             p.categories += 1
         else:
             p.elements += 1
-        self.close(self.entry(uid, "content", None, day))
+            week = (uid, *day.isocalendar()[:2])
+            self.week_elements[week] += 1
+            if self.week_elements[week] <= g.COINS_ELEMENTS_PER_WEEK:
+                self.earn(e, "Element beigesteuert", g.COINS_ELEMENT)
+        self.close(e)
 
 
 def _contributions(start):

@@ -196,7 +196,10 @@ class PageTests(QuizFixtures, TestCase):
         self.result.quiz_date = datetime.date.today()
         self.result.save()
         recompute_all()
-        self.assertTrue(self.client.get(detail).context["celebrate"])
+        response = self.client.get(detail)
+        self.assertTrue(response.context["celebrate"])
+        title = response.content.decode().split("<title>")[1].split("</title>")[0]
+        self.assertNotIn("confetti", title)
 
     def test_leaderboard_shows_levels(self):
         response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=klassisch")

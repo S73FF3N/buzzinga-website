@@ -10,7 +10,7 @@ from avatars import drawing
 
 from . import avatar as quiz_avatar
 from .forms import ReviewForm
-from .models import QuizReview
+from .models import QuizCosmetics, QuizReview
 from .services import rating, reviews
 
 
@@ -76,10 +76,16 @@ def profile(request, pk):
         names = [badges[b["key"]].name for b in entry.badges
                  if b["key"] in badges and (not badges[b["key"]].private or player == request.user)]
         recent.append({"entry": entry, "badge_names": names})
-    config = quiz_avatar.config_for(player)
+    from .services import wallet
+
+    portraits = quiz_avatar.portraits([player], full=True)
     return render(request, "quizliga/profile.html", {
         "player": player,
-        "figure": drawing.render(config, full=True) if config else "",
+        "portraits": portraits,
+        "figure": portraits[player.pk]["svg"],
+        "figure_classes": portraits[player.pk]["classes"],
+        "motto": QuizCosmetics.objects.filter(user=player).values_list("motto", flat=True).first() or "",
+        "balance": wallet.balance(player) if player == request.user else None,
         "own": player == request.user,
         "level": level_info(xp_totals([player.pk]).get(player.pk, 0)),
         "rating": history[-1] if history else None,
@@ -113,7 +119,9 @@ def avatar_edit(request):
 
     from . import avatar
 
-    owned = shared.wardrobe(request.user)
+    from .services.wallet import wearable_codes
+
+    owned = wearable_codes(request.user)
     if request.method == "POST" and request.POST.get("remove"):
         shared.clear_look(request.user)
         messages.success(request, "Avatar entfernt. Es werden wieder deine Initialen angezeigt, auch in der Kickerliga.")
@@ -149,5 +157,97 @@ def avatar_preview(request):
     config = request.GET.dict()
     for key in drawing.MULTI:
         config[key] = request.GET.getlist(key)
-    config = shared.wearable(config, shared.wardrobe(request.user))
+    from .services.wallet import wearable_codes
+
+    config = shared.wearable(config, wearable_codes(request.user))
     return HttpResponse(drawing.render(config, full=request.GET.get("view") == "full"), content_type="image/svg+xml")
+
+
+@login_required
+def shop_view(request):
+    from avatars import services as shared
+
+    from . import shop
+    from .services import wallet
+
+    user = request.user
+    if request.method == "POST":
+        action = request.POST.get("action")
+        slot, _, key = request.POST.get("item", "").partition(":")
+        try:
+            if action == "buy":
+                item = wallet.buy(user, slot, key)
+                messages.success(request, f"Gekauft und angezogen: {item.name}.")
+            elif action == "wear":
+                wallet.wear(user, slot, key)
+                messages.success(request, "Angezogen." if key else "Abgelegt.")
+            elif action == "motto":
+                wallet.set_motto(user, request.POST.get("motto", ""))
+                messages.success(request, "Profil-Spruch gespeichert.")
+            elif action == "name_color":
+                wallet.set_name_color(user, request.POST.get("name_color", ""))
+                messages.success(request, "Namensfarbe gespeichert.")
+        except wallet.ShopError as exc:
+            messages.error(request, str(exc))
+        return redirect(f"{request.path}#{request.POST.get('anchor', '')}")
+
+    bought = wallet.bought(user)
+    wearable = wallet.wearable_codes(user)
+    config = quiz_avatar.config_for(user) or drawing.DEFAULT
+    has_avatar = quiz_avatar.config_for(user) is not None
+    cos = wallet.cosmetics(user)
+
+    def outfit_rows(items):
+        return [{"item": i, "owned": i.code in wearable, "worn": has_avatar and config[i.slot] == i.key,
+                 "figure": drawing.render({**config, i.slot: i.key}, full=True)} for i in items]
+
+    def cosmetic_rows(items):
+        worn = getattr(cos, items[0].slot)
+        return [{"item": i, "owned": i.code in bought, "worn": worn == i.key,
+                 "classes": f"ql-frame ql-frame-{i.key}" if i.slot == "frame" else f"ql-bg ql-bg-{i.key}"}
+                for i in items]
+
+    earned_now = wallet.earned(user)
+    return render(request, "quizliga/shop.html", {
+        "balance": wallet.balance(user),
+        "has_avatar": has_avatar,
+        "portrait": drawing.render(config),
+        "outfit": [{"slot": slot, "label": label, "rows": outfit_rows(shop.OUTFIT[slot])}
+                   for slot, label in shop.OUTFIT_SLOTS.items()],
+        "earned": [{**e, "unlocked": f"{e['slot']}:{e['key']}" in earned_now,
+                    "worn": has_avatar and config[e["slot"]] == e["key"],
+                    "figure": drawing.render({**config, e["slot"]: e["key"]}, full=True)} for e in shop.EARNED_ITEMS],
+        "frames": cosmetic_rows(shop.FRAMES),
+        "backgrounds": cosmetic_rows(shop.BACKGROUNDS),
+        "cosmetics": cos,
+        "name_colors": shop.NAME_COLORS,
+        "name_color_price": shop.NAME_COLOR_PRICE,
+        "name_color_unlocked": shop.UNLOCK_NAME_COLOR in bought,
+        "motto_unlocked": shop.UNLOCK_MOTTO in bought,
+        "motto_price": shop.MOTTO_PRICE,
+        "motto_change_price": shop.MOTTO_CHANGE_PRICE,
+        "motto_max": shop.MOTTO_MAX_LENGTH,
+        "kicker_pieces": len(shared.wardrobe(user) - {i.code for items in shop.OUTFIT.values() for i in items}),
+    })
+
+
+@login_required
+def account(request):
+    from . import gamification as g
+    from .services import wallet
+
+    return render(request, "quizliga/account.html", {
+        "balance": wallet.balance(request.user),
+        "rows": wallet.ledger(request.user),
+        "rules": [
+            ("Quiz gespielt", g.COINS_QUIZ), ("Sieg", g.COINS_WIN), ("Platz 2 (ab 3 Teams)", g.COINS_SECOND),
+            ("Quiz moderiert (sobald jemand anderes dafür einsteht)", g.COINS_HOST),
+            (f"Dein moderiertes Quiz erreicht Ø {g.LOVED_AVERAGE} Sterne (ab {g.LOVED_REVIEWS} Bewertungen)", g.COINS_LOVED),
+            ("Quiz bewertet", g.COINS_REVIEW),
+            (f"Öffentliches Element beigesteuert (höchstens {g.COINS_ELEMENTS_PER_WEEK} pro Woche)", g.COINS_ELEMENT),
+            ("Deine öffentliche Kategorie wurde in einem Quiz gespielt", g.COINS_CATEGORY_PLAYED),
+        ],
+        "badge_coins": g.COINS_BADGE,
+        "badge_repeat_coins": g.COINS_BADGE_REPEAT,
+        "per_level": g.COINS_PER_LEVEL,
+    })

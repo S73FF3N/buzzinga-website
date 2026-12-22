@@ -12,4 +12,6 @@ urlpatterns = [
     path("ich/avatar/vorschau/", views.avatar_preview, name="avatar-preview"),
     path("spieler/<int:pk>/", views.profile, name="profile"),
     path("badges/", views.badge_list, name="badges"),
+    path("shop/", views.shop_view, name="shop"),
+    path("konto/", views.account, name="account"),
 ]

@@ -14,11 +14,34 @@ OUTFIT_KEYS = [k for k in services.OUTFIT_KEYS if k != "number"]
 
 
 def portraits(users, full=False):
-    return services.portraits(users, CONTEXT, full=full)
+    """Per user id: ``svg`` (or "" without an avatar), ``classes`` (frame, background) and
+    ``name_class`` (name colour) from the quiz shop. A handful of queries for any number of users."""
+    from . import shop
+    from .models import Crown, QuizCosmetics
+    from .services.wallet import shown
+
+    users = [u for u in users if u is not None and u.pk]
+    ids = {u.pk for u in users}
+    configs = services.configs(users, CONTEXT)
+    crowned = set(Crown.objects.filter(user_id__in=ids).values_list("user_id", flat=True))
+    cosmetics = {c.user_id: c for c in QuizCosmetics.objects.filter(user_id__in=ids)}
+    out = {}
+    for uid in ids:
+        config = configs.get(uid)
+        out[uid] = {
+            "svg": drawing.render(shown(config, uid in crowned), full=full) if config else "",
+            "classes": shop.avatar_classes(cosmetics.get(uid)),
+            "name_class": shop.name_class(cosmetics.get(uid)),
+        }
+    return out
 
 
 def config_for(user):
-    return services.config_for(user, CONTEXT)
+    """The quiz avatar as drawn (``None`` without an avatar)."""
+    from .services.wallet import crown_holder, shown
+
+    config = services.config_for(user, CONTEXT)
+    return shown(config, crown_holder(user)) if config else None
 
 
 class AvatarForm(forms.Form):

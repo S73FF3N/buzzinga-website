@@ -19,6 +19,7 @@
       <div class="d-flex gap-2">
         <a class="btn btn-outline-light" href="{% url 'quizliga:me' %}" title="Mein Quizprofil"><i class="fa-solid fa-user"></i></a>
         <a class="btn btn-outline-light" href="{% url 'quizliga:badges' %}" title="Badges"><i class="fa-solid fa-award"></i></a>
+        <a class="btn btn-outline-warning" href="{% url 'quizliga:shop' %}" title="Quiz-Shop · dein Kontostand">⚡ {{ my_balance }}</a>
         <a class="btn btn-primary" href="{% url 'gameFiles:quiz-result-create' %}" title="Quiz-Ergebnis eintragen">
             <i class="fa-solid fa-square-plus"></i> <i class="fa-solid fa-square-poll-vertical"></i>
         </a>
@@ -30,9 +31,10 @@
     <div class="alert alert-warning">
         <i class="fa-solid fa-star"></i>
         Du hast {{ unreviewed|length }} Quiz{{ unreviewed|length|pluralize:"ze" }} noch nicht bewertet:
-        {% for open in unreviewed %}
+        {% for open in unreviewed|slice:":3" %}
             <a href="{% url 'gameFiles:quiz-result-detail' open.pk %}">{{ open.game_type.name_de }} – {{ open.category_label }} ({{ open.quiz_date|date:"d.m." }})</a>{% if not forloop.last %}, {% endif %}
         {% endfor %}
+        {% if unreviewed|length > 3 %} und {{ unreviewed|length|add:"-3" }} weitere{% endif %}
     </div>
 {% endif %}
 
@@ -51,7 +53,7 @@
                     {% if open.status == 'rejected' %}
                         <span class="badge bg-danger">Abgelehnt: {{ open.rejection_reason|truncatechars:60 }}</span>
                     {% elif open.quizmaster_id == user.pk or user.is_staff %}
-                        <form method="post" action="{% url 'gameFiles:quiz-result-confirm' open.pk %}" class="m-0">
+                        <form method="post" action="{% url 'gameFiles:quiz-result-confirm' open.pk %}" class="ql-inline">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-check"></i> Stimmt</button>
                         </form>
@@ -151,7 +153,7 @@
 </ul>
 
 {% if tab == 'rating' %}
-    <p class="text-muted small">
+    <p class="ql-note small">
         Ein Rating pro Person über alle Quizze seit dem {{ rating_start|date:"d.m.Y" }}. Der Wettbewerb-Filter wählt nur aus, wer angezeigt wird;
         die anderen Filter gelten für die Rangliste nach Ø Quizpunkten.
         <a href="{% url 'quizliga:rating-help' %}">Wie funktioniert das Rating?</a>
@@ -172,7 +174,7 @@
                     <tr class="{% if entry.provisional %}text-muted{% elif forloop.counter == 1 %}leaderboard-gold{% elif forloop.counter == 2 %}leaderboard-silver{% elif forloop.counter == 3 %}leaderboard-bronze{% endif %}">
                         <td>{% if entry.provisional %}–{% else %}{{ forloop.counter }}{% endif %}</td>
                         <td>
-                            {% avatar entry.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a>
+                            {% avatar entry.user portraits "ql-avatar-sm" %}<a class="ql-plain" href="{% url 'quizliga:profile' entry.user.pk %}">{% player_name entry.user portraits %}</a>
                             <span class="badge bg-dark border ms-1" title="Level">Lv {{ entry.level }}</span>
                             {% if entry.provisional %}<span class="badge bg-secondary ms-1" title="Weniger als {{ provisional_quizzes }} gewertete Quizze">vorläufig</span>{% endif %}
                         </td>
@@ -189,7 +191,7 @@
         <p class="text-muted">Noch keine gewerteten Quizze. Das Rating startet mit dem ersten bestätigten Quiz ab dem {{ rating_start|date:"d.m.Y" }}.</p>
     {% endif %}
 {% elif tab == 'quizmaster' %}
-    <p class="text-muted small">
+    <p class="ql-note small">
         Nach den Sternen der Teilnehmer, ab {{ min_reviewed_quizzes }} bewerteten Quizzen. Sortiert wird nach einem geglätteten
         Durchschnitt, damit wenige Bewertungen nicht sofort ganz nach oben führen. Die Filter oben gelten hier mit.
     </p>
@@ -208,7 +210,7 @@
                 {% for entry in quizmaster_entries %}
                     <tr{% if forloop.counter == 1 %} class="leaderboard-gold"{% endif %}>
                         <td>{{ forloop.counter }}</td>
-                        <td>{% avatar entry.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a></td>
+                        <td>{% avatar entry.user portraits "ql-avatar-sm" %}<a class="ql-plain" href="{% url 'quizliga:profile' entry.user.pk %}">{% player_name entry.user portraits %}</a></td>
                         <td>{% stars entry.average %} <span class="ms-1">{{ entry.average|floatformat:1 }}</span></td>
                         <td class="text-end">{{ entry.quizzes }}</td>
                         <td class="text-end">{{ entry.reviews }}</td>
@@ -246,7 +248,7 @@
                     {% endif %}
                         <td>{{ forloop.counter }}</td>
                         <td>
-                            {% avatar entry.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a>
+                            {% avatar entry.user portraits "ql-avatar-sm" %}<a class="ql-plain" href="{% url 'quizliga:profile' entry.user.pk %}">{% player_name entry.user portraits %}</a>
                             <span class="badge bg-dark border ms-1" title="Level">Lv {{ entry.level }}</span>
                             {% if entry.host_award %}
                                 <i class="fa-solid fa-person-chalkboard text-danger ms-1" title="Most Hosts"></i>

@@ -96,8 +96,10 @@ def xp_for_result(result, viewer):
     badges = catalog()
     per_user = {}
     for entry in result.xp_entries.filter(kind__in=["quiz", "host"]).select_related("user"):
-        row = per_user.setdefault(entry.user_id, {"user": entry.user, "xp": 0, "badges": [], "level_up": None})
+        row = per_user.setdefault(entry.user_id, {"user": entry.user, "xp": 0, "coins": 0, "badges": [],
+                                                  "level_up": None})
         row["xp"] += entry.xp
+        row["coins"] += entry.coins
         if entry.level_after > entry.level_before:
             row["level_up"] = (entry.level_after, g.title_for_level(entry.level_after))
         for item in entry.badges:

@@ -22,6 +22,7 @@ from quizliga.models import RatingSnapshot
 from quizliga.services import rating, reviews
 from quizliga.services.profile import levels_for
 from quizliga import avatar as quiz_avatar
+from quizliga.services import wallet as quiz_wallet
 
 from dal import autocomplete
 from urllib.parse import urlencode
@@ -775,6 +776,7 @@ def leaderboard_view(request):
     return render(request, 'leaderboard.html', {
         'tab': tab,
         'portraits': quiz_avatar.portraits(shown_users),
+        'my_balance': quiz_wallet.balance(request.user) if request.user.is_authenticated else 0,
         'tab_urls': tab_urls,
         'leaderboard': leaderboard,
         'rating_entries': rating_entries,

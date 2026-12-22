@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Crown, PlayerBadge, QuizReview, RatingSnapshot, XPEntry
+from .models import Crown, PlayerBadge, QuizCosmetics, QuizReview, RatingSnapshot, SparkTransaction, XPEntry
 
 
 @admin.register(QuizReview)
@@ -50,3 +50,19 @@ class XPEntryAdmin(DerivedAdmin):
 @admin.register(Crown)
 class CrownAdmin(DerivedAdmin):
     list_display = ["game_type", "user", "wins", "since"]
+
+
+@admin.register(SparkTransaction)
+class SparkTransactionAdmin(admin.ModelAdmin):
+    """Purchases and corrections. Staff can add a correction (kind "Korrektur")."""
+    list_display = ["created_at", "user", "amount", "kind", "reason"]
+    list_filter = ["kind"]
+    search_fields = ["user__username", "reason", "item"]
+    raw_id_fields = ["user"]
+
+
+@admin.register(QuizCosmetics)
+class QuizCosmeticsAdmin(admin.ModelAdmin):
+    list_display = ["user", "frame", "background", "name_color", "motto"]
+    search_fields = ["user__username"]
+    raw_id_fields = ["user"]

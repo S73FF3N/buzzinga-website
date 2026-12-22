@@ -3,19 +3,10 @@
 
 {% block title %}
     Quiz vom {{ result.quiz_date|date:"d.m.Y" }}
-{% if celebrate %}
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-    <script>
-        if (window.confetti) {
-            confetti({ particleCount: 140, spread: 80, origin: { y: 0.3 } });
-            setTimeout(() => confetti({ particleCount: 80, spread: 120, origin: { y: 0.4 } }), 400);
-        }
-    </script>
-{% endif %}
 {% endblock %}
 
 {% block content %}
-<div class="container mt-5">
+<div class="container mt-5 ql-page">
     {% include "quiz_messages.html" %}
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>
@@ -67,7 +58,7 @@
                     <td>{{ row.team.label }}</td>
                     <td>
                         {% for m in row.members %}
-                            <span class="text-nowrap">{% avatar m.user portraits "ql-avatar-sm" %}{{ m.user.username }}{% if m.rating %}
+                            <span class="text-nowrap">{% avatar m.user portraits "ql-avatar-sm" %}{% player_name m.user portraits %}{% if m.rating %}
                                 <small class="text-muted">{{ m.rating.rating }}</small>
                                 <small class="{% if m.rating.delta > 0 %}text-success{% elif m.rating.delta < 0 %}text-danger{% else %}text-muted{% endif %}">({{ m.rating.delta|signed }})</small>{% endif %}</span>{% if not forloop.last %}, {% endif %}
                         {% endfor %}
@@ -97,8 +88,9 @@
                 <ul class="list-unstyled mb-0">
                     {% for row in gains %}
                         <li class="mb-1">
-                            {% avatar row.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' row.user.pk %}">{{ row.user.username }}</a>
+                            {% avatar row.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' row.user.pk %}">{% player_name row.user portraits %}</a>
                             <span class="badge bg-warning text-dark ms-1">+{{ row.xp }} XP</span>
+                            {% if row.coins %}<span class="badge bg-dark border border-warning text-warning ms-1">+{{ row.coins }} ⚡</span>{% endif %}
                             {% if row.level_up %}<span class="badge bg-success ms-1"><i class="fa-solid fa-arrow-up"></i> Level {{ row.level_up.0 }} · {{ row.level_up.1 }}</span>{% endif %}
                             {% for b in row.badges %}
                                 <span class="badge {% if b.new %}bg-info text-dark{% else %}bg-secondary{% endif %} ms-1" title="{{ b.badge.description }}">
@@ -127,7 +119,7 @@
             {% endif %}
 
             {% if can_review %}
-                <form method="post" action="{% url 'quizliga:review' result.pk %}" class="mt-3">
+                <form method="post" action="{% url 'quizliga:review' result.pk %}" class="ql-inline mt-3">
                     {% csrf_token %}
                     <div class="mb-2">{% if own_review %}Deine Bewertung (änderbar bis {{ review_deadline|date:"d.m.Y" }}):{% else %}Wie fandest du das Quiz? (bis {{ review_deadline|date:"d.m.Y" }}){% endif %}</div>
                     <div class="btn-group flex-wrap mb-2" role="group" aria-label="Sterne">
@@ -169,7 +161,7 @@
 
     <div class="d-flex flex-wrap gap-2">
         {% if can_confirm %}
-            <form method="post" action="{% url 'gameFiles:quiz-result-confirm' result.pk %}">
+            <form method="post" class="ql-inline" action="{% url 'gameFiles:quiz-result-confirm' result.pk %}">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Stimmt</button>
             </form>
@@ -200,7 +192,7 @@
     {% endif %}
 </div>
 {% if celebrate %}
-    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js"></script>
     <script>
         if (window.confetti) {
             confetti({ particleCount: 140, spread: 80, origin: { y: 0.3 } });

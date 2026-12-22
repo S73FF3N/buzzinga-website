@@ -321,3 +321,17 @@ Neue App `quizliga` (Modelle `RatingSnapshot` und `QuizReview`):
 2. In `buzzinga_website/settings.py`: `sys.path.append(str(BASE_DIR / "avatars-app"))` und `"avatars"` in `INSTALLED_APPS` **vor** `"kicker"` und `"quizliga"`.
 3. Kicker aktualisieren: `cd kicker-app && git pull` (nach dem Merge von `claude/shared-avatars`).
 4. `cd ~/buzzinga-website && git pull && python manage.py migrate && python manage.py collectstatic --noinput`, dann Reload.
+
+### Phase 4 (erledigt)
+- **Geistesblitze ⚡ verdienen** (Regeln in `quizliga/gamification.py`, abgeleitet mit XP und Badges, ab `QUIZ_PROGRESS_START`): Quiz gespielt 5, Sieg +5, Platz 2 +2 (ab 3 Teams), moderiert 10 (sobald jemand anderes dafür einsteht), Quiz erreicht Ø 4 Sterne aus mindestens 3 Bewertungen +10 für den Quizmaster, Bewertung 1, neues Badge 10/25/50 (Wiederholung 2/5/10), Level-Aufstieg 10 × Level, öffentliches Element 1 (höchstens 20 pro Woche), eigene Kategorie gespielt 3.
+  - Abweichend vom Entwurf: Der Bonus für faire Teams kommt mit dem fairen Teamgenerator in Phase 6.
+- **Ausgeben:** Käufe sind feste Buchungen (`SparkTransaction`); Staff kann im Admin Korrekturen buchen. Kontostand = verdient + Buchungen; unter null ist kein Kauf möglich.
+- **Quiz-Shop** `/quizliga/shop/`:
+  - Kleidung, die nicht Kicker-typisch ist (Hemden, Hosen, Schuhe …), dazu neue Quiz-Teile in `noxt-avatars` (Laborkittel, Quizmaster-Sakko, Uni-Robe, Buzzer, Moderationskarten, Lupe, Fliege, Eule, Papagei).
+  - Gekaufte Kleidung landet im gemeinsamen Kleiderschrank. Im Kicker-Editor erscheinen Quiz-Teile erst, wenn man sie besitzt (`ELSEWHERE` in `kicker/shop.py`).
+  - Nur zu verdienen: Goldenes Mikrofon (Badge „Showmaster“), Kronen-Anstecker (nur solange man eine Krone trägt). Beide gibt es nur im Quiz.
+  - Rahmen (Buzzer-Rot, Gold, Glühbirnen animiert), Hintergründe (Farben, TV-Studio, Bibliothek, Tafel), Profil-Spruch (50, Änderung 20) und Namensfarbe (150).
+- **Konto** `/quizliga/konto/` mit allen Buchungen und den Regeln; Kontostand in Rangliste und eigenem Profil, Geistesblitze je Person auf der Ergebnisseite.
+- Kleinere Korrekturen dabei: Quiz-Seiten lesbar auf dem dunklen Hintergrund (`ql-page`), Erinnerung an offene Bewertungen auf drei Links gekürzt, Konfetti-Skript wurde in Phase 2 versehentlich auch in den Seitentitel geschrieben.
+
+**Ausrollen:** `cd avatars-app && git pull` (neue Teile), Kicker-Branch `claude/shared-avatars` aktualisieren, dann `git pull`, `python manage.py migrate quizliga`, `python manage.py collectstatic --noinput`, `python manage.py quizliga_recompute`, Reload.

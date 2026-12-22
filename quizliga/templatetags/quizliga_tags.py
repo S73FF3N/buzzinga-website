@@ -34,12 +34,21 @@ def percent(value):
 
 @register.simple_tag
 def avatar(user, portraits, size=""):
-    """The user's avatar from ``portraits`` (user id -> SVG, see ``quizliga.avatar.portraits``),
-    or their initials."""
-    svg = (portraits or {}).get(getattr(user, "pk", None))
-    css = f"ql-avatar {size}".strip()
-    if svg:
-        return format_html('<span class="{}" aria-hidden="true">{}</span>', css, svg)
+    """The user's avatar (with frame and background from the quiz shop) from ``portraits``
+    (see ``quizliga.avatar.portraits``), or their initials."""
+    entry = (portraits or {}).get(getattr(user, "pk", None)) or {}
+    css = " ".join(part for part in ("ql-avatar", size, entry.get("classes", "")) if part)
+    if entry.get("svg"):
+        return format_html('<span class="{}" aria-hidden="true">{}</span>', css, entry["svg"])
     name = (user.get_full_name() or user.username) if user else "?"
     initials = "".join(part[0] for part in name.split()[:2]).upper() or "?"
     return format_html('<span class="{}" aria-hidden="true">{}</span>', css, initials)
+
+
+@register.simple_tag
+def player_name(user, portraits):
+    """The username in the colour bought in the quiz shop."""
+    entry = (portraits or {}).get(getattr(user, "pk", None)) or {}
+    if entry.get("name_class"):
+        return format_html('<span class="{}">{}</span>', entry["name_class"], user.username)
+    return user.username

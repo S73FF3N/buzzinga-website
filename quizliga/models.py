@@ -95,6 +95,8 @@ class XPEntry(models.Model):
     badges = models.JSONField("Badges", default=list, help_text='[{"key": …, "count": …, "new": …}]')
     level_before = models.PositiveSmallIntegerField(default=1)
     level_after = models.PositiveSmallIntegerField(default=1)
+    coins = models.PositiveIntegerField("Geistesblitze", default=0)
+    coin_breakdown = models.JSONField("Aufschlüsselung Geistesblitze", default=list)
 
     class Meta:
         ordering = ["seq", "id"]
@@ -119,3 +121,46 @@ class Crown(models.Model):
 
     def __str__(self):
         return f"{self.game_type}: {self.user}"
+
+
+class SparkTransaction(models.Model):
+    """Geistesblitze that are *not* derived: purchases and corrections.
+
+    The balance is the sum of the derived ``XPEntry.coins`` plus these bookings; they survive
+    every recompute.
+    """
+
+    SHOP, MOTTO, CORRECTION = "shop", "motto", "correction"
+    KIND_CHOICES = [(SHOP, "Shop"), (MOTTO, "Profil-Spruch"), (CORRECTION, "Korrektur")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="spark_transactions")
+    amount = models.IntegerField("Geistesblitze", help_text="Negativ: ausgegeben, positiv: gutgeschrieben.")
+    kind = models.CharField("Art", max_length=20, choices=KIND_CHOICES)
+    item = models.CharField("Artikel", max_length=40, blank=True)
+    reason = models.CharField("Grund", max_length=160)
+    created_at = models.DateTimeField("Gebucht", auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        verbose_name = "Geistesblitze-Buchung"
+        verbose_name_plural = "Geistesblitze-Buchungen"
+
+    def __str__(self):
+        return f"{self.user} {self.amount:+d} ({self.reason})"
+
+
+class QuizCosmetics(models.Model):
+    """What a player picked in the quiz shop besides the outfit: frame, background, name colour, motto."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_cosmetics")
+    frame = models.CharField("Rahmen", max_length=20, blank=True)
+    background = models.CharField("Hintergrund", max_length=20, blank=True)
+    name_color = models.CharField("Namensfarbe", max_length=20, blank=True)
+    motto = models.CharField("Profil-Spruch", max_length=60, blank=True)
+
+    class Meta:
+        verbose_name = "Quiz-Shop-Auswahl"
+        verbose_name_plural = "Quiz-Shop-Auswahl"
+
+    def __str__(self):
+        return f"{self.user}"

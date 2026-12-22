@@ -1,0 +1,49 @@
+{% extends "index.html" %}
+
+{% block title %}Geistesblitze-Konto{% endblock %}
+
+{% block content %}
+<div class="container mt-5 ql-page" style="max-width: 900px;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h2 class="mb-0">Geistesblitze ⚡</h2>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="badge bg-warning text-dark fs-5">⚡ {{ balance }}</span>
+            <a class="btn btn-warning btn-sm" href="{% url 'quizliga:shop' %}"><i class="fa-solid fa-store"></i> Zum Shop</a>
+        </div>
+    </div>
+    {% if balance < 0 %}
+        <div class="alert alert-warning">Durch eine Korrektur steht dein Konto im Minus. Bis zum Ausgleich kannst du nichts kaufen.</div>
+    {% endif %}
+
+    <div class="card mb-4"><div class="card-body">
+        <h5 class="card-title">So verdienst du Geistesblitze</h5>
+        <table class="table table-sm mb-2">
+            <tbody>
+                {% for label, amount in rules %}<tr><td>{{ label }}</td><td class="text-end text-nowrap">⚡ {{ amount }}</td></tr>{% endfor %}
+                <tr><td>Neues Badge (gewöhnlich / selten / episch)</td><td class="text-end text-nowrap">⚡ {{ badge_coins.common }} / {{ badge_coins.rare }} / {{ badge_coins.epic }}</td></tr>
+                <tr><td>Mehrfach-Badge erneut verdient</td><td class="text-end text-nowrap">⚡ {{ badge_repeat_coins.common }} / {{ badge_repeat_coins.rare }} / {{ badge_repeat_coins.epic }}</td></tr>
+                <tr><td>Level-Aufstieg</td><td class="text-end text-nowrap">⚡ {{ per_level }} × neues Level</td></tr>
+            </tbody>
+        </table>
+        <p class="small text-muted mb-0">Verdiente Geistesblitze werden wie XP aus allen Quizzen neu berechnet; Korrekturen wirken sich also aus. Käufe bleiben bestehen.</p>
+    </div></div>
+
+    <h4>Buchungen</h4>
+    <table class="table table-sm">
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td class="text-nowrap">{{ row.date|date:"d.m.Y" }}</td>
+                    <td>
+                        {% for part in row.parts %}{{ part.label }}{% if row.parts|length > 1 %} ({{ part.coins|stringformat:"+d" }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                        {% if row.result %}<br><small><a href="{% url 'gameFiles:quiz-result-detail' row.result.pk %}">{{ row.result.game_type.name_de }}-Quiz</a></small>{% endif %}
+                    </td>
+                    <td class="text-end text-nowrap {% if row.amount < 0 %}text-danger{% else %}text-success{% endif %}">{{ row.amount|stringformat:"+d" }} ⚡</td>
+                </tr>
+            {% empty %}
+                <tr><td class="text-muted">Noch keine Buchungen.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -12,6 +12,21 @@ XP_SECOND = 5         # second place, only with three teams or more
 XP_HOST = 25          # hosted quiz, once someone besides the quizmaster vouched for it
 XP_REVIEW = 5         # reviewed a quiz
 
+# ----------------------------------------------------------------------------- Geistesblitze ⚡
+COINS_QUIZ = 5
+COINS_WIN = 5
+COINS_SECOND = 2              # only with three teams or more
+COINS_HOST = 10               # hosted quiz (vouched for, see XP_HOST)
+COINS_LOVED = 10              # hosted quiz reaches Ø >= 4 stars from at least 3 reviews (once per quiz)
+LOVED_AVERAGE, LOVED_REVIEWS = 4, 3
+COINS_REVIEW = 1
+COINS_BADGE = {"common": 10, "rare": 25, "epic": 50}
+COINS_BADGE_REPEAT = {"common": 2, "rare": 5, "epic": 10}
+COINS_PER_LEVEL = 10          # a level-up brings 10 × the new level
+COINS_ELEMENT = 1             # a contributed public element ...
+COINS_ELEMENTS_PER_WEEK = 20  # ... at most this many per calendar week
+COINS_CATEGORY_PLAYED = 3     # your public category was played in a quiz
+
 # ----------------------------------------------------------------------------- levels
 MAX_LEVEL = 50
 
