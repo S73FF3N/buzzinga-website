@@ -13,6 +13,8 @@ from .forms import QuizGameResultForm, quiz_team_formset
 from .models import QuizGameResult
 from .services import quiz_results as rules
 from .services.leaderboard import quiz_points, ranked_teams
+from quizliga.forms import ReviewForm
+from quizliga.services import rating, reviews
 
 NEW_RESULT_TEAMS = 4
 MAX_TEAMS = 8
@@ -91,15 +93,31 @@ def quiz_result_detail(request, pk):
     result = get_object_or_404(QuizGameResult.objects.with_teams(), pk=pk)
     teams = result.team_list()
     points = quiz_points(teams) or {}
-    rows = [{'place': place, 'team': team, 'members': list(team.members.all()), 'quiz_points': points.get(team)}
-            for place, team in ranked_teams(teams)]
+    snapshots = {snap.user_id: snap for snap in result.rating_snapshots.all()}
+    rows = []
+    for place, team in ranked_teams(teams):
+        members = [{'user': user, 'rating': snapshots.get(user.pk)} for user in team.members.all()]
+        chance = next((m['rating'].win_chance for m in members if m['rating']), None)
+        rows.append({'place': place, 'team': team, 'members': members, 'quiz_points': points.get(team),
+                     'win_chance': chance})
+
+    own_review = result.reviews.filter(user=request.user).first()
     return render(request, 'quiz_result_detail.html', {
         'result': result,
         'rows': rows,
         'all_level': bool(teams) and not points,
+        'rated': bool(snapshots),
+        'rating_start': rating.rating_start(),
+        'margin_factor': next(iter(snapshots.values())).margin_factor if snapshots else None,
         'can_confirm': rules.can_confirm(request.user, result),
         'can_edit': rules.can_edit(request.user, result),
         'can_delete': rules.can_delete(request.user, result),
+        'review_summary': reviews.summary(result),
+        'can_review': reviews.can_review(request.user, result),
+        'review_deadline': reviews.review_deadline(result),
+        'own_review': own_review,
+        'review_form': ReviewForm(instance=own_review),
+        'review_details': reviews.anonymous_reviews(result) if reviews.can_see_details(request.user, result) else None,
     })
 
 

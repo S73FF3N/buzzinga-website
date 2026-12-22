@@ -1,4 +1,5 @@
 {% extends "index.html" %}
+{% load quizliga_tags %}
 
 {% block title %}
     Quiz vom {{ result.quiz_date|date:"d.m.Y" }}
@@ -45,6 +46,7 @@
                 <th scope="col">Platz</th>
                 <th scope="col">Team</th>
                 <th scope="col">Spieler</th>
+                {% if rated %}<th scope="col" class="text-end" title="Siegchance des Teams vor dem Quiz, aus den Ratings">Siegchance</th>{% endif %}
                 <th scope="col" class="text-end">Punkte</th>
                 <th scope="col" class="text-end" title="Anteil an der Rangliste: 0 für das letzte Team, zusammen 10">Quizpunkte</th>
             </tr>
@@ -54,7 +56,14 @@
                 <tr{% if row.place == 1 %} class="leaderboard-gold"{% endif %}>
                     <td>{{ row.place }}{% if row.place == 1 %} <i class="fa-solid fa-trophy"></i>{% endif %}</td>
                     <td>{{ row.team.label }}</td>
-                    <td>{% for user in row.members %}{{ user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                    <td>
+                        {% for m in row.members %}
+                            <span class="text-nowrap">{{ m.user.username }}{% if m.rating %}
+                                <small class="text-muted">{{ m.rating.rating }}</small>
+                                <small class="{% if m.rating.delta > 0 %}text-success{% elif m.rating.delta < 0 %}text-danger{% else %}text-muted{% endif %}">({{ m.rating.delta|signed }})</small>{% endif %}</span>{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </td>
+                    {% if rated %}<td class="text-end">{{ row.win_chance|percent }}</td>{% endif %}
                     <td class="text-end">{{ row.team.points }}</td>
                     <td class="text-end">{% if row.quiz_points is not None %}{{ row.quiz_points|floatformat:2 }}{% else %}–{% endif %}</td>
                 </tr>
@@ -62,8 +71,64 @@
         </tbody>
     </table>
     {% if all_level %}
-        <p class="text-muted">Alle Teams haben gleich viele Punkte. Das Quiz zählt deshalb nicht für die Quizpunkte.</p>
+        <p class="text-muted">Alle Teams haben gleich viele Punkte. Das Quiz zählt deshalb weder für die Quizpunkte noch fürs Rating.</p>
+    {% elif rated %}
+        <p class="text-muted small">
+            Hinter den Namen: Rating nach dem Quiz und die Änderung. Faktor für den Punkteabstand: ×{{ margin_factor|floatformat:2 }}.
+            <a href="{% url 'quizliga:rating-help' %}">Wie funktioniert das Rating?</a>
+        </p>
+    {% elif result.status == 'confirmed' and result.quiz_date < rating_start %}
+        <p class="text-muted small">Dieses Quiz war vor dem Start des Ratings am {{ rating_start|date:"d.m.Y" }} und zählt nicht fürs Rating.</p>
     {% endif %}
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5 class="card-title">Bewertung</h5>
+            {% if review_summary.count %}
+                <p class="mb-2">
+                    {% stars review_summary.average "fs-5" %}
+                    <strong class="ms-1">{{ review_summary.average|floatformat:1 }}</strong>
+                    <span class="text-muted">aus {{ review_summary.count }} Bewertung{{ review_summary.count|pluralize:"en" }}</span>
+                </p>
+            {% else %}
+                <p class="text-muted mb-2">Noch keine Bewertungen.</p>
+            {% endif %}
+
+            {% if can_review %}
+                <form method="post" action="{% url 'quizliga:review' result.pk %}" class="mt-3">
+                    {% csrf_token %}
+                    <div class="mb-2">{% if own_review %}Deine Bewertung (änderbar bis {{ review_deadline|date:"d.m.Y" }}):{% else %}Wie fandest du das Quiz? (bis {{ review_deadline|date:"d.m.Y" }}){% endif %}</div>
+                    <div class="btn-group flex-wrap mb-2" role="group" aria-label="Sterne">
+                        {% for value, label in review_form.fields.stars.choices %}
+                            <input type="radio" class="btn-check" name="stars" id="stars-{{ value }}" value="{{ value }}"
+                                   {% if review_form.stars.value|stringformat:"s" == value|stringformat:"s" %}checked{% endif %} required>
+                            <label class="btn btn-outline-warning" for="stars-{{ value }}">
+                                {% if value == 0 %}0 – war nichts{% else %}{{ value }} <i class="fa-solid fa-star"></i>{% endif %}
+                            </label>
+                        {% endfor %}
+                    </div>
+                    <input type="text" name="comment" maxlength="280" class="form-control mb-2"
+                           value="{{ review_form.comment.value|default:'' }}" placeholder="Kommentar (optional, sieht nur der Quizmaster, ohne Namen)">
+                    <button type="submit" class="btn btn-warning btn-sm">{% if own_review %}Ändern{% else %}Bewerten{% endif %}</button>
+                    {% if own_review %}
+                        <button type="submit" name="withdraw" value="1" formnovalidate class="btn btn-outline-secondary btn-sm">Bewertung zurückziehen</button>
+                    {% endif %}
+                </form>
+            {% elif own_review %}
+                <p class="text-muted small mb-0">Deine Bewertung: {% stars own_review.stars %}</p>
+            {% endif %}
+
+            {% if review_details %}
+                <hr>
+                <h6>Einzelbewertungen <small class="text-muted">(nur für Quizmaster und Admins sichtbar, ohne Namen)</small></h6>
+                <ul class="list-unstyled mb-0">
+                    {% for r in review_details %}
+                        <li>{% stars r.stars %}{% if r.comment %} – {{ r.comment }}{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+    </div>
 
     <div class="text-muted small mb-4">
         Eingetragen{% if result.created_by %} von {{ result.created_by.username }}{% endif %} am {{ result.created_at|date:"d.m.Y H:i" }}

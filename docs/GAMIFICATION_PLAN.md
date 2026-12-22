@@ -282,3 +282,16 @@ Umgesetzt in der App `gameFiles` (dort lebt `QuizGameResult`), noch nicht in ein
 - Tests: `python manage.py test gameFiles --settings=buzzinga_website.settings_test`.
 
 **Für spätere Phasen merken:** Wer ein Ergebnis einträgt und sich selbst als Quizmaster angibt, bestätigt es selbst. Solange es nur um die Rangliste geht, ist das unkritisch. Sobald Moderieren Geistesblitze oder XP bringt (Phase 2/4), sollte es die Belohnung erst geben, wenn mindestens ein Teilnehmer das Quiz bestätigt oder bewertet hat.
+
+### Phase 1 (erledigt)
+Neue App `quizliga` (Modelle `RatingSnapshot` und `QuizReview`):
+- **Rating:** OpenSkill Plackett-Luce für 2–8 Teams, angezeigt als `1000 + 40·(μ − 3σ)`, Faktor für den Punkteabstand 0,75–1,25 (`quizliga/services/rating.py`). Gewertet werden nur bestätigte Quizze ab `QUIZ_RATING_START` (Standard: 01.01.2027), also nichts rückwirkend. Bei jeder Änderung an einem Ergebnis, einem Team oder den Spielern wird nach dem Commit einmal alles neu berechnet; von Hand geht das mit `python manage.py quizliga_recompute`.
+- **Rangliste mit Reitern:** *Rating* (mit Trend über 30 Tage, „vorläufig“ unter 5 Quizzen), *Ø Quizpunkte* (die bisherige Rangliste) und *Quizmaster* (Sterne, geglättet, ab 3 bewerteten Quizzen). Solange noch kein Quiz gewertet ist, öffnet die Seite den Reiter Ø Quizpunkte.
+- **Ergebnisseite:** Rating nach dem Quiz und Änderung je Spieler, Siegchance je Team, Faktor für den Punkteabstand.
+- **Erklärseite** `/quizliga/rating/`.
+- **Sterne 0–5:** nur Teilnehmer, 14 Tage ab Bestätigung, änderbar und zurückziehbar, 0 Sterne als eigene Wahl. Öffentlich sind Durchschnitt und Anzahl, Quizmaster und Admins sehen Einzelwertungen und Kommentare ohne Namen. Die Rangliste erinnert an noch nicht bewertete Quizze, und die Kategorieseite zeigt die Sterne der Quizze, in denen die Kategorie gespielt wurde.
+
+**Ausrollen (PythonAnywhere), in dieser Reihenfolge:**
+1. `pip install "openskill>=6.2,<7"` im virtualenv der Web-App.
+2. In `buzzinga_website/settings.py` (nicht im Repo) `"quizliga"` zu `INSTALLED_APPS` hinzufügen. Optional `QUIZ_RATING_START = "2027-01-01"` auf ein anderes Startdatum setzen. **Erst danach** `git pull`, denn `urls.py` bindet `quizliga` bereits ein.
+3. `git pull`, `python manage.py migrate`, `python manage.py collectstatic --noinput`, `python manage.py quizliga_recompute`, dann Reload.

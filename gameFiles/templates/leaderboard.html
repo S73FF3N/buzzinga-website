@@ -1,6 +1,7 @@
 {% extends "index.html" %}
 {% load static %}
 {% load widget_tweaks %}
+{% load quizliga_tags %}
 
 {% block title %}
     Leaderboard
@@ -20,6 +21,16 @@
         </a>
     {% endif %}
 </div>
+
+{% if unreviewed %}
+    <div class="alert alert-warning">
+        <i class="fa-solid fa-star"></i>
+        Du hast {{ unreviewed|length }} Quiz{{ unreviewed|length|pluralize:"ze" }} noch nicht bewertet:
+        {% for open in unreviewed %}
+            <a href="{% url 'gameFiles:quiz-result-detail' open.pk %}">{{ open.game_type.name_de }} – {{ open.category_label }} ({{ open.quiz_date|date:"d.m." }})</a>{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+    </div>
+{% endif %}
 
 {% if open_results %}
     <div class="card mb-4">
@@ -51,6 +62,7 @@
 
 <div class="row mb-3">
     <form method="get" id="filterForm">
+        <input type="hidden" name="tab" value="{{ tab }}">
         <div class="row g-3">
             <h3 class="text-left">Filter</h3>
             <!-- Game Type -->
@@ -128,6 +140,81 @@
     </form>
 </div>
 
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link{% if tab == 'rating' %} active{% endif %}" href="{{ tab_urls.rating }}">Rating</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab == 'klassisch' %} active{% endif %}" href="{{ tab_urls.klassisch }}">Ø Quizpunkte</a></li>
+    <li class="nav-item"><a class="nav-link{% if tab == 'quizmaster' %} active{% endif %}" href="{{ tab_urls.quizmaster }}">Quizmaster</a></li>
+</ul>
+
+{% if tab == 'rating' %}
+    <p class="text-muted small">
+        Ein Rating pro Person über alle Quizze seit dem {{ rating_start|date:"d.m.Y" }}. Der Wettbewerb-Filter wählt nur aus, wer angezeigt wird;
+        die anderen Filter gelten für die Rangliste nach Ø Quizpunkten.
+        <a href="{% url 'quizliga:rating-help' %}">Wie funktioniert das Rating?</a>
+    </p>
+    {% if rating_entries %}
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th scope="col">Platz</th>
+                    <th scope="col">Spieler</th>
+                    <th scope="col" class="text-end">Rating</th>
+                    <th scope="col" class="text-end" title="Änderung in den letzten {{ trend_days }} Tagen">Trend</th>
+                    <th scope="col" class="text-end">Quizze</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in rating_entries %}
+                    <tr class="{% if entry.provisional %}text-muted{% elif forloop.counter == 1 %}leaderboard-gold{% elif forloop.counter == 2 %}leaderboard-silver{% elif forloop.counter == 3 %}leaderboard-bronze{% endif %}">
+                        <td>{% if entry.provisional %}–{% else %}{{ forloop.counter }}{% endif %}</td>
+                        <td>
+                            {{ entry.user.username }}
+                            {% if entry.provisional %}<span class="badge bg-secondary ms-1" title="Weniger als {{ provisional_quizzes }} gewertete Quizze">vorläufig</span>{% endif %}
+                        </td>
+                        <td class="text-end"><strong>{{ entry.rating }}</strong></td>
+                        <td class="text-end {% if entry.trend > 0 %}text-success{% elif entry.trend < 0 %}text-danger{% endif %}">
+                            {% if entry.trend %}{{ entry.trend|signed }}{% endif %}
+                        </td>
+                        <td class="text-end">{{ entry.quizzes }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="text-muted">Noch keine gewerteten Quizze. Das Rating startet mit dem ersten bestätigten Quiz ab dem {{ rating_start|date:"d.m.Y" }}.</p>
+    {% endif %}
+{% elif tab == 'quizmaster' %}
+    <p class="text-muted small">
+        Nach den Sternen der Teilnehmer, ab {{ min_reviewed_quizzes }} bewerteten Quizzen. Sortiert wird nach einem geglätteten
+        Durchschnitt, damit wenige Bewertungen nicht sofort ganz nach oben führen. Die Filter oben gelten hier mit.
+    </p>
+    {% if quizmaster_entries %}
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th scope="col">Platz</th>
+                    <th scope="col">Quizmaster</th>
+                    <th scope="col">Ø Sterne</th>
+                    <th scope="col" class="text-end">Bewertete Quizze</th>
+                    <th scope="col" class="text-end">Bewertungen</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in quizmaster_entries %}
+                    <tr{% if forloop.counter == 1 %} class="leaderboard-gold"{% endif %}>
+                        <td>{{ forloop.counter }}</td>
+                        <td>{{ entry.user.username }}</td>
+                        <td>{% stars entry.average %} <span class="ms-1">{{ entry.average|floatformat:1 }}</span></td>
+                        <td class="text-end">{{ entry.quizzes }}</td>
+                        <td class="text-end">{{ entry.reviews }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="text-muted">Noch kein Quizmaster hat {{ min_reviewed_quizzes }} bewertete Quizze.</p>
+    {% endif %}
+{% else %}
 <div class="row">
     <div class="col-12">
         <table class="table table-striped">
@@ -189,6 +276,7 @@
         </table>
     </div>
 </div>
+{% endif %}
 
 <h2 class="text-left">Ergebnisse</h2>
 <div class="position-relative">

@@ -18,6 +18,8 @@ from .forms import CategoryForm, ImageForm, ImageEditForm, SoundForm, QuestionFo
 from .filters import QuizGameResultFilter
 from .services.leaderboard import compute_leaderboard
 from .services.quiz_results import open_results_for
+from quizliga.models import RatingSnapshot
+from quizliga.services import rating, reviews
 
 from dal import autocomplete
 from urllib.parse import urlencode
@@ -33,6 +35,8 @@ from rest_framework import serializers as srlz
 from rest_framework.renderers import JSONRenderer
 import logging
 logger = logging.getLogger(__name__)
+
+LEADERBOARD_TABS = ('rating', 'klassisch', 'quizmaster')
 
 
 def home(request):
@@ -138,6 +142,7 @@ def category_detail(request, game_type, id):
         'labels': list(difficulty_count.keys()),
         'data': list(difficulty_count.values()),
         "category_download_url": category_download_url,
+        "review_summary": reviews.category_summary(category),
     })
 
 
@@ -740,8 +745,32 @@ def leaderboard_view(request):
     results = filterset.qs.order_by("quiz_date", "created_at", "id")
     leaderboard, summary = compute_leaderboard(results)
 
+    tab = request.GET.get('tab')
+    if tab not in LEADERBOARD_TABS:
+        tab = 'rating' if RatingSnapshot.objects.exists() else 'klassisch'
+    tab_urls = {}
+    for key in LEADERBOARD_TABS:
+        query = request.GET.copy()
+        query['tab'] = key
+        tab_urls[key] = f"?{query.urlencode()}"
+
+    # The rating is one per person; the competition filter only picks whose rating is shown.
+    group = filterset.form.cleaned_data.get('quiz_group') if filterset.is_valid() else None
+    rating_players = None
+    if group:
+        rating_players = RatingSnapshot.objects.filter(result__quiz_group=group).values('user_id')
+
     return render(request, 'leaderboard.html', {
+        'tab': tab,
+        'tab_urls': tab_urls,
         'leaderboard': leaderboard,
+        'rating_entries': rating.standings(rating_players),
+        'rating_start': rating.rating_start(),
+        'provisional_quizzes': rating.PROVISIONAL_QUIZZES,
+        'trend_days': rating.TREND_DAYS,
+        'quizmaster_entries': reviews.quizmaster_standings(filterset.qs),
+        'min_reviewed_quizzes': reviews.MIN_REVIEWED_QUIZZES,
+        'unreviewed': reviews.unreviewed_for(request.user),
         'team_form': team_form,
         'team_assignment_result': team_assignment_result,
         'prefill_url': prefill_url,

@@ -11,7 +11,7 @@ class QuizFixtures:
     @classmethod
     def setUpTestData(cls):
         cls.group = Group.objects.create(name="noxt!")
-        cls.game_type = GameType.objects.create(name_de="Bilder")
+        cls.game_type = GameType.objects.create(pk=1, name_de="Bilder")  # pages map game types by id
         cls.admin = User.objects.create_user("admin", password="pw", is_staff=True)
         cls.category = Category.objects.create(name_de="Flaggen", game_type=cls.game_type, description_de="-",
                                                private=False, created_by=cls.admin)
