@@ -65,9 +65,13 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="btn btn-outline-light btn-sm" href="{% url 'accounts:logout' %}" title="Abmelden" aria-label="Abmelden">
-                                <i class="fas fa-sign-out-alt"></i>
-                            </a>
+                            {# Django 5 only logs out on POST, so this is a form, not a link #}
+                            <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-light btn-sm" title="Abmelden" aria-label="Abmelden">
+                                    <i class="fas fa-sign-out-alt"></i>
+                                </button>
+                            </form>
                         </li>
                     {% else %}
                         <li class="nav-item">
