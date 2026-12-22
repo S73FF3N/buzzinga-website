@@ -82,7 +82,7 @@
         <input type="hidden" name="action" value="bounty">
         <div class="col-6 col-md-3">
             <label class="form-label small" for="bounty-target">Auf</label>
-            <select name="target" id="bounty-target" class="form-select">{% for p in players %}<option value="{{ p.pk }}">{{ p.username }}</option>{% endfor %}</select>
+            <select name="target" id="bounty-target" class="form-select">{% for p in players %}<option value="{{ p.user.pk }}">{{ p.label }}</option>{% endfor %}</select>
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label small" for="bounty-amount">⚡ ({{ bounty_limits.0 }}–{{ bounty_limits.1 }})</label>
@@ -98,7 +98,7 @@
                 {% for b in bounties %}
                     <tr>
                         <td>{% include "quizliga/_person.html" with person=b.target %}</td>
-                        <td>{{ b.amount }} ⚡ <span class="text-muted small">von {{ b.placed_by.username }}</span></td>
+                        <td>{{ b.amount }} ⚡ <span class="text-muted small">von {% player_name b.placed_by portraits %}</span></td>
                         <td class="text-end">{% if b.status == 'open' %}<span class="ql-chip ql-chip-accent">offen</span>{% elif b.status == 'claimed' %}<a href="{% url 'gameFiles:quiz-result-detail' b.result_id %}">kassiert</a>{% else %}<span class="text-muted">abgelaufen</span>{% endif %}</td>
                     </tr>
                 {% endfor %}

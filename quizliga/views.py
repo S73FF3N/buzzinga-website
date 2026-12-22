@@ -13,6 +13,7 @@ from . import avatar as quiz_avatar
 from .forms import ReviewForm
 from .models import QuizCosmetics, QuizReview
 from .gamification import COINS_FAIR_TEAMS
+from . import names as quiz_names
 from .services import noxt_pass, rating, reviews, seasons
 
 
@@ -99,6 +100,8 @@ def profile(request, pk):
         "figure": portraits[player.pk]["svg"],
         "figure_classes": portraits[player.pk]["classes"],
         "titles": seasons.titles_of(player),
+        "display_name": portraits[player.pk]["name"],
+        "name_limits": (quiz_names.MIN_LENGTH, quiz_names.MAX_LENGTH),
         "kicker": noxt_pass.kicker_profile(player),
         "motto": QuizCosmetics.objects.filter(user=player).values_list("motto", flat=True).first() or "",
         "balance": wallet.balance(player) if player == request.user else None,
@@ -412,7 +415,7 @@ def teams(request):
             try:
                 target = get_object_or_404(User, pk=request.POST.get("target"))
                 stakes.place_bounty(request.user, target, request.POST.get("amount"))
-                messages.success(request, f"Kopfgeld auf {target.username} ausgesetzt.")
+                messages.success(request, f"Kopfgeld auf {quiz_names.name_of(target)} ausgesetzt.")
             except wallet.ShopError as exc:
                 messages.error(request, str(exc))
             return redirect(f"{request.path}#kopfgeld")
@@ -429,11 +432,14 @@ def teams(request):
     stakes.settle_and_recompute()
     open_plans = [p for p in QuizPlan.objects.filter(status=QuizPlan.OPEN, result=None)[:10] if stakes.plan_open(p)]
     bounties = list(QuizBounty.objects.select_related("placed_by", "target", "result")[:20])
-    players = User.objects.filter(is_active=True, quiz_teams__isnull=False).exclude(pk=request.user.pk) \
-        .distinct().order_by("username")
+    player_users = list(User.objects.filter(is_active=True, quiz_teams__isnull=False).exclude(pk=request.user.pk)
+                        .distinct())
+    player_names = quiz_names.names_for(player_users)
+    players = sorted(({"user": u, "label": player_names[u.pk] if player_names[u.pk] == u.username
+                       else f"{player_names[u.pk]} ({u.username})"} for u in player_users), key=lambda p: p["label"].lower())
     generated_rows = [{"name": name, "users": users, "chance": chances.get(name)}
                       for name, users in (generated or {}).items()]
-    people = [u for row in generated_rows for u in row["users"]] + [b.target for b in bounties]
+    people = [u for row in generated_rows for u in row["users"]] + [b.target for b in bounties] + [b.placed_by for b in bounties]
     return render(request, "quizliga/teams.html", {
         "form": form, "generated": generated_rows, "fair": (form.cleaned_data.get("mode") or "fair") == "fair"
         if generated else False, "prefill_url": prefill_url,
@@ -446,3 +452,14 @@ def teams(request):
 def stakes_page(request):
     """Old address of the stakes page."""
     return redirect("quizliga:teams")
+
+
+@login_required
+@require_POST
+def set_name(request):
+    try:
+        name = quiz_names.set_display_name(request.user, request.POST.get("name", ""))
+        messages.success(request, f"Du heißt in der Quizliga jetzt „{name}“.")
+    except quiz_names.DisplayNameError as exc:
+        messages.error(request, str(exc))
+    return redirect("quizliga:me")

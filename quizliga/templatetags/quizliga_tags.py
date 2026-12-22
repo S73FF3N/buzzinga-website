@@ -35,29 +35,33 @@ def percent(value):
 @register.simple_tag
 def avatar(user, portraits, size=""):
     """The user's avatar (with frame and background from the quiz shop) from ``portraits``
-    (see ``quizliga.avatar.portraits``), or their initials."""
+    (see ``quizliga.avatar.portraits``), or the initials of their display name."""
     entry = (portraits or {}).get(getattr(user, "pk", None)) or {}
     css = " ".join(part for part in ("ql-avatar", size, entry.get("classes", "")) if part)
     if entry.get("svg"):
         return format_html('<span class="{}" aria-hidden="true">{}</span>', css, entry["svg"])
-    name = (user.get_full_name() or user.username) if user else "?"
+    name = entry.get("name") or (user.username if user else "?")
     initials = "".join(part[0] for part in name.split()[:2]).upper() or "?"
     return format_html('<span class="{}" aria-hidden="true">{}</span>', css, initials)
 
 
 @register.simple_tag
 def player_name(user, portraits):
-    """The username in the colour bought in the quiz shop."""
+    """The display name in the colour bought in the quiz shop; the username as tooltip."""
     entry = (portraits or {}).get(getattr(user, "pk", None)) or {}
-    if entry.get("name_class"):
-        return format_html('<span class="{}">{}</span>', entry["name_class"], user.username)
-    return user.username
+    name = entry.get("name") or user.username
+    css = " ".join(part for part in ("ql-name", entry.get("name_class", "")) if part)
+    if name != user.username:
+        return format_html('<span class="{}" title="@{}">{}</span>', css, user.username, name)
+    return format_html('<span class="{}">{}</span>', css, name)
 
 
 @register.filter
-def get_item(mapping, key):
-    return (mapping or {}).get(key)
+def qname(user):
+    """Display name of a single user (one query; in lists use ``player_name`` with portraits)."""
+    from ..names import name_of
 
+    return name_of(user)
 
 NAV = [
     ("rangliste", "Rangliste", "gameFiles:leaderboard"),

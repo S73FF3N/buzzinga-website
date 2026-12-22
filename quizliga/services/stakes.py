@@ -17,6 +17,7 @@ import datetime
 from django.db import transaction
 from django.utils import timezone
 
+from ..names import name_of
 from .wallet import ShopError, spend
 
 BET_MIN, BET_MAX, BET_MAX_FACTOR, BET_MARGIN = 5, 100, 5, 0.9
@@ -129,7 +130,7 @@ def place_bounty(user, target, amount):
     if target == user:
         raise ShopError("Auf dich selbst kannst du kein Kopfgeld aussetzen.")
     amount = _check_amount(amount, BOUNTY_MIN, BOUNTY_MAX)
-    spend(user, amount, SparkTransaction.BOUNTY, f"Kopfgeld auf {target.username}")
+    spend(user, amount, SparkTransaction.BOUNTY, f"Kopfgeld auf {name_of(target)}")
     return QuizBounty.objects.create(placed_by=user, target=target, amount=amount)
 
 
@@ -180,7 +181,7 @@ def settle():
             hunters = sorted({uid for team in winners for uid in team})
             share = bounty.amount // len(hunters)
             for uid in hunters:
-                _book(uid, share, SparkTransaction.BOUNTY, f"Kopfgeld auf {bounty.target.username} kassiert")
+                _book(uid, share, SparkTransaction.BOUNTY, f"Kopfgeld auf {name_of(bounty.target)} kassiert")
             bounty.status, bounty.result, bounty.winners, bounty.settled_at = QuizBounty.CLAIMED, result, hunters, now
             bounty.save(update_fields=["status", "result", "winners", "settled_at"])
             changed = True
@@ -188,7 +189,7 @@ def settle():
         else:
             if bounty.created_at < now - datetime.timedelta(days=BOUNTY_DAYS):
                 _book(bounty.placed_by_id, bounty.amount, SparkTransaction.BOUNTY,
-                      f"Kopfgeld auf {bounty.target.username} abgelaufen")
+                      f"Kopfgeld auf {name_of(bounty.target)} abgelaufen")
                 bounty.status, bounty.settled_at = QuizBounty.EXPIRED, now
                 bounty.save(update_fields=["status", "settled_at"])
                 changed = True

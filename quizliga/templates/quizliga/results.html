@@ -33,7 +33,7 @@
                         <div class="small text-muted">{{ row.teams }} Teams{% if row.result.quiz_group %} · {{ row.result.quiz_group.name }}{% endif %}</div></td>
                     <td>
                         {% for team in row.winners %}<div class="small text-muted">{{ team.label }} ({{ team.points }})</div>{% endfor %}
-                        <div class="d-flex flex-wrap gap-1 mt-1">{% for u in row.members %}<span title="{{ u.username }}">{% avatar u portraits "ql-avatar-sm" %}</span>{% endfor %}</div>
+                        <div class="d-flex flex-wrap gap-1 mt-1">{% for u in row.members %}<span title="{% with entry=portraits|get_item:u.pk %}{{ entry.name }}{% endwith %}">{% avatar u portraits "ql-avatar-sm" %}</span>{% endfor %}</div>
                     </td>
                     <td>{% include "quizliga/_person.html" with person=row.result.quizmaster %}</td>
                     <td class="text-end">{% if row.result.review_count %}{% stars row.result.stars %} <span class="small text-muted">({{ row.result.review_count }})</span>{% else %}<span class="text-muted">–</span>{% endif %}</td>

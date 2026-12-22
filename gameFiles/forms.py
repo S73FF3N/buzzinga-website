@@ -281,6 +281,12 @@ class SolutionForm(forms.Form):
                 pass  # Ignore invalid IDs
 
 
+def name_of(user):
+    from quizliga.names import name_of as quiz_name
+
+    return quiz_name(user)
+
+
 class QuizGameResultForm(forms.ModelForm):
     """The quiz itself. Teams come from :func:`quiz_team_formset`."""
     quiz_group = forms.ModelChoiceField(queryset=Group.objects.all(), label="Wettbewerb")
@@ -373,9 +379,9 @@ class BaseQuizTeamFormSet(BaseInlineFormSet):
         for form in team_forms:
             for user in form.cleaned_data['members']:
                 if self.quizmaster is not None and user == self.quizmaster:
-                    raise ValidationError(f"{user.username} ist Quizmaster und kann nicht in einem Team spielen.")
+                    raise ValidationError(f"{name_of(user)} ist Quizmaster und kann nicht in einem Team spielen.")
                 if user in seen:
-                    raise ValidationError(f"{user.username} steht in zwei Teams.")
+                    raise ValidationError(f"{name_of(user)} steht in zwei Teams.")
                 seen.add(user)
 
     def save(self, commit=True):

@@ -7,7 +7,7 @@
 {% quizliga_nav "quizze" %}
 <div class="ql-tile" style="max-width: 640px;">
     <h1 class="h4">Ergebnis löschen?</h1>
-    <p>{{ result.game_type.name_de }} – {{ result.category_label }} vom {{ result.quiz_date|date:"d.m.Y" }} (Quizmaster: {{ result.quizmaster.username }}).
+    <p>{{ result.game_type.name_de }} – {{ result.category_label }} vom {{ result.quiz_date|date:"d.m.Y" }} (Quizmaster: {{ result.quizmaster|qname }}).
        Rating, XP und Badges werden danach neu berechnet. Das lässt sich nicht rückgängig machen.</p>
     <form method="post" class="d-flex gap-2">
         {% csrf_token %}

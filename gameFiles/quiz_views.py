@@ -18,6 +18,7 @@ from .services.leaderboard import quiz_points, ranked_teams
 from quizliga.forms import ReviewForm
 from quizliga import avatar as quiz_avatar
 from quizliga.models import QuizPlan
+from quizliga.names import name_of
 from quizliga.services import profile, rating, reviews, stakes
 
 NEW_RESULT_TEAMS = 4
@@ -81,7 +82,7 @@ def _result_form_page(request, result=None):
             if result.is_confirmed:
                 messages.success(request, "Ergebnis gespeichert.")
             else:
-                messages.info(request, f"Ergebnis gespeichert. Es zählt, sobald {result.quizmaster.username} "
+                messages.info(request, f"Ergebnis gespeichert. Es zählt, sobald {name_of(result.quizmaster)} "
                                        "es bestätigt hat.")
             return redirect('gameFiles:quiz-result-detail', pk=result.pk)
     else:

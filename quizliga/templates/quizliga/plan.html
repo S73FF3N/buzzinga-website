@@ -35,7 +35,7 @@
             {% for u in t.members %}<div class="mb-1">{% include "quizliga/_person.html" with person=u %}</div>{% endfor %}
             {% if t.bets %}
                 <div class="small text-muted mt-2">Tipps:
-                    {% for b in t.bets %}{{ b.user.username }} {{ b.stake }} ⚡{% if b.status == bet_won %} → +{{ b.payout }}{% elif b.status == 'lost' %} (verloren){% elif b.status == 'refunded' %} (erstattet){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                    {% for b in t.bets %}{% player_name b.user portraits %} {{ b.stake }} ⚡{% if b.status == bet_won %} → +{{ b.payout }}{% elif b.status == 'lost' %} (verloren){% elif b.status == 'refunded' %} (erstattet){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
                 </div>
             {% endif %}
             {% if open and not my_bet and own_team is None or open and not my_bet and own_team == t.index %}
