@@ -57,18 +57,19 @@ Man kann sich mit Benutzername oder E-Mail und Passwort anmelden oder mit einem 
 3. Umgebungsvariablen setzen.
    - PythonAnywhere: in der WSGI-Datei vor `get_wsgi_application()` (`os.environ["GOOGLE_CLIENT_ID"] = "…"`) oder über eine `.env`, die dort geladen wird.
 4. `python manage.py migrate`: Tabellen für `sites`, `account` und `socialaccount`, soweit sie noch fehlen.
-5. Admin → **Websites**: Site 1 auf die echte Domain stellen (statt `example.com`). Sie erscheint in den Mails zum Passwort-Reset.
-6. Web-Tab: **Force HTTPS** einschalten.
-7. `python manage.py login_emails` ausführen und das Ergebnis ansehen. Dann:
+5. Admin → **Soziale Anwendungen**: eine dort eventuell angelegte Google-App (vom Versuch 2025) löschen. Die Zugangsdaten kommen jetzt aus den Umgebungsvariablen, und zwei Google-Apps führen zu einem Fehler.
+6. Admin → **Websites**: Site 1 auf die echte Domain stellen (statt `example.com`). Sie erscheint in den Mails zum Passwort-Reset.
+7. Web-Tab: **Force HTTPS** einschalten.
+8. `python manage.py login_emails` ausführen und das Ergebnis ansehen. Dann:
    - die Google-Adressen der bestehenden Nutzer hinterlegen (Admin oder `--add`),
    - optional `--sync-user-emails`, damit auch die bisherigen E-Mail-Adressen als Anmelde-Adressen gelten.
-8. `python manage.py collectstatic --noinput`, Web-App neu laden.
-9. Ausprobieren:
+9. `python manage.py collectstatic --noinput`, Web-App neu laden.
+10. Ausprobieren:
    - mit einem hinterlegten Google-Konto (landet im alten Konto),
    - mit einem neuen (legt ein Konto an),
    - Abbrechen bei Google,
    - Verknüpfen im Profil.
-10. Datenschutzerklärung ergänzen: Anmeldung mit Google; Empfänger Google; Daten: Name, E-Mail-Adresse, Google-ID.
+11. Datenschutzerklärung ergänzen: Anmeldung mit Google; Empfänger Google; Daten: Name, E-Mail-Adresse, Google-ID.
 
 ## 5. Tests
 
