@@ -12,10 +12,13 @@ urlpatterns = [
     path('accounts/', include(('accounts.urls', 'accounts'), namespace='accounts')),
     path('gameFiles/', include(('gameFiles.urls', 'gameFiles'), namespace='gamefiles')),
     path('quizliga/', include('quizliga.urls')),
+    # Apps from their own repositories, cloned next to this project and put on sys.path by
+    # settings.py (see EXTERNAL_APP_DIRS there).
     path('mealplanner/', include('mealplanner.urls')),
-    # invoice-scanner repo, cloned into invoice-scanner/ and put on sys.path by
-    # settings.py. Plain include() keeps the app's own 'invoices' namespace.
+    # invoice-scanner: plain include() keeps the app's own 'invoices' namespace.
+    path('invoices/', include('invoices.web_urls')),
     path('invoices/api/', include('invoices.urls')),
+    path('kicker/', include('kicker.urls')),
 ]
 
 urlpatterns += staticfiles_urlpatterns()
