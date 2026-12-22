@@ -29,13 +29,27 @@ class FormulaTests(SimpleTestCase):
         self.assertIsNone(rating.rate_quiz(ratings, [(5, [1]), (5, [2])]))
         self.assertEqual(ratings, {})
 
+    def test_team_size_does_not_matter(self):
+        ratings = {}
+        chances, _ = rating.rate_quiz(ratings, [(9, [1]), (5, [2, 3, 4])])
+        self.assertAlmostEqual(chances[0], 0.5)
+        self.assertEqual(rating.team_rating([(20, 3), (30, 5)]), (25, (17 ** 0.5)))
+
     def test_underdog_gains_more(self):
-        small_wins, big_wins = {}, {}
-        rating.rate_quiz(small_wins, [(9, [1]), (5, [2, 3])])
-        rating.rate_quiz(big_wins, [(5, [1]), (9, [2, 3])])
-        gain_small = rating.display_rating(*small_wins[1]) - 1000
-        gain_big = rating.display_rating(*big_wins[2]) - 1000
-        self.assertGreater(gain_small, gain_big)
+        history = {}
+        for _ in range(3):
+            rating.rate_quiz(history, [(9, [2]), (5, [1])])  # player 2 is stronger
+        upset, expected = dict(history), dict(history)
+        rating.rate_quiz(upset, [(9, [1]), (5, [2])])
+        rating.rate_quiz(expected, [(5, [1]), (9, [2])])
+        gain_upset = rating.display_rating(*upset[1]) - rating.display_rating(*history[1])
+        gain_expected = rating.display_rating(*expected[2]) - rating.display_rating(*history[2])
+        self.assertGreater(gain_upset, gain_expected)
+
+    def test_team_mean_moves_by_the_team_change(self):
+        ratings = {1: (30.0, 2.0), 2: (20.0, 2.0)}
+        rating.rate_quiz(ratings, [(9, [1, 2]), (5, [3])])
+        self.assertAlmostEqual(ratings[1][0] - 30.0, ratings[2][0] - 20.0)  # same certainty, same change
 
 
 @override_settings(QUIZ_RATING_START="2026-01-01")

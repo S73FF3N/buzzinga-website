@@ -7,7 +7,7 @@ teams). A few random starts keep the result from being the same every time for t
 
 import random
 
-from .rating import MU, SIGMA, _model
+from .rating import MU, SIGMA, team_chances, team_rating
 
 RESTARTS = 4
 
@@ -27,7 +27,7 @@ def win_chances(teams, ratings):
     """Pre-quiz win chance per team (``teams``: lists of user ids)."""
     if len(teams) < 2 or not all(teams):
         return [1 / max(len(teams), 1)] * len(teams)
-    return _model.predict_win([[_model.rating(*ratings[uid]) for uid in team] for team in teams])
+    return team_chances([team_rating([ratings[uid] for uid in team]) for team in teams])
 
 
 def _cost(teams, ratings):

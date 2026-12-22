@@ -199,7 +199,9 @@ class BountyWishTests(Base):
 @override_settings(QUIZ_RATING_START="2026-01-01")
 class PrognosisAndPassTests(Base):
     def test_prognosis_check(self):
-        result = self.quiz([(9, ["anna"]), (5, ["ben", "carla", "dirk"])])
+        for day in (1, 2, 3):
+            self.quiz([(9, ["ben"]), (5, ["anna"])], day=day)
+        result = self.quiz([(9, ["anna"]), (5, ["ben"])], day=4)
         recompute_all()
         self.client.force_login(self.users["anna"])
         response = self.client.get(reverse("gameFiles:quiz-result-detail", args=[result.pk]))

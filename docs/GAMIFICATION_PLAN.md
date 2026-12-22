@@ -101,7 +101,7 @@ Das jetzige `QuizGameResult` reicht für eine faire Wertung nicht aus. Deshalb:
 - **OpenSkill Plackett-Luce**, Abhängigkeit `openskill>=6.2,<7` wie im Kicker. Jedes Quiz ist ein Wettkampf mehrerer Teams, Rangfolge nach Punkten, Gleichstand ist erlaubt (gleicher Rang).
 - Anzeige wie im Kicker: `1000 + 40·(μ − 3σ)`, vorläufig unter 5 Quizzen.
 - **Punkteabstand:** Faktor 0,8–1,25 je nach Abstand zum nächstplatzierten Team relativ zur Siegerpunktzahl (analog `margin_factor`). Die normierten 0–10-Punkte der heutigen Rangliste bleiben als Kennzahl „Ø Quizpunkte“ erhalten.
-- **Unterschiedliche Teamgrößen:** Plackett-Luce summiert die Stärke der Teammitglieder. Ein 3er-Team gilt also als stärker als ein 2er-Team, und wer zu zweit gewinnt, bekommt entsprechend mehr. Einzelspieler-Teams sind erlaubt.
+- **Unterschiedliche Teamgrößen:** Die Teamstärke ist der Durchschnitt der Spieler (entschieden am 22.12.2026, siehe Abschnitt 8). Ein 3er-Team gilt also nicht automatisch als stärker als ein 2er-Team. Einzelspieler-Teams sind erlaubt.
 - **Der Quizmaster wird nicht gewertet** (er spielt nicht mit). Er bekommt XP, Coins und Bewertungen.
 - **Ein Rating pro Person** über alle Wettbewerbe. Die Rangliste filtert weiterhin nach `quiz_group`.
 - **Spielart-Skills** (analog zu den Schuss-Skills): Für jede Spielart (Bilder, Sounds, Hinweise, Fragen, Wer weiß mehr?, Sortieren) gibt es eine Teilwertung mit Stufen Bronze bis Meister. Das Profil zeigt sie als Radar-Diagramm, und für jede Spielart gibt es eine **Krone**.
@@ -360,5 +360,9 @@ Neue App `quizliga` (Modelle `RatingSnapshot` und `QuizReview`):
 
 **Ausrollen:** `git pull`, `python manage.py migrate quizliga`, Reload.
 
-### Beobachtung zum Rating-Modell (offen)
-Plackett-Luce addiert die Stärken der Teammitglieder. Ein größeres Team gilt dadurch als deutlich stärker (5 Personen auf 2 Teams: etwa 90 % zu 10 % für das Dreierteam), auch bei fairer Einteilung. Beim Quiz ist der Vorteil eines zusätzlichen Mitspielers in der Praxis kleiner. Möglich wäre, die Teamstärke zu mitteln statt zu addieren (dann zählt nur die Qualität, nicht die Größe) oder einen gedämpften Größenbonus einzubauen. Das ändert Ratings rückwirkend ab dem Rating-Start und ist deshalb eine bewusste Entscheidung.
+### Rating-Modell: Teamstärke gemittelt (erledigt)
+Reines Plackett-Luce addiert die Stärken der Teammitglieder; ein größeres Team galt dadurch als deutlich stärker (5 Personen auf 2 Teams: etwa 90 % zu 10 %). Entscheidung: **mitteln statt addieren.**
+- Jedes Team wird als ein Spieler mit dem mittleren μ und der mittleren Varianz σ² seiner Spieler gewertet (`team_rating`, `rate_quiz` in `quizliga/services/rating.py`).
+- Die Änderung wird wie bei OpenSkill innerhalb des Teams verteilt: Spieler mit unsichererem Rating bewegen sich mehr; der Teamschnitt bewegt sich um die Änderung des Teams.
+- Siegchancen (Ergebnisseite, Teamgenerator, Tippspiel) nutzen dieselbe Teamstärke. Bei gleich starken Spielern steht es jetzt 50 : 50, egal wie groß die Teams sind.
+- 1 gegen 1 rechnet exakt wie vorher. Bestehende Ratings werden beim nächsten `quizliga_recompute` (oder der nächsten Ergebnisänderung) neu berechnet.

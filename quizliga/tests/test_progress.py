@@ -97,13 +97,16 @@ class ProgressTests(QuizFixtures, TestCase):
         self.assertIn("allrounder", anna)  # the only available game type
 
     def test_lone_wolf_and_giant_killer(self):
-        result = self.quiz([(11, ["anna"]), (5, ["ben", "carla", "dirk"])])
+        for day in (1, 2, 3):  # anna loses three times: the underdog afterwards
+            self.quiz([(9, ["ben", "carla", "dirk"]), (5, ["anna"])], day=day)
+        result = self.quiz([(11, ["anna"]), (5, ["ben", "carla", "dirk"])], day=4)
         recompute_all()
         self.assertIn("lone_wolf", self.badges("anna"))
         self.assertIn("giant_killer", self.badges("anna"))
         self.assertIn("landslide", self.badges("anna"))
         self.assertNotIn("rating_1300", self.badges("anna"))  # rating badges only from the 5th rated quiz
         self.assertEqual(result.rating_snapshots.count(), 4)
+        self.assertLess(result.rating_snapshots.get(user=self.users["anna"]).win_chance, 0.25)
 
     def test_crown_moves_to_whoever_has_more_wins(self):
         for day in (1, 2, 3):

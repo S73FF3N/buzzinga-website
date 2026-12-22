@@ -387,7 +387,7 @@
                     </div>
                 {% endfor %}
             </div>
-            <p class="ql-note small">Siegchancen aus den aktuellen Ratings. Größere Teams sind im Modell stärker, weil sich die Stärken addieren.</p>
+            <p class="ql-note small">Siegchancen aus den aktuellen Ratings (Durchschnitt der Spieler je Team).</p>
             {% if user.is_authenticated %}
                 <form method="post" action="{% url 'quizliga:plan-create' %}" class="ql-inline d-inline">
                     {% csrf_token %}
