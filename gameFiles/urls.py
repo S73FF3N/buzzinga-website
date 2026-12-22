@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from accounts import views as account_views
+from . import quiz_views
 
 urlpatterns = [
     # General Views
@@ -12,6 +13,14 @@ urlpatterns = [
     path('leaderboard/', views.leaderboard_view, name='leaderboard'),
     path('instructions/', views.instructions_view, name='instructions'),
     path('api/quiz-results/', views.quiz_results_api, name='quiz_results_api'),
+
+    # Quiz results
+    path('quiz/new/', quiz_views.quiz_result_create, name='quiz-result-create'),
+    path('quiz/<int:pk>/', quiz_views.quiz_result_detail, name='quiz-result-detail'),
+    path('quiz/<int:pk>/edit/', quiz_views.quiz_result_edit, name='quiz-result-edit'),
+    path('quiz/<int:pk>/delete/', quiz_views.quiz_result_delete, name='quiz-result-delete'),
+    path('quiz/<int:pk>/confirm/', quiz_views.quiz_result_confirm, name='quiz-result-confirm'),
+    path('quiz/<int:pk>/reject/', quiz_views.quiz_result_reject, name='quiz-result-reject'),
 
     # Category Views
     path('category-create', views.CategoryCreateView.as_view(), name='category-create'),

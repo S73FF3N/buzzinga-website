@@ -1,0 +1,85 @@
+{% extends "index.html" %}
+{% load widget_tweaks %}
+
+{% block title %}
+    {% if result %}Quiz-Ergebnis bearbeiten{% else %}Quiz-Ergebnis eintragen{% endif %}
+{% endblock %}
+{% block head %}
+    {{ form.media }}
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5 ql-page">
+    <h2>{% if result %}Quiz-Ergebnis bearbeiten{% else %}Quiz-Ergebnis eintragen{% endif %}</h2>
+    {% include "quiz_messages.html" %}
+    {% if plan %}
+        <div class="alert alert-info">Teams aus dem festgelegten Plan. Bleiben sie so, werden die Tipps abgerechnet{% if plan.fair %} und alle bekommen den Fair-Bonus{% endif %}.</div>
+    {% endif %}
+    {% if needs_confirmation_hint %}
+        <p class="text-muted">
+            Trägt der Quizmaster selbst ein, zählt das Ergebnis sofort. Sonst zählt es, sobald der Quizmaster es bestätigt hat.
+        </p>
+    {% elif result and result.status == 'rejected' %}
+        <div class="alert alert-warning">
+            Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by.username }}{% endif %}: {{ result.rejection_reason }}<br>
+            Nach dem Speichern wartet das Ergebnis wieder auf die Bestätigung.
+        </div>
+    {% endif %}
+
+    <form method="post" id="quizForm">
+        {% csrf_token %}
+        {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+        <div class="row g-3">
+            {% for field in form %}
+                <div class="col-12 col-lg-6 mb-2">
+                    <div class="form-group">
+                        {{ field.label_tag }}
+                        {% render_field field class="form-control" %}
+                        {% if field.help_text %}<small class="form-text text-muted">{{ field.help_text }}</small>{% endif %}
+                        {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors }}</div>{% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <h3 class="mt-4">Teams</h3>
+        <p class="text-muted">2 bis 8 Teams. Leer gelassene Teams werden ignoriert.</p>
+        {% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+        {{ formset.management_form }}
+        <div class="row" id="quiz-teams">
+            {% for f in formset %}
+                {% include "quiz_team_row.html" with f=f can_delete=formset.can_delete %}
+            {% endfor %}
+        </div>
+        <template id="quiz-team-template">
+            {% include "quiz_team_row.html" with f=formset.empty_form can_delete=False %}
+        </template>
+        <button type="button" class="btn btn-outline-light btn-sm" id="add_team">
+            <i class="fa-solid fa-plus"></i> Team hinzufügen
+        </button>
+
+        <div class="mt-4">
+            <button type="submit" class="btn btn-warning"><i class="fa fa-save me-2"></i>Speichern</button>
+            <a href="{% if result %}{% url 'gameFiles:quiz-result-detail' result.pk %}{% else %}{% url 'gameFiles:leaderboard' %}{% endif %}"
+               class="btn btn-secondary ms-2">Abbrechen</a>
+        </div>
+    </form>
+</div>
+<script>
+    (function () {
+        const totalForms = document.getElementById('id_{{ formset.prefix }}-TOTAL_FORMS');
+        const maxForms = parseInt(document.getElementById('id_{{ formset.prefix }}-MAX_NUM_FORMS').value, 10);
+        const addButton = document.getElementById('add_team');
+        function update() { addButton.disabled = parseInt(totalForms.value, 10) >= maxForms; }
+        addButton.addEventListener('click', function () {
+            const index = parseInt(totalForms.value, 10);
+            if (index >= maxForms) return;
+            const html = document.getElementById('quiz-team-template').innerHTML.replace(/__prefix__/g, index);
+            document.getElementById('quiz-teams').insertAdjacentHTML('beforeend', html);
+            totalForms.value = index + 1;
+            update();
+        });
+        update();
+    })();
+</script>
+{% endblock %}

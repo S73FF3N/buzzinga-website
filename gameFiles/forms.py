@@ -3,7 +3,8 @@ from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.forms import inlineformset_factory, BaseInlineFormSet
 from django.contrib.auth.models import User, Group
-from .models import GameType, Category, Image, Sound, Question, Hints, WhoKnowsMore, WhoKnowsMoreElement, Sort, SortElement, SORT_GAME_TYPE_ID, DIFFICULTY, QuizGameResult
+from .models import GameType, Category, Image, Sound, Question, Hints, WhoKnowsMore, WhoKnowsMoreElement, Sort, SortElement, SORT_GAME_TYPE_ID, DIFFICULTY, QuizGameResult, QuizTeam
+from django.db import models
 import random
 
 
@@ -281,74 +282,126 @@ class SolutionForm(forms.Form):
 
 
 class QuizGameResultForm(forms.ModelForm):
-    quiz_group = forms.ModelChoiceField(
-        queryset=Group.objects.all(),
-        label="Quiz-Gruppe",
-    )
+    """The quiz itself. Teams come from :func:`quiz_team_formset`."""
+    quiz_group = forms.ModelChoiceField(queryset=Group.objects.all(), label="Wettbewerb")
     quizmaster = forms.ModelChoiceField(
         queryset=User.objects.all(),
         widget=autocomplete.ModelSelect2(
             url='gamefiles:user-autocomplete',
             attrs={'data-placeholder': 'Wähle einen Quizmaster...'},
-            forward=('quiz_group',)  # Forward as a tuple
+            forward=('quiz_group',),
         ),
         label="Quizmaster",
     )
-    team1_users = forms.ModelMultipleChoiceField(
-        queryset=User.objects.all(),
-        widget=autocomplete.ModelSelect2Multiple(
-            url='gamefiles:user-autocomplete',
-            attrs={'data-placeholder': 'Wähle Team 1 Spieler...'},
-            forward=('quiz_group',)  # Forward as a tuple
-        )
+    category_ref = forms.ModelChoiceField(
+        queryset=Category.objects.all(),
+        required=False,
+        widget=autocomplete.ModelSelect2(
+            url='gamefiles:category-autocomplete',
+            attrs={'data-placeholder': 'Kategorie der Website wählen...'},
+            forward=('game_type',),
+        ),
+        label="Kategorie",
     )
-    team2_users = forms.ModelMultipleChoiceField(
-        queryset=User.objects.all(),
-        widget=autocomplete.ModelSelect2Multiple(
-            url='gamefiles:user-autocomplete',
-            attrs={'data-placeholder': 'Wähle Team 2 Spieler...'},
-            forward=('quiz_group',)  # Forward as a tuple
-        )
-    )
-    team3_users = forms.ModelMultipleChoiceField(
-        queryset=User.objects.all(),
-        widget=autocomplete.ModelSelect2Multiple(
-            url='gamefiles:user-autocomplete',
-            attrs={'data-placeholder': 'Wähle Team 3 Spieler...'},
-            forward=('quiz_group',)  # Forward as a tuple
-        )
-    )
-    team4_users = forms.ModelMultipleChoiceField(
-        queryset=User.objects.all(),
-        widget=autocomplete.ModelSelect2Multiple(
-            url='gamefiles:user-autocomplete',
-            attrs={'data-placeholder': 'Wähle Team 4 Spieler...'},
-            forward=('quiz_group',)  # Forward as a tuple
-        )
-    )
+
     class Meta:
         model = QuizGameResult
-        fields = [
-            'game_type', 'category', 'quiz_group', 'quiz_date', 'quizmaster',
-            'team1_users', 'team2_users', 'team3_users', 'team4_users',
-            'team1_points', 'team2_points', 'team3_points', 'team4_points'
-        ]
+        fields = ['game_type', 'category_ref', 'category', 'quiz_group', 'quiz_date', 'quizmaster']
         labels = {
             'game_type': 'Spielart',
-            'category': 'Kategorie',
+            'category': 'Oder: Kategorie als Freitext',
             'quiz_date': 'Quiz-Datum',
-            'team1_users': 'Team 1',
-            'team2_users': 'Team 2',
-            'team3_users': 'Team 3',
-            'team4_users': 'Team 4',
-            'team1_points': 'Team 1 Punkte',
-            'team2_points': 'Team 2 Punkte',
-            'team3_points': 'Team 3 Punkte',
-            'team4_points': 'Team 4 Punkte'
         }
         widgets = {
-            'quiz_date': forms.DateInput(attrs={'type': 'date'}),
+            'quiz_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        category_ref = cleaned.get('category_ref')
+        game_type = cleaned.get('game_type')
+        if category_ref:
+            if game_type and category_ref.game_type_id != game_type.id:
+                self.add_error('category_ref', "Die Kategorie gehört zu einer anderen Spielart.")
+            # The free text keeps the name, so the result stays readable if the category is deleted.
+            cleaned['category'] = category_ref.name_de
+        elif not (cleaned.get('category') or '').strip():
+            self.add_error('category_ref', "Wähle eine Kategorie oder gib sie als Freitext ein.")
+        return cleaned
+
+
+class QuizTeamForm(forms.ModelForm):
+    members = forms.ModelMultipleChoiceField(
+        queryset=User.objects.all(),
+        widget=autocomplete.ModelSelect2Multiple(
+            url='gamefiles:user-autocomplete',
+            attrs={'data-placeholder': 'Spieler wählen...'},
+            forward=('quiz_group',),
+        ),
+        label="Spieler",
+    )
+
+    class Meta:
+        model = QuizTeam
+        fields = ['name', 'members', 'points']
+        widgets = {
+            'name': forms.TextInput(attrs={'placeholder': 'optional'}),
+        }
+
+
+class BaseQuizTeamFormSet(BaseInlineFormSet):
+    MIN_TEAMS = 2
+
+    # Set by the view before validation, so a quizmaster cannot also play in a team.
+    quizmaster = None
+
+    def active_forms(self):
+        """Team forms that are filled in and not marked for deletion, in form order."""
+        return [form for form in self.forms
+                if (form.has_changed() or not form.empty_permitted)
+                and not (self.can_delete and self._should_delete_form(form))]
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        team_forms = self.active_forms()
+        if len(team_forms) < self.MIN_TEAMS:
+            raise ValidationError(f"Es braucht mindestens {self.MIN_TEAMS} Teams.")
+
+        seen = set()
+        for form in team_forms:
+            for user in form.cleaned_data['members']:
+                if self.quizmaster is not None and user == self.quizmaster:
+                    raise ValidationError(f"{user.username} ist Quizmaster und kann nicht in einem Team spielen.")
+                if user in seen:
+                    raise ValidationError(f"{user.username} steht in zwei Teams.")
+                seen.add(user)
+
+    def save(self, commit=True):
+        """Save the teams and number them 1..n in form order (no gaps after a team is removed)."""
+        for form in self.initial_forms:
+            if self._should_delete_form(form):
+                form.instance.delete()
+        # Move the remaining slots out of the way so renumbering never hits the unique constraint.
+        QuizTeam.objects.filter(result=self.instance).update(slot=models.F('slot') + 1000)
+        teams = []
+        for slot, form in enumerate(self.active_forms(), start=1):
+            team = form.save(commit=False)
+            team.result = self.instance
+            team.slot = slot
+            team.save()
+            form.save_m2m()
+            teams.append(team)
+        return teams
+
+
+def quiz_team_formset(extra):
+    """Team formset with ``extra`` empty teams (2–8 teams in total)."""
+    return inlineformset_factory(
+        QuizGameResult, QuizTeam, form=QuizTeamForm, formset=BaseQuizTeamFormSet,
+        extra=extra, max_num=8, validate_max=True, can_delete=True,
+    )
 
 
 class RandomTeamAssignmentForm(forms.Form):
@@ -360,6 +413,9 @@ class RandomTeamAssignmentForm(forms.Form):
         label="Benutzer (Mehrfachauswahl)",
         required=True
     )
+    team_count = forms.IntegerField(min_value=2, max_value=8, initial=4, label="Anzahl Teams")
+    mode = forms.ChoiceField(choices=[("fair", "Fair (nach Rating)"), ("random", "Zufall")], initial="fair",
+                             label="Modus", widget=forms.RadioSelect, required=False)
 
     FUNNY_TEAM_NAMES = [
         "Die Quizzraketen", "Die Besserwisser", "Die Ratefüchse", "Die Klugscheißer",
@@ -375,10 +431,18 @@ class RandomTeamAssignmentForm(forms.Form):
     ]
 
     def assign_teams(self):
+        """``{team name: [users]}`` (fair: balanced by rating, random: shuffled), and the win chances."""
+        from quizliga.services.teams import current_ratings, fair_split, win_chances
+
         users = list(self.cleaned_data['users'])
-        random.shuffle(users)
-        team_names = random.sample(self.FUNNY_TEAM_NAMES, 4)
-        teams = {team_names[i]: [] for i in range(4)}
-        for idx, user in enumerate(users):
-            teams[team_names[idx % 4]].append(user)
-        return teams
+        count = max(2, min(self.cleaned_data.get('team_count') or 4, len(users)))
+        team_names = random.sample(self.FUNNY_TEAM_NAMES, count)
+        by_id = {u.pk: u for u in users}
+        if (self.cleaned_data.get('mode') or 'fair') == 'fair' and len(users) >= 2:
+            split, chances = fair_split(list(by_id), count)
+        else:
+            random.shuffle(users)
+            split = [[u.pk for u in users[i::count]] for i in range(count)]
+            chances = win_chances(split, current_ratings(list(by_id)))
+        teams = {team_names[i]: [by_id[uid] for uid in split[i]] for i in range(count)}
+        return teams, dict(zip(team_names, chances))

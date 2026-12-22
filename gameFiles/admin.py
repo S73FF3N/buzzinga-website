@@ -10,7 +10,7 @@ from django.utils.timezone import now
 from django.contrib.auth.models import User
 from .models import (
     GameType, Category, Sound, Image, Question, Hints,
-    WhoKnowsMore, WhoKnowsMoreElement, Sort, SortElement, SORT_GAME_TYPE_ID, QuizGameResult
+    WhoKnowsMore, WhoKnowsMoreElement, Sort, SortElement, SORT_GAME_TYPE_ID, QuizGameResult, QuizTeam
 )
 
 # Base JSON Upload Mixin
@@ -104,9 +104,33 @@ for model in [GameType, Category, Sound, Image, Question]:
         list_display = ['name_de'] if hasattr(model, 'name_de') else ['solution']
 
 
+class QuizTeamInline(admin.TabularInline):
+    model = QuizTeam
+    extra = 0
+    filter_horizontal = ['members']
+
+
 @admin.register(QuizGameResult)
 class QuizGameResultAdmin(admin.ModelAdmin):
-    list_display = ['game_type', 'category', 'quiz_date']
+    list_display = ['quiz_date', 'game_type', 'category_label', 'quiz_group', 'quizmaster', 'status']
+    list_filter = ['status', 'game_type', 'quiz_group']
+    search_fields = ['category', 'category_ref__name_de', 'quizmaster__username']
+    raw_id_fields = ['category_ref', 'quizmaster', 'created_by', 'confirmed_by']
+    readonly_fields = ['created_at', 'updated_at']
+    inlines = [QuizTeamInline]
+    actions = ['confirm_results']
+
+    @admin.display(description="Kategorie")
+    def category_label(self, obj):
+        return obj.category_label
+
+    @admin.action(description="Ergebnisse bestätigen")
+    def confirm_results(self, request, queryset):
+        from .services.quiz_results import confirm
+        results = list(queryset.exclude(status=QuizGameResult.CONFIRMED))
+        for result in results:
+            confirm(result, request.user)
+        self.message_user(request, f"{len(results)} Ergebnis(se) bestätigt.")
 
 # HintAdmin with JSON upload
 @admin.register(Hints)

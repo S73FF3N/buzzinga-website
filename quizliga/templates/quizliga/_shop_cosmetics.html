@@ -1,0 +1,25 @@
+<div class="row g-2">
+    {% for row in rows %}
+        <div class="col-4 col-md-3 col-lg-2">
+            <div class="ql-item{% if row.worn %} worn{% endif %}">
+                <span class="ql-avatar ql-avatar-lg {{ row.classes }}">{{ portrait }}</span>
+                <div class="small fw-bold mt-2">{{ row.item.name }}</div>
+                <form method="post" class="ql-inline mt-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="anchor" value="{{ anchor }}">
+                    {% if not row.owned %}
+                        <input type="hidden" name="item" value="{{ row.item.code }}">
+                        <button class="btn btn-warning btn-sm" name="action" value="buy"
+                                onclick="return confirm('{{ row.item.name|escapejs }} für {{ row.item.price }} Geistesblitze kaufen?');">⚡ {{ row.item.price }}</button>
+                    {% elif row.worn %}
+                        <input type="hidden" name="item" value="{{ row.item.slot }}:">
+                        <button class="btn btn-outline-secondary btn-sm" name="action" value="wear">Ablegen</button>
+                    {% else %}
+                        <input type="hidden" name="item" value="{{ row.item.code }}">
+                        <button class="btn btn-outline-warning btn-sm" name="action" value="wear">Anlegen</button>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    {% endfor %}
+</div>

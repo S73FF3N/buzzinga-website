@@ -1,0 +1,74 @@
+{% extends "index.html" %}
+
+{% block title %}Wie funktioniert das Rating?{% endblock %}
+
+{% block content %}
+<div class="container mt-5 ql-page" style="max-width: 860px;">
+    <h2>Wie funktioniert das Rating?</h2>
+
+    <p>
+        Das Rating schätzt, wie stark jemand beim Quizzen ist. Es steigt, wenn dein Team besser abschneidet als erwartet,
+        und sinkt, wenn es schlechter abschneidet. Neue Spieler starten bei <strong>1000</strong>.
+    </p>
+
+    <h4 class="mt-4">Was zählt</h4>
+    <ul>
+        <li>Bestätigte Quizze ab dem <strong>{{ start|date:"d.m.Y" }}</strong>. Frühere Quizze zählen nicht rückwirkend.</li>
+        <li>Die Teams werden nach Punkten geordnet. Gleich viele Punkte heißt gleicher Platz.</li>
+        <li>Haben alle Teams gleich viele Punkte, zählt das Quiz nicht.</li>
+        <li>Der Quizmaster spielt nicht mit und wird nicht gewertet.</li>
+    </ul>
+
+    <h4 class="mt-4">Wie stark ein Team ist</h4>
+    <p>
+        Die Stärke eines Teams ist der Durchschnitt der Stärken seiner Spieler. Es zählt also, wie gut die Spieler sind,
+        nicht wie viele es sind: Ein Team zu dritt gilt nicht automatisch als stärker als ein Team zu zweit.
+        Gewinnt das schwächere Team, gibt es mehr Punkte, als wenn der Favorit gewinnt. Innerhalb eines Teams bewegen sich
+        Spieler mit wenigen Quizzen stärker als erfahrene.
+        Auf der Ergebnisseite steht für jedes Team die <em>Siegchance</em>, die es vor dem Quiz hatte.
+    </p>
+
+    <h4 class="mt-4">Sicherheit</h4>
+    <p>
+        Für jeden Spieler gibt es eine geschätzte Stärke und eine Unsicherheit. Angezeigt wird eine vorsichtige Schätzung
+        (Stärke minus dreimal die Unsicherheit). Am Anfang ist die Unsicherheit groß, deshalb bewegt sich das Rating bei
+        Neuen schnell und meist nach oben, sobald sie ein paar Quizze gespielt haben. Wer weniger als {{ provisional }}
+        gewertete Quizze hat, gilt als <em>vorläufig</em> und steht in der Rangliste unten.
+    </p>
+
+    <h4 class="mt-4">Punkteabstand</h4>
+    <p>
+        Wie deutlich das Quiz ausging, verstärkt oder dämpft die Änderung. Maßgeblich ist der Abstand zwischen bestem und schlechtestem Team,
+        bezogen auf die Punkte des besten:
+    </p>
+    <table class="table table-sm w-auto">
+        <thead><tr><th>Punkte bestes : schlechtestes Team</th><th class="text-end">Faktor</th></tr></thead>
+        <tbody>
+            {% for label, factor in factors %}
+                <tr><td>{{ label }}</td><td class="text-end">×{{ factor|floatformat:2 }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h4 class="mt-4">Trend</h4>
+    <p>Der Trend in der Rangliste ist die Summe deiner Änderungen der letzten {{ trend_days }} Tage.</p>
+
+    <h4 class="mt-4">Korrekturen</h4>
+    <p>
+        Das Rating wird bei jeder Änderung eines Ergebnisses komplett aus allen Quizzen neu berechnet.
+        Eine Korrektur an einem alten Quiz wirkt sich deshalb auch auf alle späteren Änderungen aus.
+    </p>
+
+    <h4 class="mt-4">Sterne-Bewertung</h4>
+    <p>
+        Nach einem Quiz können die Teilnehmer es {{ review_days }} Tage lang mit 0 bis 5 Sternen bewerten. Öffentlich sind nur Durchschnitt und Anzahl;
+        der Quizmaster sieht die einzelnen Bewertungen und Kommentare ohne Namen. Die Sterne zählen nicht fürs Rating.
+        Im Reiter „Quizmaster“ stehen alle mit mindestens {{ min_reviewed }} bewerteten Quizzen.
+    </p>
+
+    <p class="text-muted small mt-4">
+        Technisch: OpenSkill (Weng-Lin, Plackett-Luce), angezeigt als 1000 + 40 · (μ − 3σ), wie in der Kickerliga.
+    </p>
+    <a class="btn btn-secondary" href="{% url 'gameFiles:leaderboard' %}?tab=rating">Zur Rangliste</a>
+</div>
+{% endblock %}

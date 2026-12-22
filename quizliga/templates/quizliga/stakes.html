@@ -1,0 +1,85 @@
+{% extends "index.html" %}
+{% load quizliga_tags %}
+
+{% block title %}Einsätze{% endblock %}
+
+{% block content %}
+<div class="container mt-5 ql-page">
+    {% include "quiz_messages.html" %}
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <h2 class="mb-0">Einsätze</h2>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="badge bg-warning text-dark fs-6">⚡ {{ balance }}</span>
+            <a class="btn btn-secondary btn-sm" href="{% url 'gameFiles:leaderboard' %}">Zur Rangliste</a>
+        </div>
+    </div>
+    <p class="text-muted">Tipps, Kopfgelder und Themenwünsche mit Geistesblitzen. Der Einsatz wird sofort abgebucht; Gewinne und Erstattungen kommen automatisch.</p>
+
+    <h4 class="mt-4">Offene Teams zum Tippen</h4>
+    {% for plan in open_plans %}
+        <div><a href="{% url 'quizliga:plan' plan.pk %}">{% for t in plan.teams %}{{ t.name|default:"Team" }}{% if not forloop.last %} · {% endif %}{% endfor %}</a>
+            <span class="small text-muted">({{ plan.created_at|date:"d.m. H:i" }}{% if plan.fair %}, fair{% endif %})</span></div>
+    {% empty %}
+        <p class="text-muted">Gerade keine. Teams legt man im Teamgenerator auf der Rangliste fest.</p>
+    {% endfor %}
+
+    <div class="row g-3 mt-2">
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h5 class="card-title">🎯 Kopfgeld aussetzen</h5>
+                <p class="small text-muted">Das erste bestätigte Quiz, in dem das Team der Person nicht gewinnt, zahlt das Kopfgeld an das Siegerteam (geteilt). Nach {{ bounty_days }} Tagen gibt es das Geld zurück.</p>
+                <form method="post" class="ql-inline d-flex flex-wrap gap-2 justify-content-center align-items-end">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="bounty">
+                    <select name="target" class="form-select w-auto">{% for p in players %}{% if p != user %}<option value="{{ p.pk }}">{{ p.username }}</option>{% endif %}{% endfor %}</select>
+                    <input type="number" name="amount" min="{{ bounty_limits.0 }}" max="{{ bounty_limits.1 }}" value="{{ bounty_limits.0 }}" class="form-control mb-0" style="max-width: 7rem;" aria-label="Betrag">
+                    <button class="btn btn-warning btn-sm" onclick="return confirm('Kopfgeld aussetzen? Der Betrag wird sofort abgebucht.');">Aussetzen</button>
+                </form>
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h5 class="card-title">💡 Themenwunsch</h5>
+                <p class="small text-muted">Wer als Erstes ein bestätigtes Quiz mit der Kategorie moderiert (nicht du), bekommt die Hälfte. Nach {{ wish_days }} Tagen gibt es das Geld zurück.</p>
+                <form method="post" class="ql-inline d-flex flex-wrap gap-2 justify-content-center align-items-end">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="wish">
+                    <select name="category" class="form-select w-auto">{% for c in categories %}<option value="{{ c.pk }}">{{ c.game_type.name_de }}: {{ c.name_de }}</option>{% endfor %}</select>
+                    <input type="number" name="amount" min="{{ wish_limits.0 }}" max="{{ wish_limits.1 }}" value="{{ wish_limits.0 }}" class="form-control mb-0" style="max-width: 7rem;" aria-label="Betrag">
+                    <button class="btn btn-warning btn-sm" onclick="return confirm('Themenwunsch einstellen? Der Betrag wird sofort abgebucht.');">Wünschen</button>
+                </form>
+            </div></div>
+        </div>
+    </div>
+
+    <h4 class="mt-4">Kopfgelder</h4>
+    <table class="table table-sm">
+        <tbody>
+            {% for b in bounties %}
+                <tr>
+                    <td class="text-start">{% avatar b.target portraits "ql-avatar-sm" %}{{ b.target.username }}</td>
+                    <td>{{ b.amount }} ⚡ von {{ b.placed_by.username }}</td>
+                    <td class="text-end">{% if b.status == 'open' %}<span class="badge bg-warning text-dark">offen</span>{% elif b.status == 'claimed' %}<a href="{% url 'gameFiles:quiz-result-detail' b.result_id %}">kassiert</a>{% else %}abgelaufen{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td class="text-muted">Noch keine.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h4 class="mt-4">Themenwünsche</h4>
+    <table class="table table-sm">
+        <tbody>
+            {% for w in wishes %}
+                <tr>
+                    <td class="text-start">{{ w.category.name_de }}</td>
+                    <td>{{ w.amount }} ⚡ von {{ w.user.username }}</td>
+                    <td class="text-end">{% if w.status == 'open' %}<span class="badge bg-warning text-dark">offen</span>{% elif w.status == 'fulfilled' %}erfüllt von <a href="{% url 'gameFiles:quiz-result-detail' w.result_id %}">{{ w.result.quizmaster.username }}</a>{% else %}abgelaufen{% endif %}</td>
+                </tr>
+            {% empty %}
+                <tr><td class="text-muted">Noch keine.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
