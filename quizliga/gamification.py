@@ -252,8 +252,6 @@ STATIC_BADGES = [
           "stakes", icon="fa-solid fa-dog", rarity="rare", repeatable=True),
     Badge("bounty_hunter", "Kopfgeldjäger", "Ein Kopfgeld mitkassiert.", "stakes", icon="fa-solid fa-crosshairs",
           repeatable=True),
-    Badge("wish_granted", "Wunscherfüller", "Einen Themenwunsch erfüllt.", "stakes", icon="fa-solid fa-wand-magic-sparkles",
-          repeatable=True),
     Badge("fair_play", "Fair Play", "5 Quizze mit fairen Teams aus dem Teamgenerator gespielt.", "stakes",
           icon="fa-solid fa-scale-balanced", counter="fair_quizzes", target=5),
 

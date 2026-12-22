@@ -344,7 +344,7 @@ class Replay:
                 self.unlock(e, "season_champion")
             self.close(e)
 
-    # -- tips, bounties, wishes -----------------------------------------------------------------
+    # -- tips and bounties ----------------------------------------------------------------------
     def bet(self, bet, day):
         p = self.progress[bet.user_id]
         e = self.entry(bet.user_id, "stake", None, day)
@@ -360,13 +360,6 @@ class Replay:
             e = self.entry(uid, "stake", bounty.result_id, day)
             self.unlock(e, "bounty_hunter")
             self.close(e)
-
-    def wish(self, wish, day):
-        if wish.result is None:
-            return
-        e = self.entry(wish.result.quizmaster_id, "stake", wish.result_id, day)
-        self.unlock(e, "wish_granted")
-        self.close(e)
 
     # -- contributions --------------------------------------------------------------------------
     def contribution(self, uid, kind, day):
@@ -416,8 +409,8 @@ def recompute_progress():
     """Rebuild XP entries, badges and crowns. Returns the number of XP entries."""
     from gameFiles.models import Category, GameType, QuizGameResult
 
-    from ..models import (CategoryWish, Crown, PlayerBadge, QuizBet, QuizBounty, QuizReview, QuizSeason,
-                          RatingSnapshot, XPEntry)
+    from ..models import (Crown, PlayerBadge, QuizBet, QuizBounty, QuizReview, QuizSeason, RatingSnapshot,
+                          XPEntry)
 
     from . import noxt_pass
 
@@ -454,8 +447,6 @@ def recompute_progress():
         events.append(((local_day(bet.settled_at), 4, bet.settled_at, bet.pk), "bet", bet))
     for bounty in QuizBounty.objects.filter(status="claimed", settled_at__date__gte=start):
         events.append(((local_day(bounty.settled_at), 4, bounty.settled_at, bounty.pk), "bounty", bounty))
-    for wish in CategoryWish.objects.filter(status="fulfilled", settled_at__date__gte=start).select_related("result"):
-        events.append(((local_day(wish.settled_at), 4, wish.settled_at, wish.pk), "wish", wish))
     for index, (created_on, kind, uid) in enumerate(_contributions(start)):
         if uid:
             events.append(((timezone.localtime(created_on).date(), 2, created_on, index), kind, uid))
@@ -472,8 +463,6 @@ def recompute_progress():
             replay.bet(obj, day)
         elif kind == "bounty":
             replay.bounty(obj, day)
-        elif kind == "wish":
-            replay.wish(obj, day)
         else:
             replay.contribution(obj, kind, day)
 

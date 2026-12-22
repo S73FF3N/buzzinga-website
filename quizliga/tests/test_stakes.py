@@ -9,7 +9,7 @@ from django.utils import timezone
 from gameFiles.models import QuizGameResult
 from gameFiles.tests.helpers import QuizFixtures
 from quizliga import gamification as g
-from quizliga.models import CategoryWish, PlayerBadge, QuizBet, QuizBounty, QuizPlan, SparkTransaction, XPEntry
+from quizliga.models import PlayerBadge, QuizBet, QuizBounty, QuizPlan, SparkTransaction, XPEntry
 from quizliga.services import stakes, teams, wallet
 from quizliga.services.recompute import recompute_all
 
@@ -139,7 +139,7 @@ class BetTests(Base):
 
 
 @override_settings(QUIZ_RATING_START="2026-01-01")
-class BountyWishTests(Base):
+class BountyTests(Base):
     def setUp(self):
         self.credit("emil")
 
@@ -171,28 +171,12 @@ class BountyWishTests(Base):
         stakes.settle()
         self.assertEqual(wallet.balance(self.users["emil"]), 200)
 
-    def test_wish_fulfilled_by_another_quizmaster(self):
-        wish = stakes.place_wish(self.users["emil"], self.category, 40)
-        self.quiz_now([(9, ["anna"]), (5, ["ben"])], quizmaster=self.users["emil"])  # own wish: no
-        stakes.settle()
-        wish.refresh_from_db()
-        self.assertEqual(wish.status, CategoryWish.OPEN)
-        self.quiz_now([(9, ["anna"]), (5, ["ben"])])
-        stakes.settle()
-        wish.refresh_from_db()
-        self.assertEqual(wish.status, CategoryWish.FULFILLED)
-        self.assertEqual(wallet.balance(self.qm), 20)
-        recompute_all()
-        self.assertTrue(PlayerBadge.objects.filter(user=self.qm, key="wish_granted").exists())
-
     def test_stakes_page(self):
         self.client.force_login(self.users["emil"])
         url = reverse("quizliga:stakes")
         self.client.post(url, {"action": "bounty", "target": self.users["anna"].pk, "amount": "20"})
-        self.client.post(url, {"action": "wish", "category": self.category.pk, "amount": "10"})
         response = self.client.get(url)
         self.assertContains(response, "20 ⚡ von emil")
-        self.assertContains(response, "Flaggen")
         self.assertIn(self.users["anna"].pk, self.client.get(reverse("gameFiles:leaderboard")).context["bounty_targets"])
 
 

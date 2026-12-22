@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import (CategoryWish, Crown, PlayerBadge, QuizBet, QuizBounty, QuizCosmetics, QuizPlan, QuizReview,
+from .models import (Crown, PlayerBadge, QuizBet, QuizBounty, QuizCosmetics, QuizPlan, QuizReview,
                      QuizSeason, RatingSnapshot, SparkTransaction, XPEntry)
 
 
@@ -100,9 +100,3 @@ class QuizBountyAdmin(admin.ModelAdmin):
     list_filter = ["status"]
     raw_id_fields = ["placed_by", "target", "result"]
 
-
-@admin.register(CategoryWish)
-class CategoryWishAdmin(admin.ModelAdmin):
-    list_display = ["created_at", "category", "amount", "user", "status"]
-    list_filter = ["status"]
-    raw_id_fields = ["user", "category", "result"]

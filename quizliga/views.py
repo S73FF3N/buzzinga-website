@@ -345,7 +345,7 @@ def stakes_page(request):
 
     from gameFiles.models import Category
 
-    from .models import CategoryWish, QuizBounty, QuizPlan
+    from .models import QuizBounty, QuizPlan
     from .services import stakes, wallet
 
     if request.method == "POST":
@@ -354,10 +354,6 @@ def stakes_page(request):
                 target = get_object_or_404(User, pk=request.POST.get("target"))
                 stakes.place_bounty(request.user, target, request.POST.get("amount"))
                 messages.success(request, f"Kopfgeld auf {target.username} ausgesetzt.")
-            elif request.POST.get("action") == "wish":
-                category = get_object_or_404(Category, pk=request.POST.get("category"))
-                stakes.place_wish(request.user, category, request.POST.get("amount"))
-                messages.success(request, f"Themenwunsch „{category.name_de}“ eingestellt.")
         except wallet.ShopError as exc:
             messages.error(request, str(exc))
         return redirect("quizliga:stakes")
@@ -365,13 +361,11 @@ def stakes_page(request):
     stakes.settle_and_recompute()
     open_plans = [p for p in QuizPlan.objects.filter(status=QuizPlan.OPEN, result=None)[:10] if stakes.plan_open(p)]
     bounties = list(QuizBounty.objects.select_related("placed_by", "target", "result")[:30])
-    wishes = list(CategoryWish.objects.select_related("user", "category", "result__quizmaster")[:30])
     players = User.objects.filter(is_active=True, quiz_teams__isnull=False).distinct().order_by("username")
     return render(request, "quizliga/stakes.html", {
-        "open_plans": open_plans, "bounties": bounties, "wishes": wishes, "players": players,
+        "open_plans": open_plans, "bounties": bounties, "players": players,
         "categories": Category.objects.filter(private=False).select_related("game_type").order_by("game_type", "name_de"),
         "balance": wallet.balance(request.user),
         "bounty_limits": (stakes.BOUNTY_MIN, stakes.BOUNTY_MAX), "bounty_days": stakes.BOUNTY_DAYS,
-        "wish_limits": (stakes.WISH_MIN, stakes.WISH_MAX), "wish_days": stakes.WISH_DAYS,
         "portraits": quiz_avatar.portraits([b.target for b in bounties]),
     })
