@@ -142,15 +142,15 @@ def avatar_edit(request):
 
     owned = wearable_codes(request.user)
     if request.method == "POST" and request.POST.get("remove"):
-        shared.clear_look(request.user)
-        messages.success(request, "Avatar entfernt. Es werden wieder deine Initialen angezeigt, auch in der Kickerliga.")
+        shared.clear_look(request.user, avatar.CONTEXT)
+        messages.success(request, "Avatar entfernt. Im Quiz werden wieder deine Initialen angezeigt.")
         return redirect("quizliga:me")
 
     current = avatar.config_for(request.user)
     form = avatar.AvatarForm(request.POST or None, initial_config=current, owned=owned)
     if request.method == "POST" and form.is_valid():
         config = form.config()
-        shared.save_look(request.user, config)
+        shared.save_look(request.user, config, avatar.CONTEXT, shared=bool(request.POST.get("share_look")))
         shared.save_outfit(request.user, avatar.CONTEXT, config)
         messages.success(request, "Avatar gespeichert.")
         return redirect("quizliga:me")
@@ -161,6 +161,7 @@ def avatar_edit(request):
         "portrait": drawing.render(config),
         "figure": drawing.render(config, full=True),
         "wardrobe_size": len(owned),
+        "shares_look": shared.shares_look(request.user, avatar.CONTEXT),
     })
 
 

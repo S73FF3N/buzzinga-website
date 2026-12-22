@@ -24,11 +24,23 @@ class AvatarEditorTests(QuizFixtures, TestCase):
         self.assertNotContains(response, "Smoking")  # not in the wardrobe: not offered
 
     def test_save_stores_shared_look_and_quiz_outfit(self):
-        response = self.client.post(self.url, {**LOOK, "top": "noxt_shirt", "number": "7"})
+        response = self.client.post(self.url, {**LOOK, "top": "noxt_shirt", "number": "7", "share_look": "1"})
         self.assertRedirects(response, reverse("quizliga:me"), target_status_code=302)
         self.assertEqual(AvatarProfile.objects.get(user=self.anna).look["hair"], "afro")
         style = AvatarStyle.objects.get(user=self.anna)
-        self.assertEqual((style.context, style.outfit["number"]), (CONTEXT, 7))
+        self.assertEqual((style.context, style.outfit["number"], style.look), (CONTEXT, 7, None))
+
+    def test_own_look_leaves_the_kickerliga_alone(self):
+        shared.save_look(self.anna, {"hair": "mohawk"})
+        self.assertContains(self.client.get(self.url), 'id="shareLook" checked')
+        self.client.post(self.url, {**LOOK, "top": "noxt_shirt"})  # switch off
+        self.assertEqual(shared.config_for(self.anna, CONTEXT)["hair"], "afro")
+        self.assertEqual(shared.look_of(self.anna, "kicker")["hair"], "mohawk")
+        self.assertNotContains(self.client.get(self.url), 'id="shareLook" checked')
+        shared.save_look(self.anna, {"hair": "bun"}, "kicker")  # changed in the Kickerliga
+        self.assertEqual(shared.config_for(self.anna, CONTEXT)["hair"], "afro")
+        self.client.post(self.url, {**LOOK, "hair": "bald", "share_look": "1"})  # share again
+        self.assertEqual(shared.look_of(self.anna, "kicker")["hair"], "bald")
 
     def test_pieces_need_the_wardrobe(self):
         self.client.post(self.url, {**LOOK, "top": "tux"})
@@ -59,10 +71,11 @@ class AvatarEditorTests(QuizFixtures, TestCase):
         self.assertEqual(config["hair"], "mohawk")
         self.assertEqual(config["top"], "noxt_shirt")  # the Kickerliga outfit stays there
 
-    def test_remove(self):
+    def test_remove_only_in_the_quiz(self):
         shared.save_look(self.anna, LOOK)
         self.client.post(self.url, {"remove": "1"})
-        self.assertFalse(AvatarProfile.objects.exists())
+        self.assertIsNone(shared.config_for(self.anna, CONTEXT))
+        self.assertEqual(shared.look_of(self.anna, "kicker")["hair"], "afro")
 
 
 class AvatarDisplayTests(QuizFixtures, TestCase):
