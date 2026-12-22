@@ -5,8 +5,11 @@ from the confirmed results whenever a result changes. ``QuizReview`` is source d
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
 from django.db import models
+from django.db.models import Q
+from django.utils import timezone
 
 
 class RatingSnapshot(models.Model):
@@ -82,12 +85,13 @@ class XPEntry(models.Model):
     hosted quiz), ``content`` (contributed elements or categories).
     """
 
-    QUIZ, HOST, REVIEW, CONTENT = "quiz", "host", "review", "content"
+    QUIZ, HOST, REVIEW, CONTENT, SEASON = "quiz", "host", "review", "content", "season"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_xp")
     result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.CASCADE, null=True, blank=True,
                                related_name="xp_entries")
     kind = models.CharField("Art", max_length=10)
+    season = models.ForeignKey("QuizSeason", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     seq = models.PositiveIntegerField("Reihenfolge")
     earned_on = models.DateField("Datum")
     xp = models.PositiveIntegerField("XP")
@@ -164,3 +168,54 @@ class QuizCosmetics(models.Model):
 
     def __str__(self):
         return f"{self.user}"
+
+
+class QuizSeason(models.Model):
+    """A period with its own ranking, in which everyone starts at 1000 again.
+
+    A season belongs to one competition (``quiz_group``) or, without one, to all of them. Seasons
+    that could contain the same quiz must not overlap. The all-time rating, XP and badges run on.
+    """
+
+    name = models.CharField("Name", max_length=60)
+    quiz_group = models.ForeignKey("auth.Group", on_delete=models.CASCADE, null=True, blank=True,
+                                   related_name="quiz_seasons", verbose_name="Wettbewerb",
+                                   help_text="Leer: gilt für alle Wettbewerbe.")
+    start = models.DateField("Erster Tag")
+    end = models.DateField("Letzter Tag")
+    min_quizzes = models.PositiveSmallIntegerField(
+        "Quizze bis zur Wertung", default=5,
+        help_text="Wer weniger gewertete Quizze in der Saison hat, wird nicht platziert.")
+    closed = models.BooleanField(
+        "Abgeschlossen", default=False, editable=False,
+        help_text="Nach dem letzten Tag einmal neu berechnet (Preise, Titel).")
+
+    class Meta:
+        ordering = ["-start"]
+        verbose_name = "Saison"
+        verbose_name_plural = "Saisons"
+
+    def __str__(self):
+        return f"{self.name} ({self.quiz_group})" if self.quiz_group_id else self.name
+
+    def clean(self):
+        if self.start and self.end:
+            if self.end < self.start:
+                raise ValidationError("Der letzte Tag liegt vor dem ersten.")
+            clash = QuizSeason.objects.filter(start__lte=self.end, end__gte=self.start).exclude(pk=self.pk)
+            if self.quiz_group_id:
+                clash = clash.filter(Q(quiz_group=self.quiz_group_id) | Q(quiz_group__isnull=True))
+            if clash.exists():
+                raise ValidationError(f"Überschneidet sich mit der Saison „{clash.first()}“.")
+
+    @property
+    def is_running(self):
+        return self.start <= timezone.localdate() <= self.end
+
+    @property
+    def is_over(self):
+        return self.end < timezone.localdate()
+
+    @property
+    def days_left(self):
+        return (self.end - timezone.localdate()).days

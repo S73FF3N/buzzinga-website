@@ -108,7 +108,7 @@ class Replay:
 
     # -- entries --------------------------------------------------------------------------------
     def entry(self, uid, kind, result_id, day):
-        return {"user_id": uid, "kind": kind, "result_id": result_id, "earned_on": day, "xp": 0,
+        return {"user_id": uid, "kind": kind, "result_id": result_id, "season_id": None, "earned_on": day, "xp": 0,
                 "breakdown": [], "badges": [], "level_before": g.level_for_xp(self.progress[uid].xp),
                 "coins": 0, "coin_breakdown": []}
 
@@ -313,6 +313,22 @@ class Replay:
             self.unlock(me, "tough_crowd")
         self.close(me)
 
+    # -- seasons --------------------------------------------------------------------------------
+    def season_end(self, season, entries, day):
+        """Prizes of a finished season: badges for everyone placed, Geistesblitze for the podium."""
+        for entry in entries:
+            if not entry["place"]:
+                continue
+            e = self.entry(entry["user"].pk, "season", None, day)
+            e["season_id"] = season.pk
+            self.unlock(e, "season_regular")
+            if entry["place"] <= 3:
+                self.unlock(e, "season_podium")
+                self.earn(e, f"Platz {entry['place']} in der Saison {season.name}", g.SEASON_PRIZES[entry["place"]])
+            if entry["place"] == 1:
+                self.unlock(e, "season_champion")
+            self.close(e)
+
     # -- contributions --------------------------------------------------------------------------
     def contribution(self, uid, kind, day):
         p = self.progress[uid]
@@ -348,7 +364,7 @@ def recompute_progress():
     """Rebuild XP entries, badges and crowns. Returns the number of XP entries."""
     from gameFiles.models import Category, GameType, QuizGameResult
 
-    from ..models import Crown, PlayerBadge, QuizReview, RatingSnapshot, XPEntry
+    from ..models import Crown, PlayerBadge, QuizReview, QuizSeason, RatingSnapshot, XPEntry
 
     start = progress_start()
     game_types = list(GameType.objects.all())
@@ -369,6 +385,11 @@ def recompute_progress():
     for review in reviews:
         day = max(timezone.localtime(review.created_at).date(), review.result.quiz_date)
         events.append(((day, 1, review.created_at, review.pk), "review", review))
+    from .seasons import standings
+
+    today = timezone.localdate()
+    for season in QuizSeason.objects.filter(end__lt=today, end__gte=start):
+        events.append(((season.end + datetime.timedelta(days=1), 3, season.end, season.pk), "season", season))
     for index, (created_on, kind, uid) in enumerate(_contributions(start)):
         if uid:
             events.append(((timezone.localtime(created_on).date(), 2, created_on, index), kind, uid))
@@ -379,6 +400,8 @@ def recompute_progress():
             replay.quiz(obj, snapshots, reviewed, category_owner)
         elif kind == "review":
             replay.review(obj, day)
+        elif kind == "season":
+            replay.season_end(obj, standings(obj), day)
         else:
             replay.contribution(obj, kind, day)
 

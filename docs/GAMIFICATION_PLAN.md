@@ -335,3 +335,12 @@ Neue App `quizliga` (Modelle `RatingSnapshot` und `QuizReview`):
 - Kleinere Korrekturen dabei: Quiz-Seiten lesbar auf dem dunklen Hintergrund (`ql-page`), Erinnerung an offene Bewertungen auf drei Links gekürzt, Konfetti-Skript wurde in Phase 2 versehentlich auch in den Seitentitel geschrieben.
 
 **Ausrollen:** `cd avatars-app && git pull` (neue Teile), Kicker-Branch `claude/shared-avatars` aktualisieren, dann `git pull`, `python manage.py migrate quizliga`, `python manage.py collectstatic --noinput`, `python manage.py quizliga_recompute`, Reload.
+
+### Phase 5 (erledigt)
+- **Saisons** (`QuizSeason`, im Django-Admin unter „Quizliga → Saisons“): Name, erster und letzter Tag, Wettbewerb (leer = alle) und Quizze bis zur Wertung. Saisons, die dasselbe Quiz enthalten könnten, dürfen sich nicht überschneiden.
+- **Saisonwertung:** Die Quizze der Saison werden mit der Rating-Formel ab 1000 neu durchgerechnet (`quizliga/services/seasons.py`). Es zählt nichts vor dem Rating-Start. Wer zu wenige Quizze hat, steht als „noch nicht platziert“ in der Tabelle.
+- **Rangliste:** Der Reiter „Rating“ zeigt die laufende Saison des gewählten Wettbewerbs. Darüber lässt sich zwischen früheren Saisons und der ewigen Tabelle wechseln.
+- **Saisonseite** `/quizliga/saisons/`: Podest beendeter Saisons, Zwischenstand der laufenden, Saison-Awards (meiste Siege, längste Siegesserie, treueste Teilnahme, beliebtester Quizmaster).
+- **Saisonende** (abgeleitet, wie XP): Badges „Saisonteilnehmer“ (platziert), „Podest“ (Platz 1–3) und „Quizmeister“ (Platz 1), alle mehrfach. ⚡ 100/50/25 für das Podest. Der Sieger trägt den Titel „Quizmeister <Saison>“ im Profil und kann den **goldenen Buzzer** anziehen. Nach dem letzten Tag rechnet die Rangliste oder die Saisonseite einmal neu (`ensure_closed`), damit niemand auf eine Ergebnisänderung warten muss.
+
+**Ausrollen:** `cd avatars-app && git pull` (goldener Buzzer), Kicker aktualisieren, dann `git pull`, `python manage.py migrate quizliga`, Reload; danach die erste Saison im Admin anlegen.

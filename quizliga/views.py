@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from gameFiles.models import QuizGameResult
@@ -11,7 +12,7 @@ from avatars import drawing
 from . import avatar as quiz_avatar
 from .forms import ReviewForm
 from .models import QuizCosmetics, QuizReview
-from .services import rating, reviews
+from .services import rating, reviews, seasons
 
 
 @login_required
@@ -84,6 +85,7 @@ def profile(request, pk):
         "portraits": portraits,
         "figure": portraits[player.pk]["svg"],
         "figure_classes": portraits[player.pk]["classes"],
+        "titles": seasons.titles_of(player),
         "motto": QuizCosmetics.objects.filter(user=player).values_list("motto", flat=True).first() or "",
         "balance": wallet.balance(player) if player == request.user else None,
         "own": player == request.user,
@@ -250,4 +252,28 @@ def account(request):
         "badge_coins": g.COINS_BADGE,
         "badge_repeat_coins": g.COINS_BADGE_REPEAT,
         "per_level": g.COINS_PER_LEVEL,
+    })
+
+
+@login_required
+def season_list(request):
+    from . import gamification as g
+    from .models import QuizSeason
+
+    seasons.ensure_closed()
+    rows, people = [], []
+    for season in QuizSeason.objects.select_related("quiz_group"):
+        if season.start > timezone.localdate():
+            rows.append({"season": season, "upcoming": True})
+            continue
+        results = list(seasons.results_of(season))
+        entries = seasons.standings(season, results)
+        podium = seasons.podium(season, entries)
+        awards = seasons.awards(season, results)
+        people += [e["user"] for e in podium] + [u for a in awards for u in a["users"]]
+        rows.append({"season": season, "podium": podium, "awards": awards, "quizzes": len(results),
+                     "placed": sum(1 for e in entries if e["place"]), "leaders": entries[:5] if season.is_running else []})
+        people += [e["user"] for e in rows[-1]["leaders"]]
+    return render(request, "quizliga/seasons.html", {
+        "rows": rows, "portraits": quiz_avatar.portraits(people), "prizes": g.SEASON_PRIZES,
     })

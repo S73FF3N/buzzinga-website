@@ -26,6 +26,7 @@ COINS_PER_LEVEL = 10          # a level-up brings 10 × the new level
 COINS_ELEMENT = 1             # a contributed public element ...
 COINS_ELEMENTS_PER_WEEK = 20  # ... at most this many per calendar week
 COINS_CATEGORY_PLAYED = 3     # your public category was played in a quiz
+SEASON_PRIZES = {1: 100, 2: 50, 3: 25}  # Geistesblitze for the season podium
 
 # ----------------------------------------------------------------------------- levels
 MAX_LEVEL = 50
@@ -108,6 +109,7 @@ CATEGORIES = [
     ("host", "Quizmaster"),
     ("loyalty", "Treue"),
     ("community", "Community"),
+    ("seasons", "Saisons"),
     ("fun", "Spaß & Geheimes"),
 ]
 
@@ -229,6 +231,14 @@ STATIC_BADGES = [
           icon="fa-solid fa-folder-plus", counter="categories", target=1),
     Badge("played_5", "Gespielt!", "Eine deiner Kategorien wurde in 5 Quizzen gespielt.", "community",
           icon="fa-solid fa-gamepad", rarity="rare", counter="best_category_plays", target=5),
+
+    # Saisons
+    Badge("season_champion", "Quizmeister", "Eine Saison gewonnen.", "seasons", icon="fa-solid fa-trophy",
+          rarity="epic", repeatable=True),
+    Badge("season_podium", "Podest", "In einer Saison unter den ersten drei.", "seasons",
+          icon="fa-solid fa-ranking-star", rarity="rare", repeatable=True),
+    Badge("season_regular", "Saisonteilnehmer", "In einer Saison genug Quizze für die Wertung gespielt.", "seasons",
+          icon="fa-solid fa-calendar-check", repeatable=True),
 
     # Spaß & Geheimes
     Badge("silver_spoon", "Silberner Löffel", "3 Quizze in Folge auf Platz 2.", "fun", icon="fa-solid fa-spoon",

@@ -39,7 +39,10 @@ OUTFIT_PRICES = {
 EARNED = {
     ("acc_hand", "golden_mic"): "Badge „Showmaster“ (20 Quizze moderiert)",
     ("acc_neck", "crown_pin"): "Krone einer Spielart – nur solange du sie trägst",
+    ("acc_hand", "golden_buzzer"): "Eine Saison gewinnen (Badge „Quizmeister“)",
 }
+# Pieces the installed avatars app cannot draw yet (older noxt-avatars) are left out.
+EARNED = {k: v for k, v in EARNED.items() if k[1] in dict(drawing.choices(k[0]))}
 
 FRAMES = [Item("buzzer", "Buzzer-Rot", 100, "frame"), Item("gold", "Gold", 300, "frame"),
           Item("bulbs", "Glühbirnen (animiert)", 400, "frame")]
@@ -60,7 +63,7 @@ UNLOCK_MOTTO = "unlock:motto"
 
 def _outfit(slot):
     names = dict(drawing.choices(slot))
-    return sorted((Item(key, names[key], price, slot) for key, price in OUTFIT_PRICES[slot].items()),
+    return sorted((Item(key, names[key], price, slot) for key, price in OUTFIT_PRICES[slot].items() if key in names),
                   key=lambda i: (i.price, i.name))
 
 

@@ -13,5 +13,6 @@ urlpatterns = [
     path("spieler/<int:pk>/", views.profile, name="profile"),
     path("badges/", views.badge_list, name="badges"),
     path("shop/", views.shop_view, name="shop"),
+    path("saisons/", views.season_list, name="seasons"),
     path("konto/", views.account, name="account"),
 ]

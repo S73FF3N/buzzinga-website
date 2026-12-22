@@ -16,6 +16,7 @@ from ..avatar import CONTEXT
 
 WARDROBE_SOURCE = "buzzinga_shop"
 SHOWMASTER_BADGE = "host_20"
+CHAMPION_BADGE = "season_champion"
 
 
 class ShopError(Exception):
@@ -80,8 +81,12 @@ def earned(user):
     from ..models import PlayerBadge
 
     out = set()
-    if PlayerBadge.objects.filter(user=user, key=SHOWMASTER_BADGE).exists():
+    badges = set(PlayerBadge.objects.filter(user=user, key__in=(SHOWMASTER_BADGE, CHAMPION_BADGE))
+                 .values_list("key", flat=True))
+    if SHOWMASTER_BADGE in badges:
         out.add("acc_hand:golden_mic")
+    if CHAMPION_BADGE in badges:
+        out.add("acc_hand:golden_buzzer")
     if crown_holder(user):
         out.add("acc_neck:crown_pin")
     return out

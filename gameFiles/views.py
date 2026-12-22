@@ -20,6 +20,7 @@ from .services.leaderboard import compute_leaderboard
 from .services.quiz_results import open_results_for
 from quizliga.models import RatingSnapshot
 from quizliga.services import rating, reviews
+from quizliga.services import seasons as quiz_seasons
 from quizliga.services.profile import levels_for
 from quizliga import avatar as quiz_avatar
 from quizliga.services import wallet as quiz_wallet
@@ -743,6 +744,7 @@ def leaderboard_view(request):
     else:
         team_form = RandomTeamAssignmentForm()
 
+    quiz_seasons.ensure_closed()
     filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams())
     # Chronological order matters for the streaks.
     results = filterset.qs.order_by("quiz_date", "created_at", "id")
@@ -763,7 +765,23 @@ def leaderboard_view(request):
     if group:
         rating_players = RatingSnapshot.objects.filter(result__quiz_group=group).values('user_id')
 
-    rating_entries = rating.standings(rating_players)
+    # Season or all-time ranking ("saison": a season id or "ewig"; default: the running season).
+    season_list = quiz_seasons.seasons_for_group(group)
+    wanted = request.GET.get('saison')
+    season = next((s for s in season_list if str(s.pk) == wanted), None)
+    if season is None and wanted != 'ewig':
+        season = quiz_seasons.running(group)
+    if season:
+        rating_entries = quiz_seasons.standings(season)
+    else:
+        rating_entries = rating.standings(rating_players)
+    season_urls = []
+    for key, label in [('ewig', 'Ewige Tabelle')] + [(str(s.pk), str(s.name)) for s in season_list]:
+        query = request.GET.copy()
+        query['saison'] = key
+        query['tab'] = 'rating'
+        active = (season is None and key == 'ewig') or (season is not None and key == str(season.pk))
+        season_urls.append({'label': label, 'url': f"?{query.urlencode()}", 'active': active})
     levels = levels_for({e['user'].pk for e in leaderboard} | {e['user'].pk for e in rating_entries})
     for entry in chain(leaderboard, rating_entries):
         entry['level'] = levels[entry['user'].pk]
@@ -780,6 +798,8 @@ def leaderboard_view(request):
         'tab_urls': tab_urls,
         'leaderboard': leaderboard,
         'rating_entries': rating_entries,
+        'season': season,
+        'season_urls': season_urls if season_list else [],
         'rating_start': rating.rating_start(),
         'provisional_quizzes': rating.PROVISIONAL_QUIZZES,
         'trend_days': rating.TREND_DAYS,

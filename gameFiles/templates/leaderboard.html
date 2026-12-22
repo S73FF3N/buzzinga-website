@@ -153,11 +153,26 @@
 </ul>
 
 {% if tab == 'rating' %}
+    {% if season_urls %}
+        <div class="d-flex flex-wrap gap-2 mb-2 justify-content-center">
+            {% for s in season_urls %}
+                <a class="badge rounded-pill {% if s.active %}bg-warning text-dark{% else %}bg-dark border{% endif %}" href="{{ s.url }}">{{ s.label }}</a>
+            {% endfor %}
+            <a class="badge rounded-pill bg-dark border" href="{% url 'quizliga:seasons' %}">Alle Saisons</a>
+        </div>
+    {% endif %}
+    {% if season %}
+        <p class="ql-note small">
+            Saison <strong>{{ season.name }}</strong> ({{ season.start|date:"d.m.Y" }} – {{ season.end|date:"d.m.Y" }}{% if season.is_running %}, noch {{ season.days_left }} Tag{{ season.days_left|pluralize:"e" }}{% endif %}).
+            Alle starten bei 1000; platziert wird ab {{ season.min_quizzes }} Quizzen. Platz 1–3 bekommen am Saisonende Geistesblitze, der Sieger den Titel „Quizmeister“ und den goldenen Buzzer.
+        </p>
+    {% else %}
     <p class="ql-note small">
         Ein Rating pro Person über alle Quizze seit dem {{ rating_start|date:"d.m.Y" }}. Der Wettbewerb-Filter wählt nur aus, wer angezeigt wird;
         die anderen Filter gelten für die Rangliste nach Ø Quizpunkten.
         <a href="{% url 'quizliga:rating-help' %}">Wie funktioniert das Rating?</a>
     </p>
+    {% endif %}
     {% if rating_entries %}
         <table class="table table-striped">
             <thead>
@@ -165,7 +180,7 @@
                     <th scope="col">Platz</th>
                     <th scope="col">Spieler</th>
                     <th scope="col" class="text-end">Rating</th>
-                    <th scope="col" class="text-end" title="Änderung in den letzten {{ trend_days }} Tagen">Trend</th>
+                    {% if not season %}<th scope="col" class="text-end" title="Änderung in den letzten {{ trend_days }} Tagen">Trend</th>{% endif %}
                     <th scope="col" class="text-end">Quizze</th>
                 </tr>
             </thead>
@@ -176,19 +191,19 @@
                         <td>
                             {% avatar entry.user portraits "ql-avatar-sm" %}<a class="ql-plain" href="{% url 'quizliga:profile' entry.user.pk %}">{% player_name entry.user portraits %}</a>
                             <span class="badge bg-dark border ms-1" title="Level">Lv {{ entry.level }}</span>
-                            {% if entry.provisional %}<span class="badge bg-secondary ms-1" title="Weniger als {{ provisional_quizzes }} gewertete Quizze">vorläufig</span>{% endif %}
+                            {% if entry.provisional %}<span class="badge bg-secondary ms-1" title="Weniger als {% if season %}{{ season.min_quizzes }}{% else %}{{ provisional_quizzes }}{% endif %} gewertete Quizze">{% if season %}noch nicht platziert{% else %}vorläufig{% endif %}</span>{% endif %}
                         </td>
                         <td class="text-end"><strong>{{ entry.rating }}</strong></td>
-                        <td class="text-end {% if entry.trend > 0 %}text-success{% elif entry.trend < 0 %}text-danger{% endif %}">
+                        {% if not season %}<td class="text-end {% if entry.trend > 0 %}text-success{% elif entry.trend < 0 %}text-danger{% endif %}">
                             {% if entry.trend %}{{ entry.trend|signed }}{% endif %}
-                        </td>
+                        </td>{% endif %}
                         <td class="text-end">{{ entry.quizzes }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
     {% else %}
-        <p class="text-muted">Noch keine gewerteten Quizze. Das Rating startet mit dem ersten bestätigten Quiz ab dem {{ rating_start|date:"d.m.Y" }}.</p>
+        <p class="ql-note">{% if season %}In dieser Saison gibt es noch keine gewerteten Quizze.{% else %}Noch keine gewerteten Quizze. Das Rating startet mit dem ersten bestätigten Quiz ab dem {{ rating_start|date:"d.m.Y" }}.{% endif %}</p>
     {% endif %}
 {% elif tab == 'quizmaster' %}
     <p class="ql-note small">
