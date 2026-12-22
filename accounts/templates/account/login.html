@@ -1,0 +1,38 @@
+{% extends "account/base_entrance.html" %}
+{% load socialaccount %}
+{% block head_title %}Anmelden{% endblock head_title %}
+{% block content %}
+    <h1>Anmelden</h1>
+    {% get_providers as providers %}
+    {% for provider in providers %}{% if provider.id == "google" %}
+        <form method="post" action="{% provider_login_url provider process='login' %}" class="mb-2">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-light w-100 bq-google"><i class="fa-brands fa-google me-2" aria-hidden="true"></i>Mit Google anmelden</button>
+        </form>
+        <p class="small text-muted mb-0">Neu hier? Mit Google legst du dabei gleich ein Konto an.</p>
+        <div class="bq-or"><span>oder mit Benutzername</span></div>
+    {% endif %}{% endfor %}
+    <form method="post" action="{% url 'account_login' %}">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="mb-3">
+            <label class="form-label" for="{{ form.login.id_for_label }}">Benutzername oder E-Mail</label>
+            <input class="form-control" type="text" name="{{ form.login.html_name }}" id="{{ form.login.id_for_label }}"
+                   value="{{ form.login.value|default:'' }}" autocomplete="username" autocapitalize="none" required autofocus>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="{{ form.password.id_for_label }}">Passwort</label>
+            <input class="form-control" type="password" name="{{ form.password.html_name }}" id="{{ form.password.id_for_label }}"
+                   autocomplete="current-password" required>
+        </div>
+        {% if form.remember %}
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="{{ form.remember.html_name }}" id="{{ form.remember.id_for_label }}"{% if form.remember.value %} checked{% endif %}>
+                <label class="form-check-label" for="{{ form.remember.id_for_label }}">Angemeldet bleiben</label>
+            </div>
+        {% endif %}
+        {{ redirect_field }}
+        <button type="submit" class="btn btn-primary w-100">Anmelden</button>
+    </form>
+    <p class="mt-3 small"><a href="{% url 'account_reset_password' %}">Passwort vergessen?</a></p>
+{% endblock content %}

@@ -8,6 +8,8 @@ from gameFiles import views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', views.home, name="home"),
+    # allauth (no namespace, its views reverse their own names) before our accounts URLs
+    path('accounts/', include('allauth.urls')),
     path('accounts/', include(('accounts.urls', 'accounts'), namespace='accounts')),
     path('gameFiles/', include(('gameFiles.urls', 'gameFiles'), namespace='gamefiles')),
     path('quizliga/', include('quizliga.urls')),

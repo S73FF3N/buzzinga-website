@@ -1,6 +1,7 @@
 {% extends "index.html" %}
 {% load render_table from django_tables2 %}
 {% load widget_tweaks %}
+{% load socialaccount %}
 {% block content %}
 
 <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
@@ -43,6 +44,25 @@
     </form>
   </div>
 </div>
+
+{% get_social_accounts request.user as social %}
+<section class="container mt-4" aria-labelledby="login-heading">
+    <div class="ql-tile d-flex flex-wrap align-items-center gap-3" style="height: auto;">
+        <h2 class="h6 m-0" id="login-heading">Anmeldung</h2>
+        <span class="text-muted small">
+            {% if social.google %}<i class="fa-brands fa-google me-1" aria-hidden="true"></i>Google verknüpft{% with g=social.google.0 %}{% if g.extra_data.email %}: {{ g.extra_data.email }}{% endif %}{% endwith %}
+            {% else %}Kein Google-Konto verknüpft{% endif %}
+        </span>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-light btn-sm" href="{% url 'socialaccount_connections' %}">{% if social.google %}Verknüpfungen verwalten{% else %}<i class="fa-brands fa-google me-1" aria-hidden="true"></i>Google verknüpfen{% endif %}</a>
+            {% if request.user.has_usable_password %}
+                <a class="btn btn-outline-light btn-sm" href="{% url 'account_change_password' %}">Passwort ändern</a>
+            {% else %}
+                <a class="btn btn-outline-light btn-sm" href="{% url 'account_set_password' %}">Passwort festlegen</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
 
 <div id="profileTable" class="container mt-5">
     <div class="card shadow-lg">

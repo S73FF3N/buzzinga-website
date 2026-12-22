@@ -93,7 +93,7 @@
                 </div>
             {% endfor %}
         {% endif %}
-        {% block content %}{% endblock %}
+        {% block page %}{% block content %}{% endblock %}{% endblock %}
     </main>
 
     <footer class="text-center py-3">
