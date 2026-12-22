@@ -123,21 +123,6 @@ def recompute_ratings():
     return len(snapshots)
 
 
-def _recompute_after_commit():
-    recompute_ratings()
-
-
-def schedule_recompute():
-    """Recompute once when the current transaction commits (right away outside a transaction).
-
-    Saving a result with its teams fires many signals; this collapses them into one recompute.
-    """
-    connection = transaction.get_connection()
-    if any(entry[1] is _recompute_after_commit for entry in connection.run_on_commit):
-        return
-    transaction.on_commit(_recompute_after_commit)
-
-
 def standings(user_ids=None):
     """Current rating per player: list of dicts sorted by rating, provisional players last.
 

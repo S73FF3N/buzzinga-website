@@ -1,5 +1,7 @@
 """Entering, viewing, correcting and confirming quiz results."""
 
+import datetime
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -14,9 +16,10 @@ from .models import QuizGameResult
 from .services import quiz_results as rules
 from .services.leaderboard import quiz_points, ranked_teams
 from quizliga.forms import ReviewForm
-from quizliga.services import rating, reviews
+from quizliga.services import profile, rating, reviews
 
 NEW_RESULT_TEAMS = 4
+CELEBRATE_DAYS = 7  # confetti for new badges and level-ups on recent quizzes
 MAX_TEAMS = 8
 
 
@@ -102,6 +105,9 @@ def quiz_result_detail(request, pk):
                      'win_chance': chance})
 
     own_review = result.reviews.filter(user=request.user).first()
+    gains = sorted(profile.xp_for_result(result, request.user).values(), key=lambda row: -row['xp'])
+    recent = result.quiz_date >= timezone.localdate() - datetime.timedelta(days=CELEBRATE_DAYS)
+    celebrate = recent and any(row['level_up'] or any(b['new'] for b in row['badges']) for row in gains)
     return render(request, 'quiz_result_detail.html', {
         'result': result,
         'rows': rows,
@@ -112,6 +118,8 @@ def quiz_result_detail(request, pk):
         'can_confirm': rules.can_confirm(request.user, result),
         'can_edit': rules.can_edit(request.user, result),
         'can_delete': rules.can_delete(request.user, result),
+        'gains': gains,
+        'celebrate': celebrate,
         'review_summary': reviews.summary(result),
         'can_review': reviews.can_review(request.user, result),
         'review_deadline': reviews.review_deadline(result),

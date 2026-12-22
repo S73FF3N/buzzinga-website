@@ -20,6 +20,7 @@ from .services.leaderboard import compute_leaderboard
 from .services.quiz_results import open_results_for
 from quizliga.models import RatingSnapshot
 from quizliga.services import rating, reviews
+from quizliga.services.profile import levels_for
 
 from dal import autocomplete
 from urllib.parse import urlencode
@@ -760,11 +761,16 @@ def leaderboard_view(request):
     if group:
         rating_players = RatingSnapshot.objects.filter(result__quiz_group=group).values('user_id')
 
+    rating_entries = rating.standings(rating_players)
+    levels = levels_for({e['user'].pk for e in leaderboard} | {e['user'].pk for e in rating_entries})
+    for entry in chain(leaderboard, rating_entries):
+        entry['level'] = levels[entry['user'].pk]
+
     return render(request, 'leaderboard.html', {
         'tab': tab,
         'tab_urls': tab_urls,
         'leaderboard': leaderboard,
-        'rating_entries': rating.standings(rating_players),
+        'rating_entries': rating_entries,
         'rating_start': rating.rating_start(),
         'provisional_quizzes': rating.PROVISIONAL_QUIZZES,
         'trend_days': rating.TREND_DAYS,

@@ -49,3 +49,53 @@ def rating_help(request):
             ("10 : 0 (letztes Team ohne Punkte)", rating.margin_factor([10, 0])),
         ],
     })
+
+
+@login_required
+def my_profile(request):
+    return redirect("quizliga:profile", pk=request.user.pk)
+
+
+@login_required
+def profile(request, pk):
+    from django.contrib.auth.models import User
+
+    from .gamification import level_info
+    from .models import RatingSnapshot, XPEntry
+    from .services import profile as profile_service
+    from .services.progress import progress_start, xp_totals
+
+    player = get_object_or_404(User, pk=pk)
+    history = list(RatingSnapshot.objects.filter(user=player).select_related("result__game_type").order_by("seq"))
+    badges = profile_service.catalog()
+    recent = []
+    for entry in XPEntry.objects.filter(user=player).select_related("result__game_type").order_by("-seq")[:10]:
+        names = [badges[b["key"]].name for b in entry.badges
+                 if b["key"] in badges and (not badges[b["key"]].private or player == request.user)]
+        recent.append({"entry": entry, "badge_names": names})
+    return render(request, "quizliga/profile.html", {
+        "player": player,
+        "own": player == request.user,
+        "level": level_info(xp_totals([player.pk]).get(player.pk, 0)),
+        "rating": history[-1] if history else None,
+        "rated_quizzes": len(history),
+        "chart_labels": [s.played_on.strftime("%d.%m.%y") for s in history],
+        "chart_values": [s.rating for s in history],
+        "recent_ratings": list(reversed(history[-8:])),
+        "skills": profile_service.skills_for(player),
+        "badge_groups": profile_service.badges_of(player, request.user),
+        "recent_xp": recent,
+        "start": progress_start(),
+        "provisional": rating.PROVISIONAL_QUIZZES,
+    })
+
+
+@login_required
+def badge_list(request):
+    from .gamification import RARITY_XP
+    from .services import profile as profile_service
+
+    return render(request, "quizliga/badges.html", {
+        "groups": profile_service.badge_page(request.user),
+        "rarity_xp": RARITY_XP,
+    })

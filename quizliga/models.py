@@ -52,3 +52,70 @@ class QuizReview(models.Model):
 
     def __str__(self):
         return f"{self.result}: {self.stars}★"
+
+
+class PlayerBadge(models.Model):
+    """An unlocked badge (one row per player and badge; ``count`` for repeats). Derived data."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_badges")
+    key = models.CharField("Badge", max_length=40)
+    result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.CASCADE, null=True, blank=True,
+                               related_name="+", help_text="Quiz, in dem das Badge zuerst verdient wurde.")
+    unlocked_on = models.DateField("Freigeschaltet am")
+    count = models.PositiveIntegerField("Anzahl", default=1)
+    last_earned_on = models.DateField("Zuletzt verdient am")
+
+    class Meta:
+        ordering = ["unlocked_on", "id"]
+        unique_together = ("user", "key")
+        verbose_name = "Badge"
+        verbose_name_plural = "Badges"
+
+    def __str__(self):
+        return f"{self.user}: {self.key}"
+
+
+class XPEntry(models.Model):
+    """XP (and badges) a player earned through one event. Derived data.
+
+    Kinds: ``quiz`` (played), ``host`` (hosted), ``review`` (reviewed a quiz, or reviews on a
+    hosted quiz), ``content`` (contributed elements or categories).
+    """
+
+    QUIZ, HOST, REVIEW, CONTENT = "quiz", "host", "review", "content"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_xp")
+    result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.CASCADE, null=True, blank=True,
+                               related_name="xp_entries")
+    kind = models.CharField("Art", max_length=10)
+    seq = models.PositiveIntegerField("Reihenfolge")
+    earned_on = models.DateField("Datum")
+    xp = models.PositiveIntegerField("XP")
+    breakdown = models.JSONField("Aufschlüsselung", default=list)
+    badges = models.JSONField("Badges", default=list, help_text='[{"key": …, "count": …, "new": …}]')
+    level_before = models.PositiveSmallIntegerField(default=1)
+    level_after = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ["seq", "id"]
+        verbose_name = "XP-Eintrag"
+        verbose_name_plural = "XP-Einträge"
+
+    def __str__(self):
+        return f"{self.user} +{self.xp} XP"
+
+
+class Crown(models.Model):
+    """Who holds the crown of a game type (most wins, ties stay with the earlier holder). Derived data."""
+
+    game_type = models.OneToOneField("gameFiles.GameType", on_delete=models.CASCADE, related_name="quiz_crown")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_crowns")
+    wins = models.PositiveIntegerField("Siege")
+    since = models.DateField("Seit")
+
+    class Meta:
+        verbose_name = "Krone"
+        verbose_name_plural = "Kronen"
+
+    def __str__(self):
+        return f"{self.game_type}: {self.user}"

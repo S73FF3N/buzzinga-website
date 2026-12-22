@@ -1,0 +1,162 @@
+{% extends "index.html" %}
+{% load quizliga_tags %}
+
+{% block title %}{{ player.username }} – Quizprofil{% endblock %}
+
+{% block content %}
+{% include "quizliga/_styles.html" %}
+<div class="container mt-5">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="mb-0">{{ player.username }}</h2>
+            <div class="text-muted">Level {{ level.level }} · {{ level.title }}</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:badges' %}"><i class="fa-solid fa-award"></i> Alle Badges</a>
+            <a class="btn btn-secondary btn-sm" href="{% url 'gameFiles:leaderboard' %}">Zur Rangliste</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card h-100"><div class="card-body">
+                <h5 class="card-title">Level {{ level.level }} <small class="text-muted">{{ level.title }}</small></h5>
+                <div class="progress mb-1" role="progressbar" aria-valuenow="{{ level.progress }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar bg-warning" style="width: {{ level.progress }}%"></div>
+                </div>
+                <div class="small text-muted">
+                    {{ level.xp }} XP{% if level.to_next %} · noch {{ level.to_next }} XP bis Level {{ level.level|add:1 }}{% endif %}
+                </div>
+            </div></div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100"><div class="card-body">
+                <h5 class="card-title">Rating</h5>
+                {% if rating %}
+                    <div class="fs-3 fw-bold">{{ rating.rating }}
+                        {% if rated_quizzes < provisional %}<span class="badge bg-secondary fs-6 align-middle">vorläufig</span>{% endif %}
+                    </div>
+                    <div class="small text-muted">{{ rated_quizzes }} gewertete Quiz{{ rated_quizzes|pluralize:"ze" }} · <a href="{% url 'quizliga:rating-help' %}">Wie funktioniert das?</a></div>
+                {% else %}
+                    <p class="text-muted mb-0">Noch kein gewertetes Quiz.</p>
+                {% endif %}
+            </div></div>
+        </div>
+    </div>
+
+    {% if chart_values|length > 1 %}
+        <div class="card mb-4"><div class="card-body">
+            <h5 class="card-title">Rating-Verlauf</h5>
+            <canvas id="ratingChart" height="90"></canvas>
+        </div></div>
+    {% endif %}
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h5 class="card-title">Spielarten</h5>
+                <p class="small text-muted">Quizpunkte je Spielart seit dem {{ start|date:"d.m.Y" }}. Stufen: Bronze ab 10, Silber ab 40, Gold ab 100, Meister ab 200.</p>
+                {% for skill in skills %}
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between">
+                            <span>
+                                {{ skill.game_type.name_de }}
+                                {% if skill.crown %}<i class="fa-solid fa-crown text-warning" title="Krone seit {{ skill.crown.since|date:'d.m.Y' }} ({{ skill.crown.wins }} Siege)"></i>{% endif %}
+                            </span>
+                            <span class="small">{{ skill.tier_name }} · {{ skill.points|floatformat:1 }} Punkte · {{ skill.wins }} Sieg{{ skill.wins|pluralize:"e" }}</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar bg-info" style="width: {{ skill.progress }}%"></div>
+                        </div>
+                    </div>
+                {% endfor %}
+                {% if skills|length > 2 %}<canvas id="skillChart" height="220" class="mt-3"></canvas>{% endif %}
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100"><div class="card-body">
+                <h5 class="card-title">Letzte Rating-Änderungen</h5>
+                {% if recent_ratings %}
+                    <ul class="list-unstyled mb-0">
+                        {% for s in recent_ratings %}
+                            <li class="d-flex justify-content-between">
+                                <a href="{% url 'gameFiles:quiz-result-detail' s.result_id %}">{{ s.played_on|date:"d.m.Y" }} · {{ s.result.game_type.name_de }}</a>
+                                <span><span class="{% if s.delta > 0 %}text-success{% elif s.delta < 0 %}text-danger{% endif %}">{{ s.delta|signed }}</span> → {{ s.rating }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-muted mb-0">Noch keine.</p>
+                {% endif %}
+            </div></div>
+        </div>
+    </div>
+
+    <h3>Badges</h3>
+    {% for label, items in badge_groups %}
+        <h5 class="mt-3">{{ label }}</h5>
+        <div class="row g-2">
+            {% for item in items %}
+                <div class="col-md-6 col-lg-4">
+                    {% include "quizliga/_badge_tile.html" with badge=item.badge count=item.count since=item.unlocked_on %}
+                </div>
+            {% endfor %}
+        </div>
+    {% empty %}
+        <p class="text-muted">Noch keine Badges. <a href="{% url 'quizliga:badges' %}">Welche gibt es?</a></p>
+    {% endfor %}
+
+    {% if recent_xp %}
+        <h3 class="mt-4">Zuletzt verdient</h3>
+        <table class="table table-sm">
+            <tbody>
+                {% for row in recent_xp %}
+                    <tr>
+                        <td class="text-nowrap">{{ row.entry.earned_on|date:"d.m.Y" }}</td>
+                        <td>
+                            {% for part in row.entry.breakdown %}{% if not part.label|slice:":6" == "Badge:" %}{{ part.label }} +{{ part.xp }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}
+                            {% if row.badge_names %}<br><small><i class="fa-solid fa-award text-warning"></i> {{ row.badge_names|join:", " }}</small>{% endif %}
+                            {% if row.entry.result %}<br><small><a href="{% url 'gameFiles:quiz-result-detail' row.entry.result_id %}">{{ row.entry.result.game_type.name_de }}-Quiz</a></small>{% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">+{{ row.entry.xp }} XP{% if row.entry.level_after > row.entry.level_before %}<br><span class="badge bg-warning text-dark">Level {{ row.entry.level_after }}</span>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.3/dist/Chart.min.js"></script>
+{{ chart_labels|json_script:"rating-labels" }}
+{{ chart_values|json_script:"rating-values" }}
+<script>
+(function () {
+    if (typeof Chart === 'undefined') return;
+    Chart.defaults.global.defaultFontColor = '#ccc';
+    const ratingCanvas = document.getElementById('ratingChart');
+    if (ratingCanvas) {
+        new Chart(ratingCanvas, {
+            type: 'line',
+            data: {
+                labels: JSON.parse(document.getElementById('rating-labels').textContent),
+                datasets: [{ label: 'Rating', data: JSON.parse(document.getElementById('rating-values').textContent),
+                             borderColor: '#ffc107', backgroundColor: 'rgba(255,193,7,.15)', lineTension: 0.2 }]
+            },
+            options: { legend: { display: false } }
+        });
+    }
+    const skillCanvas = document.getElementById('skillChart');
+    if (skillCanvas) {
+        new Chart(skillCanvas, {
+            type: 'radar',
+            data: {
+                labels: [{% for s in skills %}"{{ s.game_type.name_de|escapejs }}"{% if not forloop.last %}, {% endif %}{% endfor %}],
+                datasets: [{ label: 'Quizpunkte', data: [{% for s in skills %}{{ s.points|stringformat:"s" }}{% if not forloop.last %}, {% endif %}{% endfor %}],
+                             borderColor: '#4fc3f7', backgroundColor: 'rgba(79,195,247,.2)' }]
+            },
+            options: { legend: { display: false }, scale: { ticks: { beginAtZero: true, display: false } } }
+        });
+    }
+})();
+</script>
+{% endblock %}

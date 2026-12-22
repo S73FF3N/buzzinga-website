@@ -16,9 +16,13 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="mb-0">Leaderboard</h2>
     {% if user.is_authenticated %}
+      <div class="d-flex gap-2">
+        <a class="btn btn-outline-light" href="{% url 'quizliga:me' %}" title="Mein Quizprofil"><i class="fa-solid fa-user"></i></a>
+        <a class="btn btn-outline-light" href="{% url 'quizliga:badges' %}" title="Badges"><i class="fa-solid fa-award"></i></a>
         <a class="btn btn-primary" href="{% url 'gameFiles:quiz-result-create' %}" title="Quiz-Ergebnis eintragen">
             <i class="fa-solid fa-square-plus"></i> <i class="fa-solid fa-square-poll-vertical"></i>
         </a>
+      </div>
     {% endif %}
 </div>
 
@@ -168,7 +172,8 @@
                     <tr class="{% if entry.provisional %}text-muted{% elif forloop.counter == 1 %}leaderboard-gold{% elif forloop.counter == 2 %}leaderboard-silver{% elif forloop.counter == 3 %}leaderboard-bronze{% endif %}">
                         <td>{% if entry.provisional %}–{% else %}{{ forloop.counter }}{% endif %}</td>
                         <td>
-                            {{ entry.user.username }}
+                            <a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a>
+                            <span class="badge bg-dark border ms-1" title="Level">Lv {{ entry.level }}</span>
                             {% if entry.provisional %}<span class="badge bg-secondary ms-1" title="Weniger als {{ provisional_quizzes }} gewertete Quizze">vorläufig</span>{% endif %}
                         </td>
                         <td class="text-end"><strong>{{ entry.rating }}</strong></td>
@@ -203,7 +208,7 @@
                 {% for entry in quizmaster_entries %}
                     <tr{% if forloop.counter == 1 %} class="leaderboard-gold"{% endif %}>
                         <td>{{ forloop.counter }}</td>
-                        <td>{{ entry.user.username }}</td>
+                        <td><a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a></td>
                         <td>{% stars entry.average %} <span class="ms-1">{{ entry.average|floatformat:1 }}</span></td>
                         <td class="text-end">{{ entry.quizzes }}</td>
                         <td class="text-end">{{ entry.reviews }}</td>
@@ -241,7 +246,8 @@
                     {% endif %}
                         <td>{{ forloop.counter }}</td>
                         <td>
-                            {{ entry.user.username }}
+                            <a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a>
+                            <span class="badge bg-dark border ms-1" title="Level">Lv {{ entry.level }}</span>
                             {% if entry.host_award %}
                                 <i class="fa-solid fa-person-chalkboard text-danger ms-1" title="Most Hosts"></i>
                             {% else %}

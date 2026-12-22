@@ -3,6 +3,15 @@
 
 {% block title %}
     Quiz vom {{ result.quiz_date|date:"d.m.Y" }}
+{% if celebrate %}
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <script>
+        if (window.confetti) {
+            confetti({ particleCount: 140, spread: 80, origin: { y: 0.3 } });
+            setTimeout(() => confetti({ particleCount: 80, spread: 120, origin: { y: 0.4 } }), 400);
+        }
+    </script>
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -79,6 +88,29 @@
         </p>
     {% elif result.status == 'confirmed' and result.quiz_date < rating_start %}
         <p class="text-muted small">Dieses Quiz war vor dem Start des Ratings am {{ rating_start|date:"d.m.Y" }} und zählt nicht fürs Rating.</p>
+    {% endif %}
+
+    {% if gains %}
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="card-title">XP &amp; Badges</h5>
+                <ul class="list-unstyled mb-0">
+                    {% for row in gains %}
+                        <li class="mb-1">
+                            <a href="{% url 'quizliga:profile' row.user.pk %}">{{ row.user.username }}</a>
+                            <span class="badge bg-warning text-dark ms-1">+{{ row.xp }} XP</span>
+                            {% if row.level_up %}<span class="badge bg-success ms-1"><i class="fa-solid fa-arrow-up"></i> Level {{ row.level_up.0 }} · {{ row.level_up.1 }}</span>{% endif %}
+                            {% for b in row.badges %}
+                                <span class="badge {% if b.new %}bg-info text-dark{% else %}bg-secondary{% endif %} ms-1" title="{{ b.badge.description }}">
+                                    <i class="{{ b.badge.icon }}"></i> {{ b.badge.name }}{% if not b.new %} · zum {{ b.count }}. Mal{% endif %}
+                                </span>
+                            {% endfor %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                <div class="small text-muted mt-2"><a href="{% url 'quizliga:badges' %}">Alle Badges</a></div>
+            </div>
+        </div>
     {% endif %}
 
     <div class="card mb-4">
@@ -167,4 +199,13 @@
         </div>
     {% endif %}
 </div>
+{% if celebrate %}
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <script>
+        if (window.confetti) {
+            confetti({ particleCount: 140, spread: 80, origin: { y: 0.3 } });
+            setTimeout(() => confetti({ particleCount: 80, spread: 120, origin: { y: 0.4 } }), 400);
+        }
+    </script>
+{% endif %}
 {% endblock %}
