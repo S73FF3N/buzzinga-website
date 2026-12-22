@@ -52,6 +52,7 @@ def ledger(user, limit=50):
 
 @transaction.atomic
 def spend(user, amount, kind, reason, item=""):
+    """Book ``-amount`` if the user can afford it, else raise ShopError."""
     from ..models import SparkTransaction
 
     get_user_model().objects.select_for_update().filter(pk=user.pk).first()  # one purchase at a time

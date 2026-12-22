@@ -51,6 +51,9 @@ class Progress:
     hosts: int = 0
     hosted_all_types: int = 0
     reviews: int = 0
+    tips: int = 0
+    tips_won: int = 0
+    fair_quizzes: int = 0
     rating: int = 0              # only set once the player is no longer provisional
     rated_quizzes: int = 0
     elements: int = 0
@@ -89,7 +92,10 @@ def _month_streak(months, year, month):
 
 
 class Replay:
-    def __init__(self, catalog, available_types):
+    def __init__(self, catalog, available_types, kicker_weeks=frozenset(), kicker_levels=None, fair_results=frozenset()):
+        self.kicker_weeks = kicker_weeks
+        self.kicker_levels = kicker_levels or {}
+        self.fair_results = fair_results
         self.catalog = catalog
         self.counter_badges = [b for b in catalog.values() if b.counter]
         self.available_types = available_types
@@ -123,6 +129,10 @@ class Replay:
         entry["coin_breakdown"].append({"label": label, "coins": coins})
 
     def close(self, entry):
+        uid = entry["user_id"]
+        if ("decathlete" in self.catalog and g.level_for_xp(self.progress[uid].xp) >= 10
+                and self.kicker_levels.get(uid, 0) >= 10):
+            self.unlock(entry, "decathlete")
         self.check_counters(entry)
         entry["level_after"] = g.level_for_xp(self.progress[entry["user_id"]].xp)
         for level in range(entry["level_before"] + 1, entry["level_after"] + 1):
@@ -180,6 +190,11 @@ class Replay:
                 p.quizzes += 1
                 self.gain(e, "Quiz gespielt", g.XP_QUIZ)
                 self.earn(e, "Quiz gespielt", g.COINS_QUIZ)
+                if result.pk in self.fair_results:
+                    p.fair_quizzes += 1
+                    self.earn(e, "Faire Teams", g.COINS_FAIR_TEAMS)
+                if "double_agent" in self.catalog and (uid, *day.isocalendar()[:2]) in self.kicker_weeks:
+                    self.unlock(e, "double_agent")
                 snap = snapshots.get((result.pk, uid))
                 if snap:
                     p.rated_quizzes += 1
@@ -329,6 +344,30 @@ class Replay:
                 self.unlock(e, "season_champion")
             self.close(e)
 
+    # -- tips, bounties, wishes -----------------------------------------------------------------
+    def bet(self, bet, day):
+        p = self.progress[bet.user_id]
+        e = self.entry(bet.user_id, "stake", None, day)
+        p.tips += 1
+        if bet.status == "won":
+            p.tips_won += 1
+            if bet.chance < 0.3:
+                self.unlock(e, "tip_underdog")
+        self.close(e)
+
+    def bounty(self, bounty, day):
+        for uid in bounty.winners:
+            e = self.entry(uid, "stake", bounty.result_id, day)
+            self.unlock(e, "bounty_hunter")
+            self.close(e)
+
+    def wish(self, wish, day):
+        if wish.result is None:
+            return
+        e = self.entry(wish.result.quizmaster_id, "stake", wish.result_id, day)
+        self.unlock(e, "wish_granted")
+        self.close(e)
+
     # -- contributions --------------------------------------------------------------------------
     def contribution(self, uid, kind, day):
         p = self.progress[uid]
@@ -342,6 +381,19 @@ class Replay:
             if self.week_elements[week] <= g.COINS_ELEMENTS_PER_WEEK:
                 self.earn(e, "Element beigesteuert", g.COINS_ELEMENT)
         self.close(e)
+
+
+def _fair_results(results):
+    """Results played with exactly the fair teams of their plan (team generator)."""
+    from ..models import QuizPlan
+
+    plans = {p.result_id: p for p in QuizPlan.objects.filter(fair=True, result__in=[r.pk for r in results])}
+    out = set()
+    for result in results:
+        plan = plans.get(result.pk)
+        if plan and {frozenset(u.pk for u in t.members.all()) for t in result.teams.all()} == set(plan.member_sets()):
+            out.add(result.pk)
+    return out
 
 
 def _contributions(start):
@@ -364,14 +416,19 @@ def recompute_progress():
     """Rebuild XP entries, badges and crowns. Returns the number of XP entries."""
     from gameFiles.models import Category, GameType, QuizGameResult
 
-    from ..models import Crown, PlayerBadge, QuizReview, QuizSeason, RatingSnapshot, XPEntry
+    from ..models import (CategoryWish, Crown, PlayerBadge, QuizBet, QuizBounty, QuizReview, QuizSeason,
+                          RatingSnapshot, XPEntry)
+
+    from . import noxt_pass
 
     start = progress_start()
     game_types = list(GameType.objects.all())
-    replay = Replay(g.badges_by_key(game_types), {gt.pk for gt in game_types if gt.available})
-
     results = list(QuizGameResult.objects.confirmed().filter(quiz_date__gte=start)
                    .prefetch_related("teams__members"))
+    players = {u.pk for r in results for t in r.teams.all() for u in t.members.all()} | {r.quizmaster_id for r in results}
+    replay = Replay(g.badges_by_key(game_types), {gt.pk for gt in game_types if gt.available},
+                    kicker_weeks=noxt_pass.kicker_weeks(players), kicker_levels=noxt_pass.kicker_levels(players),
+                    fair_results=_fair_results(results))
     result_ids = {r.pk for r in results}
     reviews = list(QuizReview.objects.filter(result_id__in=result_ids).select_related("result"))
     reviewed = {r.result_id for r in reviews}
@@ -390,6 +447,15 @@ def recompute_progress():
     today = timezone.localdate()
     for season in QuizSeason.objects.filter(end__lt=today, end__gte=start):
         events.append(((season.end + datetime.timedelta(days=1), 3, season.end, season.pk), "season", season))
+    def local_day(moment):
+        return timezone.localtime(moment).date()
+
+    for bet in QuizBet.objects.filter(status__in=("won", "lost"), settled_at__date__gte=start):
+        events.append(((local_day(bet.settled_at), 4, bet.settled_at, bet.pk), "bet", bet))
+    for bounty in QuizBounty.objects.filter(status="claimed", settled_at__date__gte=start):
+        events.append(((local_day(bounty.settled_at), 4, bounty.settled_at, bounty.pk), "bounty", bounty))
+    for wish in CategoryWish.objects.filter(status="fulfilled", settled_at__date__gte=start).select_related("result"):
+        events.append(((local_day(wish.settled_at), 4, wish.settled_at, wish.pk), "wish", wish))
     for index, (created_on, kind, uid) in enumerate(_contributions(start)):
         if uid:
             events.append(((timezone.localtime(created_on).date(), 2, created_on, index), kind, uid))
@@ -402,6 +468,12 @@ def recompute_progress():
             replay.review(obj, day)
         elif kind == "season":
             replay.season_end(obj, standings(obj), day)
+        elif kind == "bet":
+            replay.bet(obj, day)
+        elif kind == "bounty":
+            replay.bounty(obj, day)
+        elif kind == "wish":
+            replay.wish(obj, day)
         else:
             replay.contribution(obj, kind, day)
 

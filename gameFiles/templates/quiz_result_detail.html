@@ -81,6 +81,20 @@
         <p class="text-muted small">Dieses Quiz war vor dem Start des Ratings am {{ rating_start|date:"d.m.Y" }} und zählt nicht fürs Rating.</p>
     {% endif %}
 
+    {% if prognosis %}
+        <div class="alert {% if prognosis.surprise %}alert-warning{% else %}alert-secondary{% endif %}">
+            <strong>Prognose-Check:</strong>
+            {% if prognosis.hit %}
+                Der Favorit {{ prognosis.favourite.team.label }} ({{ prognosis.favourite.win_chance|percent }}) hat gewonnen.
+            {% else %}
+                {% if prognosis.surprise %}Überraschung! {% endif %}{{ prognosis.winner.team.label }} gewann mit {{ prognosis.winner.win_chance|percent }} Siegchance, Favorit war {{ prognosis.favourite.team.label }} ({{ prognosis.favourite.win_chance|percent }}).
+            {% endif %}
+        </div>
+    {% endif %}
+    {% if plan %}
+        <p class="small ql-note">Mit festgelegten Teams gespielt{% if plan.fair %} (fair){% endif %}: <a href="{% url 'quizliga:plan' plan.pk %}">Tipps zu diesem Quiz</a>.</p>
+    {% endif %}
+
     {% if gains %}
         <div class="card mb-4">
             <div class="card-body">

@@ -1,7 +1,7 @@
 from django.contrib import admin
 
-from .models import (Crown, PlayerBadge, QuizCosmetics, QuizReview, QuizSeason, RatingSnapshot, SparkTransaction,
-                     XPEntry)
+from .models import (CategoryWish, Crown, PlayerBadge, QuizBet, QuizBounty, QuizCosmetics, QuizPlan, QuizReview,
+                     QuizSeason, RatingSnapshot, SparkTransaction, XPEntry)
 
 
 @admin.register(QuizReview)
@@ -77,3 +77,32 @@ class QuizSeasonAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         obj.closed = False  # a changed season is evaluated again after its end
         super().save_model(request, obj, form, change)
+
+
+class QuizBetInline(admin.TabularInline):
+    model = QuizBet
+    extra = 0
+    raw_id_fields = ["user"]
+
+
+@admin.register(QuizPlan)
+class QuizPlanAdmin(admin.ModelAdmin):
+    """Use the plan page to cancel a plan (refunds the tips); here only for looking up."""
+    list_display = ["created_at", "created_by", "fair", "status", "result"]
+    list_filter = ["status", "fair"]
+    raw_id_fields = ["created_by", "result"]
+    inlines = [QuizBetInline]
+
+
+@admin.register(QuizBounty)
+class QuizBountyAdmin(admin.ModelAdmin):
+    list_display = ["created_at", "target", "amount", "placed_by", "status"]
+    list_filter = ["status"]
+    raw_id_fields = ["placed_by", "target", "result"]
+
+
+@admin.register(CategoryWish)
+class CategoryWishAdmin(admin.ModelAdmin):
+    list_display = ["created_at", "category", "amount", "user", "status"]
+    list_filter = ["status"]
+    raw_id_fields = ["user", "category", "result"]

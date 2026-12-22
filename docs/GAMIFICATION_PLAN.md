@@ -344,3 +344,21 @@ Neue App `quizliga` (Modelle `RatingSnapshot` und `QuizReview`):
 - **Saisonende** (abgeleitet, wie XP): Badges „Saisonteilnehmer“ (platziert), „Podest“ (Platz 1–3) und „Quizmeister“ (Platz 1), alle mehrfach. ⚡ 100/50/25 für das Podest. Der Sieger trägt den Titel „Quizmeister <Saison>“ im Profil und kann den **goldenen Buzzer** anziehen. Nach dem letzten Tag rechnet die Rangliste oder die Saisonseite einmal neu (`ensure_closed`), damit niemand auf eine Ergebnisänderung warten muss.
 
 **Ausrollen:** `cd avatars-app && git pull` (goldener Buzzer), Kicker aktualisieren, dann `git pull`, `python manage.py migrate quizliga`, Reload; danach die erste Saison im Admin anlegen.
+
+### Phase 6 (erledigt)
+- **Fairer Teamgenerator** (Modus „Fair“ oder „Zufall“): Teamgrößen gleichmäßig, dann so lange Spieler getauscht, bis die Siegchancen aus den Ratings möglichst gleich sind (`quizliga/services/teams.py`). Jedes Team zeigt seine Siegchance.
+- **Teams festlegen → Quiz-Plan** (`/quizliga/plan/<id>/`): Die Einteilung bleibt in der Sitzung auf dem Server und wird beim Festlegen gespeichert, Teams lassen sich also nicht nachträglich unterschieben. „Ergebnis eintragen“ füllt das Formular vor. Spielen genau diese Teams, wird das Ergebnis mit dem Plan verknüpft.
+  - Bei fairen Teams bekommt jeder Spieler ⚡ 2, Badge „Fair Play“ nach 5 solchen Quizzen.
+- **Tippspiel** auf einen Plan: 5–100 ⚡, ein Tipp pro Person, bis das Ergebnis eingetragen ist (höchstens 48 Stunden). Wer mitspielt, tippt nur aufs eigene Team. Auszahlung Einsatz × 0,9 ÷ Siegchance (mindestens Einsatz + 1, höchstens das Fünffache), sobald das Ergebnis bestätigt ist; Absagen oder Ablauf erstatten.
+- **Kopfgeld** (10–200 ⚡): Das erste bestätigte Quiz, in dem das Team der Person nicht gewinnt, zahlt an das Siegerteam (geteilt); 🎯 in der Rangliste; nach 30 Tagen zurück.
+- **Themenwunsch** (10–100 ⚡ für eine öffentliche Kategorie): Wer als Erstes ein bestätigtes Quiz damit moderiert (nicht der Wünschende), bekommt die Hälfte; nach 60 Tagen zurück.
+- Seite **Einsätze** `/quizliga/einsaetze/` mit offenen Plänen, Kopfgeldern und Themenwünschen. Abgerechnet wird vor jeder Neuberechnung und beim Öffnen von Rangliste, Plan- oder Einsätze-Seite.
+- Badges „Erster Tipp“, „Orakel“, „Außenseiter-Riecher“, „Kopfgeldjäger“, „Wunscherfüller“, „Fair Play“.
+- **Prognose-Check** auf der Ergebnisseite: Favorit gegen Sieger, „Überraschung!“ bei unter 30 % Siegchance.
+- **noxt!-Pass** (nur wenn die Kickerliga im Projekt installiert ist): Quiz- und Kicker-Level im Profil, Badges „Doppelagent“ (Kicker und Quiz in derselben Woche) und „Zehnkämpfer“ (Level 10 in beiden). Änderungen im Kicker lösen keine Quiz-Neuberechnung aus; die Badges ziehen beim nächsten Mal nach.
+- Abweichend vom Entwurf: Der noxt!-Pass zeigt sich nur im Quiz-Profil, das Kicker-Profil bleibt unverändert. Doppelpass-Badges bringen XP und Geistesblitze wie andere Badges, keine eigenen Avatar-Teile.
+
+**Ausrollen:** `git pull`, `python manage.py migrate quizliga`, Reload.
+
+### Beobachtung zum Rating-Modell (offen)
+Plackett-Luce addiert die Stärken der Teammitglieder. Ein größeres Team gilt dadurch als deutlich stärker (5 Personen auf 2 Teams: etwa 90 % zu 10 % für das Dreierteam), auch bei fairer Einteilung. Beim Quiz ist der Vorteil eines zusätzlichen Mitspielers in der Praxis kleiner. Möglich wäre, die Teamstärke zu mitteln statt zu addieren (dann zählt nur die Qualität, nicht die Größe) oder einen gedämpften Größenbonus einzubauen. Das ändert Ratings rückwirkend ab dem Rating-Start und ist deshalb eine bewusste Entscheidung.

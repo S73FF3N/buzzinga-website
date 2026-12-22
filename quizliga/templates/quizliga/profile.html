@@ -13,6 +13,12 @@
                 <h2 class="mb-0">{% player_name player portraits %}</h2>
                 {% if motto %}<div class="fst-italic">„{{ motto }}“</div>{% endif %}
                 {% for title in titles %}<div><i class="fa-solid fa-trophy text-warning"></i> {{ title }}</div>{% endfor %}
+                {% if kicker %}
+                    <div class="small mt-1" title="noxt!-Pass">
+                        <span class="badge bg-dark border">Quiz Lv {{ level.level }}</span>
+                        {% if kicker.url %}<a href="{{ kicker.url }}" class="badge bg-dark border text-decoration-none">Kicker Lv {{ kicker.level }} · {{ kicker.title }}</a>{% else %}<span class="badge bg-dark border">Kicker Lv {{ kicker.level }}</span>{% endif %}
+                    </div>
+                {% endif %}
                 <div class="text-muted">Level {{ level.level }} · {{ level.title }}</div>
                 {% if own %}
                     <div class="d-flex flex-wrap gap-2 mt-2">

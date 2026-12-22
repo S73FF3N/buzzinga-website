@@ -14,5 +14,8 @@ urlpatterns = [
     path("badges/", views.badge_list, name="badges"),
     path("shop/", views.shop_view, name="shop"),
     path("saisons/", views.season_list, name="seasons"),
+    path("plan/neu/", views.plan_create, name="plan-create"),
+    path("plan/<int:pk>/", views.plan_detail, name="plan"),
+    path("einsaetze/", views.stakes_page, name="stakes"),
     path("konto/", views.account, name="account"),
 ]

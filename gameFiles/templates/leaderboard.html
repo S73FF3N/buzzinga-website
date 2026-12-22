@@ -19,6 +19,7 @@
       <div class="d-flex gap-2">
         <a class="btn btn-outline-light" href="{% url 'quizliga:me' %}" title="Mein Quizprofil"><i class="fa-solid fa-user"></i></a>
         <a class="btn btn-outline-light" href="{% url 'quizliga:badges' %}" title="Badges"><i class="fa-solid fa-award"></i></a>
+        <a class="btn btn-outline-light" href="{% url 'quizliga:stakes' %}" title="Einsätze: Tipps, Kopfgelder, Themenwünsche"><i class="fa-solid fa-coins"></i></a>
         <a class="btn btn-outline-warning" href="{% url 'quizliga:shop' %}" title="Quiz-Shop · dein Kontostand">⚡ {{ my_balance }}</a>
         <a class="btn btn-primary" href="{% url 'gameFiles:quiz-result-create' %}" title="Quiz-Ergebnis eintragen">
             <i class="fa-solid fa-square-plus"></i> <i class="fa-solid fa-square-poll-vertical"></i>
@@ -191,6 +192,7 @@
                         <td>
                             {% avatar entry.user portraits "ql-avatar-sm" %}<a class="ql-plain" href="{% url 'quizliga:profile' entry.user.pk %}">{% player_name entry.user portraits %}</a>
                             <span class="badge bg-dark border ms-1" title="Level">Lv {{ entry.level }}</span>
+                            {% if entry.user.pk in bounty_targets %}<span title="Offenes Kopfgeld">🎯</span>{% endif %}
                             {% if entry.provisional %}<span class="badge bg-secondary ms-1" title="Weniger als {% if season %}{{ season.min_quizzes }}{% else %}{{ provisional_quizzes }}{% endif %} gewertete Quizze">{% if season %}noch nicht platziert{% else %}vorläufig{% endif %}</span>{% endif %}
                         </td>
                         <td class="text-end"><strong>{{ entry.rating }}</strong></td>
@@ -358,7 +360,12 @@
                 {% endif %}
             </div>
         </div>
-        <button type="submit" name="assign_teams" class="btn btn-primary">Teams zufällig einteilen</button>
+        <div class="mb-3">
+            {% for radio in team_form.mode %}
+                <span class="form-check form-check-inline">{{ radio.tag }} <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></span>
+            {% endfor %}
+        </div>
+        <button type="submit" name="assign_teams" class="btn btn-primary">Teams einteilen</button>
     </form>
 
     {% if team_assignment_result %}
@@ -368,7 +375,7 @@
                 {% for team, users in team_assignment_result.items %}
                     <div class="col-md-3 col-6">
                         <div class="card mb-3">
-                            <div class="card-header">{{ team|title }}</div>
+                            <div class="card-header">{{ team|title }}{% with chance=team_chances|get_item:team %}{% if chance is not None %} <span class="badge bg-dark ms-1" title="Siegchance aus den Ratings">{{ chance|percent }}</span>{% endif %}{% endwith %}</div>
                             <ul class="list-group list-group-flush">
                                 {% for user in users %}
                                     <li class="list-group-item">{% avatar user portraits "ql-avatar-sm" %}{{ user.get_full_name|default:user.username }}</li>
@@ -380,9 +387,14 @@
                     </div>
                 {% endfor %}
             </div>
-            {% if prefill_url and user.is_authenticated %}
-                <a class="btn btn-warning" href="{{ prefill_url }}">
-                    <i class="fa-solid fa-square-poll-vertical"></i> Mit diesen Teams ein Ergebnis eintragen
+            <p class="ql-note small">Siegchancen aus den aktuellen Ratings. Größere Teams sind im Modell stärker, weil sich die Stärken addieren.</p>
+            {% if user.is_authenticated %}
+                <form method="post" action="{% url 'quizliga:plan-create' %}" class="ql-inline d-inline">
+                    {% csrf_token %}
+                    <button class="btn btn-warning"><i class="fa-solid fa-lock"></i> Teams festlegen (Tippspiel{% if team_form.cleaned_data.mode == 'fair' %} &amp; Fair-Bonus{% endif %})</button>
+                </form>
+                <a class="btn btn-outline-light" href="{{ prefill_url }}">
+                    <i class="fa-solid fa-square-poll-vertical"></i> Nur Ergebnis eintragen
                 </a>
             {% endif %}
         </div>

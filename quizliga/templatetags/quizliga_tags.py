@@ -52,3 +52,8 @@ def player_name(user, portraits):
     if entry.get("name_class"):
         return format_html('<span class="{}">{}</span>', entry["name_class"], user.username)
     return user.username
+
+
+@register.filter
+def get_item(mapping, key):
+    return (mapping or {}).get(key)

@@ -414,6 +414,8 @@ class RandomTeamAssignmentForm(forms.Form):
         required=True
     )
     team_count = forms.IntegerField(min_value=2, max_value=8, initial=4, label="Anzahl Teams")
+    mode = forms.ChoiceField(choices=[("fair", "Fair (nach Rating)"), ("random", "Zufall")], initial="fair",
+                             label="Modus", widget=forms.RadioSelect, required=False)
 
     FUNNY_TEAM_NAMES = [
         "Die Quizzraketen", "Die Besserwisser", "Die Ratefüchse", "Die Klugscheißer",
@@ -429,11 +431,18 @@ class RandomTeamAssignmentForm(forms.Form):
     ]
 
     def assign_teams(self):
+        """``{team name: [users]}`` (fair: balanced by rating, random: shuffled), and the win chances."""
+        from quizliga.services.teams import current_ratings, fair_split, win_chances
+
         users = list(self.cleaned_data['users'])
-        random.shuffle(users)
         count = max(2, min(self.cleaned_data.get('team_count') or 4, len(users)))
         team_names = random.sample(self.FUNNY_TEAM_NAMES, count)
-        teams = {team_names[i]: [] for i in range(count)}
-        for idx, user in enumerate(users):
-            teams[team_names[idx % count]].append(user)
-        return teams
+        by_id = {u.pk: u for u in users}
+        if (self.cleaned_data.get('mode') or 'fair') == 'fair' and len(users) >= 2:
+            split, chances = fair_split(list(by_id), count)
+        else:
+            random.shuffle(users)
+            split = [[u.pk for u in users[i::count]] for i in range(count)]
+            chances = win_chances(split, current_ratings(list(by_id)))
+        teams = {team_names[i]: [by_id[uid] for uid in split[i]] for i in range(count)}
+        return teams, dict(zip(team_names, chances))

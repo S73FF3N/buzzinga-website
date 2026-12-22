@@ -234,4 +234,5 @@ class ApiAndLeaderboardTests(QuizFixtures, TestCase):
         self.assertEqual(len(teams), 2)
         self.assertEqual(sorted(len(u) for u in teams.values()), [2, 3])
         self.assertIn('team_2=', response.context['prefill_url'])
-        self.assertContains(response, 'Mit diesen Teams ein Ergebnis eintragen')
+        self.assertContains(response, 'Teams festlegen')
+        self.assertContains(response, 'Nur Ergebnis eintragen')

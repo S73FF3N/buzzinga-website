@@ -21,6 +21,8 @@ from .services.quiz_results import open_results_for
 from quizliga.models import RatingSnapshot
 from quizliga.services import rating, reviews
 from quizliga.services import seasons as quiz_seasons
+from quizliga.services import stakes as quiz_stakes
+from quizliga.models import QuizBounty
 from quizliga.services.profile import levels_for
 from quizliga import avatar as quiz_avatar
 from quizliga.services import wallet as quiz_wallet
@@ -736,15 +738,23 @@ def _prefill_url(teams):
 def leaderboard_view(request):
     team_assignment_result = None
     prefill_url = None
+    team_chances = {}
     if request.method == "POST" and 'assign_teams' in request.POST:
         team_form = RandomTeamAssignmentForm(request.POST)
         if team_form.is_valid():
-            team_assignment_result = team_form.assign_teams()
+            team_assignment_result, team_chances = team_form.assign_teams()
             prefill_url = _prefill_url(team_assignment_result)
+            # Kept server-side: "Teams festlegen" turns exactly this into a quiz plan.
+            request.session['quiz_generator'] = {
+                'fair': (team_form.cleaned_data['mode'] or 'fair') == 'fair',
+                'teams': [{'name': name, 'members': [u.pk for u in users], 'chance': team_chances[name]}
+                          for name, users in team_assignment_result.items() if users],
+            }
     else:
         team_form = RandomTeamAssignmentForm()
 
     quiz_seasons.ensure_closed()
+    quiz_stakes.settle_and_recompute()
     filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams())
     # Chronological order matters for the streaks.
     results = filterset.qs.order_by("quiz_date", "created_at", "id")
@@ -808,6 +818,8 @@ def leaderboard_view(request):
         'unreviewed': reviews.unreviewed_for(request.user),
         'team_form': team_form,
         'team_assignment_result': team_assignment_result,
+        'team_chances': team_chances,
+        'bounty_targets': set(QuizBounty.objects.filter(status='open').values_list('target_id', flat=True)),
         'prefill_url': prefill_url,
         'open_results': open_results_for(request.user),
         'filterset': filterset,

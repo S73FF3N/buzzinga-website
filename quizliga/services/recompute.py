@@ -2,11 +2,12 @@
 
 from django.db import transaction
 
-from . import progress, rating
+from . import progress, rating, stakes
 
 
 @transaction.atomic
 def recompute_all():
+    stakes.settle()  # decided tips, bounties and wishes feed into the badges
     snapshots = rating.recompute_ratings()
     entries = progress.recompute_progress()
     return snapshots, entries

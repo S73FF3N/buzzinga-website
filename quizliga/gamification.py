@@ -27,6 +27,7 @@ COINS_ELEMENT = 1             # a contributed public element ...
 COINS_ELEMENTS_PER_WEEK = 20  # ... at most this many per calendar week
 COINS_CATEGORY_PLAYED = 3     # your public category was played in a quiz
 SEASON_PRIZES = {1: 100, 2: 50, 3: 25}  # Geistesblitze for the season podium
+COINS_FAIR_TEAMS = 2          # played with fair teams from the team generator (exactly as fixed)
 
 # ----------------------------------------------------------------------------- levels
 MAX_LEVEL = 50
@@ -110,6 +111,8 @@ CATEGORIES = [
     ("loyalty", "Treue"),
     ("community", "Community"),
     ("seasons", "Saisons"),
+    ("stakes", "Tipps & Einsätze"),
+    ("noxt", "noxt!-Pass"),
     ("fun", "Spaß & Geheimes"),
 ]
 
@@ -240,6 +243,26 @@ STATIC_BADGES = [
     Badge("season_regular", "Saisonteilnehmer", "In einer Saison genug Quizze für die Wertung gespielt.", "seasons",
           icon="fa-solid fa-calendar-check", repeatable=True),
 
+    # Tipps & Einsätze
+    Badge("tip_first", "Erster Tipp", "Deinen ersten Tipp abgegeben (und abgerechnet bekommen).", "stakes",
+          icon="fa-solid fa-ticket", counter="tips", target=1),
+    Badge("tip_oracle", "Orakel", "5 Tipps gewonnen.", "stakes", icon="fa-solid fa-eye", rarity="rare",
+          counter="tips_won", target=5),
+    Badge("tip_underdog", "Außenseiter-Riecher", "Einen Tipp auf ein Team mit unter 30 % Siegchance gewonnen.",
+          "stakes", icon="fa-solid fa-dog", rarity="rare", repeatable=True),
+    Badge("bounty_hunter", "Kopfgeldjäger", "Ein Kopfgeld mitkassiert.", "stakes", icon="fa-solid fa-crosshairs",
+          repeatable=True),
+    Badge("wish_granted", "Wunscherfüller", "Einen Themenwunsch erfüllt.", "stakes", icon="fa-solid fa-wand-magic-sparkles",
+          repeatable=True),
+    Badge("fair_play", "Fair Play", "5 Quizze mit fairen Teams aus dem Teamgenerator gespielt.", "stakes",
+          icon="fa-solid fa-scale-balanced", counter="fair_quizzes", target=5),
+
+    # noxt!-Pass (only with the Kickerliga installed)
+    Badge("double_agent", "Doppelagent", "In derselben Woche ein Kickerspiel und ein Quiz gespielt.", "noxt",
+          icon="fa-solid fa-user-secret", rarity="rare"),
+    Badge("decathlete", "Zehnkämpfer", "Level 10 im Quiz und in der Kickerliga.", "noxt",
+          icon="fa-solid fa-medal", rarity="epic"),
+
     # Spaß & Geheimes
     Badge("silver_spoon", "Silberner Löffel", "3 Quizze in Folge auf Platz 2.", "fun", icon="fa-solid fa-spoon",
           secret=True, private=True),
@@ -262,7 +285,9 @@ def game_type_badges(game_types):
 
 
 def all_badges(game_types):
-    badges = list(STATIC_BADGES)
+    from django.apps import apps
+
+    badges = [b for b in STATIC_BADGES if b.category != "noxt" or apps.is_installed("kicker")]
     # Game-type badges go right before "Allrounder".
     index = next(i for i, b in enumerate(badges) if b.key == "allrounder")
     return badges[:index] + game_type_badges(game_types) + badges[index:]

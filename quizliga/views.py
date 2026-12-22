@@ -12,7 +12,8 @@ from avatars import drawing
 from . import avatar as quiz_avatar
 from .forms import ReviewForm
 from .models import QuizCosmetics, QuizReview
-from .services import rating, reviews, seasons
+from .gamification import COINS_FAIR_TEAMS
+from .services import noxt_pass, rating, reviews, seasons
 
 
 @login_required
@@ -86,6 +87,7 @@ def profile(request, pk):
         "figure": portraits[player.pk]["svg"],
         "figure_classes": portraits[player.pk]["classes"],
         "titles": seasons.titles_of(player),
+        "kicker": noxt_pass.kicker_profile(player),
         "motto": QuizCosmetics.objects.filter(user=player).values_list("motto", flat=True).first() or "",
         "balance": wallet.balance(player) if player == request.user else None,
         "own": player == request.user,
@@ -276,4 +278,100 @@ def season_list(request):
         people += [e["user"] for e in rows[-1]["leaders"]]
     return render(request, "quizliga/seasons.html", {
         "rows": rows, "portraits": quiz_avatar.portraits(people), "prizes": g.SEASON_PRIZES,
+    })
+
+
+@login_required
+@require_POST
+def plan_create(request):
+    from .services import stakes
+
+    generated = request.session.pop("quiz_generator", None)
+    if not generated or len(generated.get("teams", [])) < 2:
+        messages.error(request, "Bitte zuerst Teams einteilen.")
+        return redirect("gameFiles:leaderboard")
+    plan = stakes.create_plan(request.user, generated)
+    messages.success(request, "Teams festgelegt. Jetzt kann getippt werden, bis das Ergebnis eingetragen ist.")
+    return redirect("quizliga:plan", pk=plan.pk)
+
+
+@login_required
+def plan_detail(request, pk):
+    from django.contrib.auth.models import User
+
+    from .models import QuizBet, QuizPlan
+    from .services import stakes, wallet
+
+    stakes.settle_and_recompute()
+    plan = get_object_or_404(QuizPlan, pk=pk)
+    if request.method == "POST":
+        try:
+            if request.POST.get("action") == "cancel":
+                stakes.cancel_plan(plan, request.user)
+                messages.info(request, "Teams abgesagt, alle Tipps sind erstattet.")
+            else:
+                bet = stakes.place_bet(request.user, plan, request.POST.get("team"), request.POST.get("stake"))
+                messages.success(request, f"Getippt: {bet.stake} ⚡, mögliche Auszahlung "
+                                          f"{stakes.payout_for(bet.stake, bet.chance)} ⚡.")
+        except wallet.ShopError as exc:
+            messages.error(request, str(exc))
+        return redirect("quizliga:plan", pk=pk)
+
+    members = {u.pk: u for u in User.objects.filter(pk__in=[uid for t in plan.teams for uid in t["members"]])}
+    bets = list(plan.bets.select_related("user").order_by("created_at"))
+    teams = []
+    for index, team in enumerate(plan.teams):
+        teams.append({
+            "index": index, "name": team["name"] or f"Team {index + 1}", "chance": team["chance"],
+            "members": [members[uid] for uid in team["members"] if uid in members],
+            "payout_10": stakes.payout_for(10, team["chance"]),
+            "bets": [b for b in bets if b.team == index],
+        })
+    people = list(members.values()) + [b.user for b in bets]
+    return render(request, "quizliga/plan.html", {
+        "plan": plan, "teams": teams, "portraits": quiz_avatar.portraits(people),
+        "own_team": next((t["index"] for t in teams if request.user in t["members"]), None),
+        "open": stakes.plan_open(plan), "my_bet": next((b for b in bets if b.user_id == request.user.pk), None),
+        "can_cancel": stakes.plan_open(plan) and (request.user.is_staff or request.user.pk == plan.created_by_id),
+        "balance": wallet.balance(request.user), "limits": (stakes.BET_MIN, stakes.BET_MAX),
+        "hours": stakes.PLAN_HOURS, "fair_bonus": COINS_FAIR_TEAMS,
+        "bet_won": QuizBet.WON,
+    })
+
+
+@login_required
+def stakes_page(request):
+    from django.contrib.auth.models import User
+
+    from gameFiles.models import Category
+
+    from .models import CategoryWish, QuizBounty, QuizPlan
+    from .services import stakes, wallet
+
+    if request.method == "POST":
+        try:
+            if request.POST.get("action") == "bounty":
+                target = get_object_or_404(User, pk=request.POST.get("target"))
+                stakes.place_bounty(request.user, target, request.POST.get("amount"))
+                messages.success(request, f"Kopfgeld auf {target.username} ausgesetzt.")
+            elif request.POST.get("action") == "wish":
+                category = get_object_or_404(Category, pk=request.POST.get("category"))
+                stakes.place_wish(request.user, category, request.POST.get("amount"))
+                messages.success(request, f"Themenwunsch „{category.name_de}“ eingestellt.")
+        except wallet.ShopError as exc:
+            messages.error(request, str(exc))
+        return redirect("quizliga:stakes")
+
+    stakes.settle_and_recompute()
+    open_plans = [p for p in QuizPlan.objects.filter(status=QuizPlan.OPEN, result=None)[:10] if stakes.plan_open(p)]
+    bounties = list(QuizBounty.objects.select_related("placed_by", "target", "result")[:30])
+    wishes = list(CategoryWish.objects.select_related("user", "category", "result__quizmaster")[:30])
+    players = User.objects.filter(is_active=True, quiz_teams__isnull=False).distinct().order_by("username")
+    return render(request, "quizliga/stakes.html", {
+        "open_plans": open_plans, "bounties": bounties, "wishes": wishes, "players": players,
+        "categories": Category.objects.filter(private=False).select_related("game_type").order_by("game_type", "name_de"),
+        "balance": wallet.balance(request.user),
+        "bounty_limits": (stakes.BOUNTY_MIN, stakes.BOUNTY_MAX), "bounty_days": stakes.BOUNTY_DAYS,
+        "wish_limits": (stakes.WISH_MIN, stakes.WISH_MAX), "wish_days": stakes.WISH_DAYS,
+        "portraits": quiz_avatar.portraits([b.target for b in bounties]),
     })

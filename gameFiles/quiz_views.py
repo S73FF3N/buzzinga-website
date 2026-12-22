@@ -17,10 +17,12 @@ from .services import quiz_results as rules
 from .services.leaderboard import quiz_points, ranked_teams
 from quizliga.forms import ReviewForm
 from quizliga import avatar as quiz_avatar
-from quizliga.services import profile, rating, reviews
+from quizliga.models import QuizPlan
+from quizliga.services import profile, rating, reviews, stakes
 
 NEW_RESULT_TEAMS = 4
-CELEBRATE_DAYS = 7  # confetti for new badges and level-ups on recent quizzes
+CELEBRATE_DAYS = 7
+SURPRISE_BELOW = 0.3  # a winner with less than 30 % pre-quiz chance is a surprise  # confetti for new badges and level-ups on recent quizzes
 MAX_TEAMS = 8
 
 
@@ -37,11 +39,23 @@ def _prefilled_teams(query):
     return teams
 
 
+def _open_plan(plan_id):
+    from quizliga.models import QuizPlan
+
+    if not (plan_id or '').isdigit():
+        return None
+    plan = QuizPlan.objects.filter(pk=plan_id).first()
+    return plan if plan and stakes.plan_open(plan) else None
+
+
 def _result_form_page(request, result=None):
     creating = result is None
+    plan = None
     if creating:
         result = QuizGameResult(created_by=request.user)
-        initial_teams = _prefilled_teams(request.GET)
+        plan = _open_plan(request.GET.get('plan'))
+        initial_teams = ([{'name': t['name'], 'members': t['members']} for t in plan.teams] if plan
+                         else _prefilled_teams(request.GET))
         extra = max(NEW_RESULT_TEAMS, len(initial_teams))
     else:
         initial_teams = []
@@ -60,6 +74,10 @@ def _result_form_page(request, result=None):
                 result.save()
                 formset.instance = result
                 formset.save()
+                linked = plan is not None and stakes.link_result(plan, result)
+            if plan is not None and not linked:
+                messages.warning(request, "Die Teams weichen vom festgelegten Plan ab. Tipps und Fair-Bonus gelten "
+                                          "deshalb nicht für dieses Ergebnis.")
             if result.is_confirmed:
                 messages.success(request, "Ergebnis gespeichert.")
             else:
@@ -76,6 +94,7 @@ def _result_form_page(request, result=None):
         'formset': formset,
         'result': None if creating else result,
         'needs_confirmation_hint': creating,
+        'plan': plan,
     })
 
 
@@ -105,6 +124,14 @@ def quiz_result_detail(request, pk):
         rows.append({'place': place, 'team': team, 'members': members, 'quiz_points': points.get(team),
                      'win_chance': chance})
 
+    prognosis = None
+    rated_rows = [row for row in rows if row['win_chance'] is not None]
+    if rated_rows and rows[0]['place'] == 1 and sum(1 for row in rows if row['place'] == 1) == 1:
+        favourite = max(rated_rows, key=lambda row: row['win_chance'])
+        winner = rows[0]
+        prognosis = {'favourite': favourite, 'winner': winner, 'hit': favourite is winner,
+                     'surprise': winner['win_chance'] is not None and winner['win_chance'] < SURPRISE_BELOW}
+    plan = QuizPlan.objects.filter(result=result).first()
     own_review = result.reviews.filter(user=request.user).first()
     gains = sorted(profile.xp_for_result(result, request.user).values(), key=lambda row: -row['xp'])
     recent = result.quiz_date >= timezone.localdate() - datetime.timedelta(days=CELEBRATE_DAYS)
@@ -122,6 +149,8 @@ def quiz_result_detail(request, pk):
         'can_edit': rules.can_edit(request.user, result),
         'can_delete': rules.can_delete(request.user, result),
         'gains': gains,
+        'prognosis': prognosis,
+        'plan': plan,
         'celebrate': celebrate,
         'review_summary': reviews.summary(result),
         'can_review': reviews.can_review(request.user, result),

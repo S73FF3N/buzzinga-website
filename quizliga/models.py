@@ -134,8 +134,9 @@ class SparkTransaction(models.Model):
     every recompute.
     """
 
-    SHOP, MOTTO, CORRECTION = "shop", "motto", "correction"
-    KIND_CHOICES = [(SHOP, "Shop"), (MOTTO, "Profil-Spruch"), (CORRECTION, "Korrektur")]
+    SHOP, MOTTO, CORRECTION, BET, BOUNTY, WISH = "shop", "motto", "correction", "bet", "bounty", "wish"
+    KIND_CHOICES = [(SHOP, "Shop"), (MOTTO, "Profil-Spruch"), (CORRECTION, "Korrektur"), (BET, "Tipp"),
+                    (BOUNTY, "Kopfgeld"), (WISH, "Themenwunsch")]
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="spark_transactions")
     amount = models.IntegerField("Geistesblitze", help_text="Negativ: ausgegeben, positiv: gutgeschrieben.")
@@ -219,3 +220,91 @@ class QuizSeason(models.Model):
     @property
     def days_left(self):
         return (self.end - timezone.localdate()).days
+
+
+class QuizPlan(models.Model):
+    """Teams fixed with the team generator before a quiz. Players can tip on them, and the result
+    entered with exactly these teams is linked (``result``): that settles the tips and, for fair
+    teams, brings everyone a bonus."""
+
+    OPEN, PLAYED, CANCELLED, EXPIRED = "open", "played", "cancelled", "expired"
+    STATUS_CHOICES = [(OPEN, "Offen"), (PLAYED, "Gespielt"), (CANCELLED, "Abgesagt"), (EXPIRED, "Abgelaufen")]
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    fair = models.BooleanField("Faire Teams", default=False)
+    teams = models.JSONField("Teams", default=list, help_text='[{"name": …, "members": [user ids], "chance": 0..1}]')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=OPEN)
+    result = models.OneToOneField("gameFiles.QuizGameResult", on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="plan")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Quiz-Plan"
+        verbose_name_plural = "Quiz-Pläne"
+
+    def __str__(self):
+        return f"Plan {self.pk} ({self.created_at:%d.%m.%Y})"
+
+    def member_sets(self):
+        return [frozenset(team["members"]) for team in self.teams]
+
+
+class QuizBet(models.Model):
+    OPEN, WON, LOST, REFUNDED = "open", "won", "lost", "refunded"
+    STATUS_CHOICES = [(OPEN, "Offen"), (WON, "Gewonnen"), (LOST, "Verloren"), (REFUNDED, "Erstattet")]
+
+    plan = models.ForeignKey(QuizPlan, on_delete=models.CASCADE, related_name="bets")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_bets")
+    team = models.PositiveSmallIntegerField("Team (Index im Plan)")
+    stake = models.PositiveIntegerField("Einsatz")
+    chance = models.FloatField("Siegchance beim Tipp")
+    payout = models.PositiveIntegerField("Auszahlung", default=0)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ("plan", "user")
+        verbose_name = "Tipp"
+        verbose_name_plural = "Tipps"
+
+
+class QuizBounty(models.Model):
+    OPEN, CLAIMED, EXPIRED = "open", "claimed", "expired"
+    STATUS_CHOICES = [(OPEN, "Offen"), (CLAIMED, "Kassiert"), (EXPIRED, "Abgelaufen")]
+
+    placed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_bounties")
+    amount = models.PositiveIntegerField("Kopfgeld")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+    result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="+")
+    winners = models.JSONField("Kassiert von (User-IDs)", default=list, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Kopfgeld"
+        verbose_name_plural = "Kopfgelder"
+
+
+class CategoryWish(models.Model):
+    OPEN, FULFILLED, EXPIRED = "open", "fulfilled", "expired"
+    STATUS_CHOICES = [(OPEN, "Offen"), (FULFILLED, "Erfüllt"), (EXPIRED, "Abgelaufen")]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="category_wishes")
+    category = models.ForeignKey("gameFiles.Category", on_delete=models.CASCADE, related_name="wishes",
+                                 verbose_name="Kategorie")
+    amount = models.PositiveIntegerField("Gebot")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=OPEN)
+    created_at = models.DateTimeField(auto_now_add=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+    result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Themenwunsch"
+        verbose_name_plural = "Themenwünsche"
