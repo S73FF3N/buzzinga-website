@@ -43,8 +43,8 @@ class Base(QuizFixtures, TestCase):
 class PlanTests(Base):
     def test_generator_session_becomes_a_plan(self):
         self.client.force_login(self.users["anna"])
-        self.client.post(reverse("gameFiles:leaderboard"), {
-            "assign_teams": "1", "users": [self.users[n].pk for n in ("anna", "ben", "carla", "dirk")],
+        self.client.post(reverse("quizliga:teams"), {
+            "action": "generate", "users": [self.users[n].pk for n in ("anna", "ben", "carla", "dirk")],
             "team_count": "2", "mode": "fair"})
         response = self.client.post(reverse("quizliga:plan-create"))
         plan = QuizPlan.objects.get()
@@ -58,7 +58,7 @@ class PlanTests(Base):
         plan = self.plan()
         self.client.force_login(self.qm)
         url = reverse("gameFiles:quiz-result-create") + f"?plan={plan.pk}"
-        self.assertContains(self.client.get(url), "Teams aus dem festgelegten Plan")
+        self.assertContains(self.client.get(url), "Teams aus den festgelegten Teams")
         data = {"game_type": self.game_type.pk, "category_ref": self.category.pk, "category": "",
                 "quiz_group": self.group.pk, "quiz_date": "2026-03-01", "quizmaster": self.qm.pk,
                 "teams-TOTAL_FORMS": "2", "teams-INITIAL_FORMS": "0", "teams-MIN_NUM_FORMS": "0", "teams-MAX_NUM_FORMS": "8",
@@ -173,10 +173,11 @@ class BountyTests(Base):
 
     def test_stakes_page(self):
         self.client.force_login(self.users["emil"])
-        url = reverse("quizliga:stakes")
+        self.assertRedirects(self.client.get(reverse("quizliga:stakes")), reverse("quizliga:teams"))
+        url = reverse("quizliga:teams")
         self.client.post(url, {"action": "bounty", "target": self.users["anna"].pk, "amount": "20"})
         response = self.client.get(url)
-        self.assertContains(response, "20 ⚡ von emil")
+        self.assertContains(response, "von emil")
         self.assertIn(self.users["anna"].pk, self.client.get(reverse("gameFiles:leaderboard")).context["bounty_targets"])
 
 

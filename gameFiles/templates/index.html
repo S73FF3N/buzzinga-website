@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de" data-bs-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,59 +30,65 @@
 </head>
 
 <body>
+    {% with path=request.path %}
     <nav class="navbar navbar-expand-md navbar-custom fixed-top">
         <div class="container">
             <a class="navbar-brand" href="{% url 'home' %}">
-                <img src="{% static 'buzzing-logo.png' %}" alt="Logo">
+                <img src="{% static 'buzzing-logo.png' %}" alt="Buzzinga">
             </a>
-
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarResponsive">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarResponsive"
+                    aria-controls="navbarResponsive" aria-expanded="false" aria-label="Navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            
+
             <div class="collapse navbar-collapse" id="navbarResponsive">
                 <ul class="navbar-nav me-auto">
-                    <li class="nav-item"><a class="nav-link" href="{% url 'home' %}">Home</a></li>
-                    <li class="nav-item"><a class="nav-link" id="game-type-list" href="{% url 'gameFiles:game_type_list' %}">Spiele</a></li>
-                    <li class="nav-item"><a class="nav-link" id="solution-form" href="{% url 'gameFiles:solution_form' %}">Lösungen</a></li>
+                    <li class="nav-item"><a class="nav-link{% if path == '/' %} active{% endif %}" href="{% url 'home' %}">Home</a></li>
+                    <li class="nav-item"><a class="nav-link{% if '/gameFiles/' in path and '/quiz/' not in path and 'leaderboard' not in path and 'solution' not in path and 'instructions' not in path %} active{% endif %}" id="game-type-list" href="{% url 'gameFiles:game_type_list' %}">Spiele</a></li>
+                    <li class="nav-item"><a class="nav-link{% if 'solution' in path %} active{% endif %}" id="solution-form" href="{% url 'gameFiles:solution_form' %}">Lösungen</a></li>
                     {% if perms.gameFiles.can_view_noxt_menu %}
-                        <li class="nav-item"><a class="nav-link" href="{% url 'gameFiles:leaderboard' %}?game_type=&quiz_date__gte=&quiz_date__lte=&quiz_group=1&quizmaster=">noxt!</a></li>
+                        <li class="nav-item"><a class="nav-link{% if '/quizliga/' in path or 'leaderboard' in path or '/gameFiles/quiz/' in path %} active{% endif %}" href="{% url 'gameFiles:leaderboard' %}?quiz_group=1">Quizliga</a></li>
                     {% endif %}
+                    <li class="nav-item"><a class="nav-link{% if 'instructions' in path %} active{% endif %}" href="{% url 'gameFiles:instructions' %}">Anleitung</a></li>
                     <li class="nav-item">
                         <a class="nav-link" id="buzzinga-installer" href="/media/installer/buzzinga_game_installer.exe" download>
-                            Buzzinga Installer
+                            <i class="fa-solid fa-download me-1"></i>Installer
                         </a>
                     </li>
-                    <li>
-                        <a class="nav-link" href="{% url 'gameFiles:instructions' %}">Anleitung</a>
-                    </li>
                 </ul>
-                
-                <ul class="navbar-nav ms-auto">
+
+                <ul class="navbar-nav ms-auto gap-2">
                     {% if request.user.is_authenticated %}
                         <li class="nav-item">
-                            <div class="btn-group">
-                                <a class="btn btn-warning btn-sm text-dark" href="{% url 'accounts:profile' per_page='10' %}" title="User" id="account-profile">
-                                    <i class="fas fa-user"></i>
-                                </a>
-                                <a class="btn btn-warning btn-sm text-white" href="{% url 'accounts:logout' %}" title="Logout">
-                                    <i class="fas fa-sign-out-alt"></i>
-                                </a>
-                            </div>
+                            <a class="btn btn-outline-light btn-sm" href="{% url 'accounts:profile' per_page='10' %}" title="Meine Inhalte" id="account-profile">
+                                <i class="fas fa-user me-1"></i>{{ request.user.username }}
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="btn btn-outline-light btn-sm" href="{% url 'accounts:logout' %}" title="Abmelden" aria-label="Abmelden">
+                                <i class="fas fa-sign-out-alt"></i>
+                            </a>
                         </li>
                     {% else %}
                         <li class="nav-item">
-                            <a class="btn btn-success btn-sm text-white" href="{% url 'accounts:login' %}" title="Login">
-                                <i class="fas fa-sign-in-alt"></i>
-                            </a>
+                            <a class="btn btn-primary btn-sm" href="{% url 'accounts:login' %}"><i class="fas fa-sign-in-alt me-1"></i>Anmelden</a>
                         </li>
                     {% endif %}
                 </ul>
             </div>
         </div>
     </nav>
+    {% endwith %}
 
-    <main class="container" id="content">
+    <main class="container py-4" id="content">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Schließen"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
         {% block content %}{% endblock %}
     </main>
 

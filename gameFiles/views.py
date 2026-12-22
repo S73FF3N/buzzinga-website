@@ -14,7 +14,7 @@ from django.db.models.expressions import Value
 from django.db.models.functions import Coalesce
 
 from .models import GameType, Category, Image, Sound, Question, Hints, WhoKnowsMore, WhoKnowsMoreElement, Sort, SORT_GAME_TYPE_ID, QuizGameResult
-from .forms import CategoryForm, ImageForm, ImageEditForm, SoundForm, QuestionForm, WhoKnowsMoreForm, WhoKnowsMoreElementFormSet, WhoKnowsMoreElementFormSetUpdate, ImageDownloadForm, SoundDownloadForm, QuestionDownloadForm, HintForm, HintDownloadForm, WhoKnowsMoreDownloadForm, SortForm, SortElementFormSet, SortElementFormSetUpdate, SortDownloadForm, SolutionForm, RandomTeamAssignmentForm
+from .forms import CategoryForm, ImageForm, ImageEditForm, SoundForm, QuestionForm, WhoKnowsMoreForm, WhoKnowsMoreElementFormSet, WhoKnowsMoreElementFormSetUpdate, ImageDownloadForm, SoundDownloadForm, QuestionDownloadForm, HintForm, HintDownloadForm, WhoKnowsMoreDownloadForm, SortForm, SortElementFormSet, SortElementFormSetUpdate, SortDownloadForm, SolutionForm
 from .filters import QuizGameResultFilter
 from .services.leaderboard import compute_leaderboard
 from .services.quiz_results import open_results_for
@@ -25,10 +25,8 @@ from quizliga.services import stakes as quiz_stakes
 from quizliga.models import QuizBounty
 from quizliga.services.profile import levels_for
 from quizliga import avatar as quiz_avatar
-from quizliga.services import wallet as quiz_wallet
 
 from dal import autocomplete
-from urllib.parse import urlencode
 from itertools import chain
 from io import BytesIO
 import zipfile
@@ -726,33 +724,8 @@ def quiz_results_api(request):
     return JsonResponse({'results': data})
 
 
-def _prefill_url(teams):
-    """Link to the result form with the teams from the team generator filled in."""
-    params = []
-    for number, (name, users) in enumerate((t for t in teams.items() if t[1]), start=1):
-        params.append((f'team_{number}_name', name))
-        params.extend((f'team_{number}', user.pk) for user in users)
-    return f"{reverse('gameFiles:quiz-result-create')}?{urlencode(params)}"
-
-
 def leaderboard_view(request):
-    team_assignment_result = None
-    prefill_url = None
-    team_chances = {}
-    if request.method == "POST" and 'assign_teams' in request.POST:
-        team_form = RandomTeamAssignmentForm(request.POST)
-        if team_form.is_valid():
-            team_assignment_result, team_chances = team_form.assign_teams()
-            prefill_url = _prefill_url(team_assignment_result)
-            # Kept server-side: "Teams festlegen" turns exactly this into a quiz plan.
-            request.session['quiz_generator'] = {
-                'fair': (team_form.cleaned_data['mode'] or 'fair') == 'fair',
-                'teams': [{'name': name, 'members': [u.pk for u in users], 'chance': team_chances[name]}
-                          for name, users in team_assignment_result.items() if users],
-            }
-    else:
-        team_form = RandomTeamAssignmentForm()
-
+    """Rangliste: rating (season or all-time), average quiz points, quizmasters."""
     quiz_seasons.ensure_closed()
     quiz_stakes.settle_and_recompute()
     filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams())
@@ -798,13 +771,12 @@ def leaderboard_view(request):
 
     quizmaster_entries = reviews.quizmaster_standings(filterset.qs)
     shown_users = [e['user'] for e in chain(leaderboard, rating_entries, quizmaster_entries)]
-    if team_assignment_result:
-        shown_users += [u for users in team_assignment_result.values() for u in users]
+    filters_used = sum(1 for key in ('game_type', 'quiz_date__gte', 'quiz_date__lte', 'quizmaster')
+                       if request.GET.get(key))
 
     return render(request, 'leaderboard.html', {
         'tab': tab,
         'portraits': quiz_avatar.portraits(shown_users),
-        'my_balance': quiz_wallet.balance(request.user) if request.user.is_authenticated else 0,
         'tab_urls': tab_urls,
         'leaderboard': leaderboard,
         'rating_entries': rating_entries,
@@ -816,13 +788,10 @@ def leaderboard_view(request):
         'quizmaster_entries': quizmaster_entries,
         'min_reviewed_quizzes': reviews.MIN_REVIEWED_QUIZZES,
         'unreviewed': reviews.unreviewed_for(request.user),
-        'team_form': team_form,
-        'team_assignment_result': team_assignment_result,
-        'team_chances': team_chances,
         'bounty_targets': set(QuizBounty.objects.filter(status='open').values_list('target_id', flat=True)),
-        'prefill_url': prefill_url,
         'open_results': open_results_for(request.user),
         'filterset': filterset,
+        'filters_used': filters_used,
         **summary,
     })
 

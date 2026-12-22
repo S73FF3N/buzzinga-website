@@ -1,23 +1,22 @@
 {% extends "index.html" %}
+{% load quizliga_tags %}
 
 {% block title %}Geistesblitze-Konto{% endblock %}
 
 {% block content %}
-<div class="container mt-5 ql-page" style="max-width: 900px;">
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <h2 class="mb-0">Geistesblitze ⚡</h2>
-        <div class="d-flex gap-2 align-items-center">
-            <span class="badge bg-warning text-dark fs-5">⚡ {{ balance }}</span>
-            <a class="btn btn-warning btn-sm" href="{% url 'quizliga:shop' %}"><i class="fa-solid fa-store"></i> Zum Shop</a>
-        </div>
+{% quizliga_nav "ich" %}
+<div style="max-width: 900px;">
+    <div class="ql-head">
+        <h1>Konto <span class="text-warning">⚡ {{ balance }}</span></h1>
+        <a class="btn btn-primary btn-sm" href="{% url 'quizliga:shop' %}"><i class="fa-solid fa-store me-1"></i>Zum Shop</a>
     </div>
     {% if balance < 0 %}
         <div class="alert alert-warning">Durch eine Korrektur steht dein Konto im Minus. Bis zum Ausgleich kannst du nichts kaufen.</div>
     {% endif %}
 
-    <div class="card mb-4"><div class="card-body">
-        <h5 class="card-title">So verdienst du Geistesblitze</h5>
-        <table class="table table-sm mb-2">
+    <details class="ql-tile mb-4">
+        <summary class="fw-semibold">So verdienst du Geistesblitze</summary>
+        <table class="table table-sm mt-2 mb-2">
             <tbody>
                 {% for label, amount in rules %}<tr><td>{{ label }}</td><td class="text-end text-nowrap">⚡ {{ amount }}</td></tr>{% endfor %}
                 <tr><td>Neues Badge (gewöhnlich / selten / episch)</td><td class="text-end text-nowrap">⚡ {{ badge_coins.common }} / {{ badge_coins.rare }} / {{ badge_coins.epic }}</td></tr>
@@ -26,9 +25,9 @@
             </tbody>
         </table>
         <p class="small text-muted mb-0">Verdiente Geistesblitze werden wie XP aus allen Quizzen neu berechnet; Korrekturen wirken sich also aus. Käufe bleiben bestehen.</p>
-    </div></div>
+    </details>
 
-    <h4>Buchungen</h4>
+    <h2 class="h5">Buchungen</h2>
     <table class="table table-sm">
         <tbody>
             {% for row in rows %}
@@ -38,7 +37,7 @@
                         {% for part in row.parts %}{{ part.label }}{% if row.parts|length > 1 %} ({{ part.coins|stringformat:"+d" }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
                         {% if row.result %}<br><small><a href="{% url 'gameFiles:quiz-result-detail' row.result.pk %}">{{ row.result.game_type.name_de }}-Quiz</a></small>{% endif %}
                     </td>
-                    <td class="text-end text-nowrap {% if row.amount < 0 %}text-danger{% else %}text-success{% endif %}">{{ row.amount|stringformat:"+d" }} ⚡</td>
+                    <td class="text-end text-nowrap {% if row.amount < 0 %}ql-down{% else %}ql-up{% endif %}">{{ row.amount|stringformat:"+d" }} ⚡</td>
                 </tr>
             {% empty %}
                 <tr><td class="text-muted">Noch keine Buchungen.</td></tr>

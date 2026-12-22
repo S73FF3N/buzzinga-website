@@ -57,3 +57,45 @@ def player_name(user, portraits):
 @register.filter
 def get_item(mapping, key):
     return (mapping or {}).get(key)
+
+
+NAV = [
+    ("rangliste", "Rangliste", "gameFiles:leaderboard"),
+    ("quizze", "Quizze", "quizliga:results"),
+    ("teams", "Teams & Tipps", "quizliga:teams"),
+    ("saisons", "Saisons", "quizliga:seasons"),
+    ("badges", "Badges", "quizliga:badges"),
+    ("shop", "Shop", "quizliga:shop"),
+    ("ich", "Ich", "quizliga:me"),
+]
+
+
+@register.inclusion_tag("quizliga/_nav.html", takes_context=True)
+def quizliga_nav(context, active=""):
+    """The sub-navigation of all Quizliga pages, with the user's balance."""
+    from django.urls import reverse
+
+    from ..services.wallet import balance
+
+    request = context.get("request")
+    user = getattr(request, "user", None)
+    logged_in = bool(user and user.is_authenticated)
+    items = [{"key": key, "label": label, "url": reverse(name), "active": key == active}
+             for key, label, name in NAV if logged_in or key == "rangliste"]
+    return {"items": items, "balance": balance(user) if logged_in else None,
+            "shop_url": reverse("quizliga:account") if logged_in else ""}
+
+
+@register.filter
+def in_set(value, collection):
+    return value in (collection or ())
+
+
+@register.filter
+def split(value):
+    return value.split()
+
+
+@register.filter
+def field_named(form, name):
+    return form[name]

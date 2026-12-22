@@ -80,6 +80,8 @@ class AvatarForm(forms.Form):
                                  "checked": v in current if multi else str(v) == str(current)}
                                 for v, l, c in opts if v in allowed],
                 })
+            for item in items:
+                item["has_jersey"] = item["key"] == "top" and any(c["value"] == "jersey" for c in item["choices"])
             yield section, items
 
     def config(self):

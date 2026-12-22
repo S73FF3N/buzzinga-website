@@ -1,36 +1,34 @@
 {% extends "index.html" %}
+{% load quizliga_tags %}
 
 {% block title %}Badges{% endblock %}
 
 {% block content %}
-{% include "quizliga/_styles.html" %}
-<div class="container mt-5 ql-page">
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-        <h2 class="mb-0">Badges</h2>
-        <div class="d-flex gap-2">
-            <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:me' %}"><i class="fa-solid fa-user"></i> Mein Profil</a>
-            <a class="btn btn-secondary btn-sm" href="{% url 'gameFiles:leaderboard' %}">Zur Rangliste</a>
-        </div>
-    </div>
-    <p class="text-muted">
-        Gewöhnliche Badges bringen {{ rarity_xp.common }} XP, seltene {{ rarity_xp.rare }} XP, epische {{ rarity_xp.epic }} XP.
-        Mehrfach-Badges kann man immer wieder verdienen, die XP gibt es nur beim ersten Mal.
-        Geheime Badges verraten ihre Bedingung erst, wenn man sie hat; private sieht nur, wer sie hat.
-    </p>
-    {% for label, items in groups %}
-        <h4 class="mt-4">{{ label }}</h4>
-        <div class="row g-2">
+{% quizliga_nav "badges" %}
+
+<div class="ql-head"><h1>Badges</h1></div>
+<p class="ql-lead">
+    Gewöhnliche Badges bringen {{ rarity_xp.common }} XP, seltene {{ rarity_xp.rare }}, epische {{ rarity_xp.epic }}.
+    Mehrfach-Badges kann man immer wieder verdienen, die XP gibt es beim ersten Mal. Geheime Badges verraten ihre Bedingung erst,
+    wenn man sie hat; private sieht nur, wer sie hat. Ausgegraute hast du noch nicht.
+</p>
+
+<nav class="ql-pills">
+    {% for label, items in groups %}<a href="#cat-{{ forloop.counter }}">{{ label }}</a>{% endfor %}
+</nav>
+
+{% for label, items in groups %}
+    <section class="ql-section" id="cat-{{ forloop.counter }}">
+        <h2>{{ label }}</h2>
+        <div class="ql-grid ql-grid-wide">
             {% for item in items %}
-                <div class="col-md-6 col-lg-4">
-                    {% include "quizliga/_badge_tile.html" with badge=item.badge name=item.name description=item.description count=item.owned.count locked=item.owned|yesno:",1" %}
-                    <div class="small text-muted ms-1 mt-1">
-                        {% if item.owned %}<i class="fa-solid fa-check text-success"></i> Du hast es seit {{ item.owned.unlocked_on|date:"d.m.Y" }}{% if item.holders is not None %} · {% endif %}{% endif %}
-                        {% if item.holders is not None %}{{ item.holders }} Spieler{% endif %}
-                        {% if item.top %} · am häufigsten: {{ item.top.0 }} ({{ item.top.1 }}×){% endif %}
-                    </div>
-                </div>
+                {% if item.top %}{% with footer="Am häufigsten: "|add:item.top.0 %}
+                    {% include "quizliga/_badge_tile.html" with badge=item.badge name=item.name description=item.description count=item.owned.count locked=item.owned|yesno:",1" since=item.owned.unlocked_on footer=footer %}
+                {% endwith %}{% else %}
+                    {% include "quizliga/_badge_tile.html" with badge=item.badge name=item.name description=item.description count=item.owned.count locked=item.owned|yesno:",1" since=item.owned.unlocked_on footer=item.holders_label %}
+                {% endif %}
             {% endfor %}
         </div>
-    {% endfor %}
-</div>
+    </section>
+{% endfor %}
 {% endblock %}

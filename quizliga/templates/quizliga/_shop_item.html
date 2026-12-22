@@ -1,0 +1,19 @@
+<div class="ql-tile text-center{% if worn %} is-active{% endif %}">
+    {% if figure %}<div class="ql-figure ql-figure-sm">{{ figure }}</div>{% else %}<span class="ql-avatar ql-avatar-lg {{ classes }}">{{ portrait }}</span>{% endif %}
+    <div class="small fw-semibold mt-2">{{ name }}</div>
+    <form method="post" class="ql-inline">
+        {% csrf_token %}
+        <input type="hidden" name="anchor" value="{{ anchor }}">
+        <input type="hidden" name="item" value="{% if worn %}{{ slot }}:{% else %}{{ code }}{% endif %}">
+        {% if requires %}
+            <div class="small text-muted mt-1">{{ requires }}</div>
+        {% elif not owned %}
+            <button class="btn btn-primary btn-sm mt-2" name="action" value="buy"
+                    onclick="return confirm('{{ name|escapejs }} für {{ price }} Geistesblitze kaufen?');">⚡ {{ price }}</button>
+        {% elif worn %}
+            <button class="btn btn-outline-light btn-sm mt-2" name="action" value="wear">Ablegen</button>
+        {% else %}
+            <button class="btn btn-outline-warning btn-sm mt-2" name="action" value="wear">{% if figure %}Anziehen{% else %}Anlegen{% endif %}</button>
+        {% endif %}
+    </form>
+</div>

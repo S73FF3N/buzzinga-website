@@ -134,7 +134,7 @@ class RecomputeTests(QuizFixtures, TestCase):
         self.client.force_login(self.users["anna"])
         response = self.client.get(reverse("gameFiles:quiz-result-detail", args=[result.pk]))
         self.assertContains(response, "Siegchance")
-        self.assertContains(response, "Wie funktioniert das Rating?")
+        self.assertContains(response, "So funktioniert das Rating")
 
     def test_help_page(self):
         response = self.client.get(reverse("quizliga:rating-help"))

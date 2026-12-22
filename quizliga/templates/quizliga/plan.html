@@ -4,79 +4,61 @@
 {% block title %}Festgelegte Teams{% endblock %}
 
 {% block content %}
-<div class="container mt-5 ql-page">
-    {% include "quiz_messages.html" %}
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-        <h2 class="mb-0">Festgelegte Teams</h2>
-        <div class="d-flex gap-2 align-items-center">
-            <span class="badge bg-warning text-dark fs-6">⚡ {{ balance }}</span>
-            <a class="btn btn-secondary btn-sm" href="{% url 'quizliga:stakes' %}">Einsätze</a>
-        </div>
-    </div>
-    <p class="text-muted">
-        Festgelegt am {{ plan.created_at|date:"d.m.Y H:i" }}{% if plan.fair %} · <strong>faire Teams</strong>: Wird mit genau diesen Teams gespielt, bekommt jeder Spieler ⚡ {{ fair_bonus }}{% endif %}.
-        {% if open %}Tippen geht, bis das Ergebnis eingetragen ist (höchstens {{ hours }} Stunden).{% endif %}
-    </p>
+{% quizliga_nav "teams" %}
 
-    {% if plan.result %}
-        <div class="alert alert-success">Gespielt: <a href="{% url 'gameFiles:quiz-result-detail' plan.result_id %}">zum Ergebnis</a>{% if plan.status == 'open' %} (Tipps werden abgerechnet, sobald es bestätigt ist){% endif %}.</div>
-    {% elif plan.status == 'cancelled' %}
-        <div class="alert alert-secondary">Abgesagt, alle Tipps sind erstattet.</div>
-    {% elif plan.status == 'expired' %}
-        <div class="alert alert-secondary">Abgelaufen (kein Ergebnis eingetragen), alle Tipps sind erstattet.</div>
-    {% endif %}
+<div class="ql-head">
+    <h1>Festgelegte Teams</h1>
+    {% if open %}<a class="btn btn-primary" href="{% url 'gameFiles:quiz-result-create' %}?plan={{ plan.pk }}"><i class="fa-solid fa-plus me-1"></i>Ergebnis eintragen</a>{% endif %}
+</div>
+<p class="ql-lead">
+    Festgelegt am {{ plan.created_at|date:"d.m.Y H:i" }}.
+    {% if plan.fair %}Faire Teams: Wird genau so gespielt, bekommt jeder Spieler ⚡ {{ fair_bonus }}.{% endif %}
+    {% if open %}Tippen geht, bis das Ergebnis eingetragen ist (höchstens {{ hours }} Stunden). Wer mitspielt, tippt aufs eigene Team.{% endif %}
+</p>
 
-    <div class="row g-3 mb-3">
-        {% for t in teams %}
-            <div class="col-md-6 col-lg-3">
-                <div class="card h-100"><div class="card-body">
-                    <h5 class="card-title mb-1">{{ t.name }}</h5>
-                    <div class="small text-muted mb-2">Siegchance {{ t.chance|percent }} · 10 ⚡ bringen {{ t.payout_10 }} ⚡</div>
-                    <ul class="list-unstyled text-start mb-2">
-                        {% for u in t.members %}<li class="mb-1">{% avatar u portraits "ql-avatar-sm" %}{% player_name u portraits %}</li>{% endfor %}
-                    </ul>
-                    {% if t.bets %}
-                        <div class="small text-muted text-start">Tipps:
-                            {% for b in t.bets %}{{ b.user.username }} ({{ b.stake }} ⚡{% if b.status == bet_won %}, +{{ b.payout }}{% elif b.status == 'lost' %}, verloren{% elif b.status == 'refunded' %}, erstattet{% endif %}){% if not forloop.last %}, {% endif %}{% endfor %}
-                        </div>
-                    {% endif %}
-                </div></div>
+{% if plan.result %}
+    <div class="alert alert-success">Gespielt – <a href="{% url 'gameFiles:quiz-result-detail' plan.result_id %}">zum Ergebnis</a>{% if plan.status == 'open' %}. Die Tipps werden abgerechnet, sobald es bestätigt ist{% endif %}.</div>
+{% elif plan.status == 'cancelled' %}
+    <div class="alert alert-secondary">Abgesagt, alle Tipps sind erstattet.</div>
+{% elif plan.status == 'expired' %}
+    <div class="alert alert-secondary">Abgelaufen, alle Tipps sind erstattet.</div>
+{% endif %}
+
+<div class="ql-grid ql-grid-wide">
+    {% for t in teams %}
+        <div class="ql-tile{% if my_bet.team == t.index %} is-active{% endif %}">
+            <div class="d-flex justify-content-between align-items-baseline">
+                <strong>{{ t.name }}</strong>
+                <span class="ql-chip" title="Siegchance">{{ t.chance|percent }}</span>
             </div>
-        {% endfor %}
-    </div>
-
-    {% if open %}
-        <div class="d-flex flex-wrap gap-2 mb-3 justify-content-center">
-            <a class="btn btn-warning" href="{% url 'gameFiles:quiz-result-create' %}?plan={{ plan.pk }}"><i class="fa-solid fa-square-poll-vertical"></i> Ergebnis eintragen</a>
-            {% if can_cancel %}
-                <form method="post" class="ql-inline" onsubmit="return confirm('Die Teams absagen? Alle Tipps werden erstattet.');">
+            <div class="small text-muted mb-2">10 ⚡ Einsatz bringen {{ t.payout_10 }} ⚡</div>
+            {% for u in t.members %}<div class="mb-1">{% include "quizliga/_person.html" with person=u %}</div>{% endfor %}
+            {% if t.bets %}
+                <div class="small text-muted mt-2">Tipps:
+                    {% for b in t.bets %}{{ b.user.username }} {{ b.stake }} ⚡{% if b.status == bet_won %} → +{{ b.payout }}{% elif b.status == 'lost' %} (verloren){% elif b.status == 'refunded' %} (erstattet){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                </div>
+            {% endif %}
+            {% if open and not my_bet and own_team is None or open and not my_bet and own_team == t.index %}
+                <form method="post" class="d-flex gap-2 mt-3">
                     {% csrf_token %}
-                    <button class="btn btn-outline-danger" name="action" value="cancel">Absagen</button>
+                    <input type="hidden" name="team" value="{{ t.index }}">
+                    <input type="number" name="stake" min="{{ limits.0 }}" max="{{ limits.1 }}" value="10" class="form-control form-control-sm" style="max-width: 6rem;" aria-label="Einsatz in Geistesblitzen">
+                    <button class="btn btn-outline-warning btn-sm" onclick="return confirm('Auf {{ t.name|escapejs }} tippen? Der Einsatz wird sofort abgebucht.');">Tippen</button>
                 </form>
             {% endif %}
         </div>
-        {% if my_bet %}
-            <p>Dein Tipp: {{ my_bet.stake }} ⚡ auf {% for t in teams %}{% if t.index == my_bet.team %}{{ t.name }}{% endif %}{% endfor %}.</p>
-        {% else %}
-            <div class="card"><div class="card-body">
-                <h5 class="card-title">Tippen</h5>
-                <form method="post" class="ql-inline d-flex flex-wrap gap-2 justify-content-center align-items-end">
-                    {% csrf_token %}
-                    <div>
-                        <label class="form-label small" for="tip-team">Team</label>
-                        <select name="team" id="tip-team" class="form-select">
-                            {% for t in teams %}{% if own_team is None or own_team == t.index %}<option value="{{ t.index }}">{{ t.name }} ({{ t.chance|percent }})</option>{% endif %}{% endfor %}
-                        </select>
-                    </div>
-                    <div style="max-width: 9rem;">
-                        <label class="form-label small" for="tip-stake">Einsatz ({{ limits.0 }}–{{ limits.1 }} ⚡)</label>
-                        <input type="number" name="stake" id="tip-stake" min="{{ limits.0 }}" max="{{ limits.1 }}" value="10" class="form-control mb-0">
-                    </div>
-                    <button class="btn btn-warning btn-sm" onclick="return confirm('Diesen Tipp abgeben? Der Einsatz wird sofort abgebucht.');">Tippen</button>
-                </form>
-                <p class="small text-muted mt-2 mb-0">Auszahlung: Einsatz × 0,9 ÷ Siegchance, mindestens Einsatz + 1, höchstens das Fünffache. Ein Tipp pro Person; wer mitspielt, tippt auf das eigene Team.</p>
-            </div></div>
-        {% endif %}
-    {% endif %}
+    {% endfor %}
 </div>
+
+<p class="small text-muted mt-3">
+    {% if my_bet %}Dein Tipp: {{ my_bet.stake }} ⚡.{% endif %}
+    Auszahlung: Einsatz × 0,9 ÷ Siegchance, mindestens Einsatz + 1, höchstens das Fünffache. Einsatz {{ limits.0 }}–{{ limits.1 }} ⚡, du hast ⚡ {{ balance }}.
+</p>
+
+{% if can_cancel %}
+    <form method="post" class="mt-2" onsubmit="return confirm('Die Teams absagen? Alle Tipps werden erstattet.');">
+        {% csrf_token %}
+        <button class="btn btn-link text-danger px-0" name="action" value="cancel">Teams absagen</button>
+    </form>
+{% endif %}
 {% endblock %}

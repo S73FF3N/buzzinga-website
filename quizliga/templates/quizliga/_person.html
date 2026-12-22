@@ -1,0 +1,1 @@
+{% load quizliga_tags %}<span class="ql-person">{% avatar person portraits size|default:"ql-avatar-sm" %}<a href="{% url 'quizliga:profile' person.pk %}">{% player_name person portraits %}</a>{% if level %} <span class="ql-chip" title="Level">Lv {{ level }}</span>{% endif %}{% if hunted %} <span title="Offenes Kopfgeld">🎯</span>{% endif %}</span>

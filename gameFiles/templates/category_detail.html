@@ -17,18 +17,18 @@
                 </div>
             {% endif %}
             <nav aria-label="breadcrumb">
-                <ol class="breadcrumb text-danger m-0 p-0">
+                <ol class="breadcrumb small m-0 p-0">
                     <li class="breadcrumb-item">
-                        <a href="{% url 'gamefiles:game_type_list' %}" class="text-danger text-decoration-none">Spielarten</a>
+                        <a href="{% url 'gamefiles:game_type_list' %}">Spielarten</a>
                     </li>
                     <li class="breadcrumb-item">
-                        <a href="{% url 'gamefiles:category_list' category.game_type.pk %}" class="text-danger text-decoration-none">{{ category.game_type }}</a>
+                        <a href="{% url 'gamefiles:category_list' category.game_type.pk %}">{{ category.game_type }}</a>
                     </li>
-                    <li class="breadcrumb-item active text-danger" aria-current="page">{{ category.name_de }}</li>
+                    <li class="breadcrumb-item active" aria-current="page">{{ category.name_de }}</li>
                 </ol>
             </nav>
         </div>
-        <a href="{% url category_download_url category.pk %}" class="btn btn-warning text-danger px-4 py-2">
+        <a href="{% url category_download_url category.pk %}" class="btn btn-primary">
             <i class="fa fa-download"></i> Download
         </a>
     </div>
@@ -43,7 +43,7 @@
     
         <!-- Amount of Elements -->
         <div class="col-md-3 col-12">
-            <div class="card bg-danger text-white text-center shadow-sm py-4">
+            <div class="card text-center py-4">
                 <div class="card-body">
                     <h2 class="fw-bold">{{ category.amount_files }}</h2>
                     <p class="mb-0 fs-5">Elemente</p>

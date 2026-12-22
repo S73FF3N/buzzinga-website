@@ -1,81 +1,74 @@
 {% extends "index.html" %}
+{% load quizliga_tags %}
 
-{% block title %}Avatar bauen{% endblock %}
+{% block title %}Avatar bearbeiten{% endblock %}
 
 {% block content %}
-<style>
-    .ql-editor-stage { position: sticky; top: 5rem; }
-    .ql-figure-lg svg { height: 18rem; width: auto; }
-    .ql-swatch { display: inline-block; width: .9rem; height: .9rem; border-radius: 50%; border: 1px solid rgba(255,255,255,.5); vertical-align: middle; margin-right: .25rem; }
-    .ql-choices .btn { margin: 0 .25rem .35rem 0; }
-</style>
-<div class="container mt-5 ql-page">
-    <h2>Avatar bauen</h2>
-    <p class="text-muted">
-        Dein <strong>Aussehen</strong> gilt auch in der Kickerliga. Das <strong>Outfit</strong> hier gilt nur fürs Quiz.
-        Teile aus deinem Kleiderschrank ({{ wardrobe_size }}), etwa aus dem Kickcoin-Shop, kannst du hier anziehen.
-    </p>
-    <form method="post" id="avatarForm" data-preview="{% url 'quizliga:avatar-preview' %}">
-        {% csrf_token %}
-        <div class="row g-4">
-            <div class="col-lg-4">
-                <div class="card ql-editor-stage"><div class="card-body text-center">
-                    <div class="ql-figure-lg mb-2" id="avatarFigure">{{ figure }}</div>
-                    <span class="ql-avatar ql-avatar-xl" id="avatarPortrait">{{ portrait }}</span>
-                    <div class="mt-3 d-flex flex-wrap gap-2 justify-content-center">
-                        <button type="button" class="btn btn-outline-light btn-sm" id="avatarRandom"><i class="fa-solid fa-dice"></i> Zufall</button>
-                        <button type="submit" class="btn btn-warning btn-sm"><i class="fa fa-save"></i> Speichern</button>
-                    </div>
-                </div></div>
-            </div>
-            <div class="col-lg-8">
-                {% if form.errors %}<div class="alert alert-danger">Bitte prüfe die Auswahl.</div>{% endif %}
-                {% for section, items in form.groups %}
-                    <h4 class="mt-2">{{ section }}</h4>
-                    {% for g in items %}
-                        <fieldset class="mb-3">
-                            <legend class="fs-6 fw-bold mb-1">{{ g.label }}</legend>
-                            <div class="ql-choices" {% if not g.multi and section == "Aussehen" %}data-randomize{% endif %}>
-                                {% for c in g.choices %}
-                                    <input type="{% if g.multi %}checkbox{% else %}radio{% endif %}" class="btn-check" name="{{ g.key }}"
-                                           id="av-{{ g.key }}-{{ c.value }}" value="{{ c.value }}" {% if c.checked %}checked{% endif %} autocomplete="off">
-                                    <label class="btn btn-outline-secondary btn-sm" for="av-{{ g.key }}-{{ c.value }}">
-                                        {% if c.colour %}<span class="ql-swatch" style="background: {{ c.colour }}"></span>{% endif %}{{ c.label }}
-                                    </label>
-                                {% endfor %}
-                            </div>
-                            {% if g.key == "top" %}
-                                <div class="mt-1" style="max-width: 14rem;">
-                                    <label class="form-label small" for="id_number">Trikotnummer (fürs Kickerliga-Trikot)</label>
-                                    <input type="number" name="number" id="id_number" min="1" max="99" class="form-control form-control-sm"
-                                           value="{{ form.number.value|default:'' }}">
-                                </div>
-                            {% endif %}
-                        </fieldset>
-                    {% endfor %}
-                {% endfor %}
-                <p class="text-muted small">Weitere Outfit-Teile gibt es im Kickcoin-Shop der Kickerliga und bald im Quiz-Shop.</p>
-                <div class="d-flex gap-2 mb-5">
-                    <button type="submit" class="btn btn-warning"><i class="fa fa-save"></i> Speichern</button>
-                    <a class="btn btn-secondary" href="{% url 'quizliga:me' %}">Abbrechen</a>
-                    {% if has_avatar %}
-                        <button type="submit" name="remove" value="1" class="btn btn-outline-danger ms-auto"
-                                onclick="return confirm('Den Avatar entfernen? Dann werden auch in der Kickerliga wieder deine Initialen angezeigt.');">
-                            Avatar entfernen
-                        </button>
-                    {% endif %}
+{% quizliga_nav "ich" %}
+
+<div class="ql-head">
+    <h1>Avatar</h1>
+</div>
+<p class="ql-lead">
+    Das <strong>Aussehen</strong> gilt auch in der Kickerliga, das <strong>Outfit</strong> nur im Quiz.
+    Kleidung aus deinem Kleiderschrank ({{ wardrobe_size }} Teil{{ wardrobe_size|pluralize:"e" }}) kannst du hier anziehen, mehr gibt es im <a href="{% url 'quizliga:shop' %}">Shop</a>.
+</p>
+
+<form method="post" id="avatarForm" data-preview="{% url 'quizliga:avatar-preview' %}">
+    {% csrf_token %}
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="ql-tile text-center sticky-lg-top" style="top: 5rem; height: auto;">
+                <div class="ql-figure mb-2" id="avatarFigure">{{ figure }}</div>
+                <span class="ql-avatar ql-avatar-xl" id="avatarPortrait">{{ portrait }}</span>
+                <div class="d-flex flex-wrap gap-2 justify-content-center mt-3">
+                    <button type="button" class="btn btn-outline-light btn-sm" id="avatarRandom"><i class="fa-solid fa-dice me-1"></i>Zufälliges Aussehen</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Speichern</button>
                 </div>
             </div>
         </div>
-    </form>
-</div>
+        <div class="col-lg-8">
+            {% if form.errors %}<div class="alert alert-danger">Bitte prüfe die Auswahl.</div>{% endif %}
+            {% for section, items in form.groups %}
+                <h2 class="h5 mt-2">{{ section }}</h2>
+                {% for g in items %}
+                    <fieldset class="mb-3">
+                        <legend class="small fw-semibold text-muted mb-1">{{ g.label }}</legend>
+                        <div class="d-flex flex-wrap gap-1" {% if not g.multi and section == "Aussehen" %}data-randomize{% endif %}>
+                            {% for c in g.choices %}
+                                <input type="{% if g.multi %}checkbox{% else %}radio{% endif %}" class="btn-check" name="{{ g.key }}"
+                                       id="av-{{ g.key }}-{{ c.value }}" value="{{ c.value }}" {% if c.checked %}checked{% endif %} autocomplete="off">
+                                <label class="btn btn-outline-light btn-sm" for="av-{{ g.key }}-{{ c.value }}">
+                                    {% if c.colour %}<span class="d-inline-block rounded-circle me-1 align-middle" style="width:.8rem;height:.8rem;background:{{ c.colour }}"></span>{% endif %}{{ c.label }}
+                                </label>
+                            {% endfor %}
+                        </div>
+                        {% if g.key == "top" and g.has_jersey %}
+                            <div class="mt-2" style="max-width: 12rem;">
+                                <label class="form-label small text-muted" for="id_number">Trikotnummer (Kickerliga-Trikot)</label>
+                                <input type="number" name="number" id="id_number" min="1" max="99" class="form-control form-control-sm" value="{{ form.number.value|default:'' }}">
+                            </div>
+                        {% endif %}
+                    </fieldset>
+                {% endfor %}
+            {% endfor %}
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">Speichern</button>
+                <a class="btn btn-outline-light" href="{% url 'quizliga:me' %}">Abbrechen</a>
+                {% if has_avatar %}
+                    <button type="submit" name="remove" value="1" class="btn btn-link text-danger ms-auto"
+                            onclick="return confirm('Den Avatar entfernen? Dann werden auch in der Kickerliga wieder deine Initialen angezeigt.');">Avatar entfernen</button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</form>
 <script>
 (function () {
     const form = document.getElementById('avatarForm');
     const portrait = document.getElementById('avatarPortrait');
     const figure = document.getElementById('avatarFigure');
     let pending = null;
-
     function query(view) {
         const data = new FormData(form);
         data.delete('csrfmiddlewaretoken');
@@ -83,8 +76,7 @@
         if (view) params.set('view', view);
         return form.dataset.preview + '?' + params.toString();
     }
-
-    async function refresh() {
+    function refresh() {
         clearTimeout(pending);
         pending = setTimeout(async () => {
             const [p, f] = await Promise.all([fetch(query()), fetch(query('full'))]);
@@ -92,10 +84,8 @@
             if (f.ok) figure.innerHTML = await f.text();
         }, 120);
     }
-
     form.addEventListener('change', refresh);
     document.getElementById('avatarRandom').addEventListener('click', () => {
-        // Only the look is randomized; the outfit stays as chosen.
         form.querySelectorAll('[data-randomize]').forEach((group) => {
             const radios = group.querySelectorAll('input[type=radio]');
             if (radios.length) radios[Math.floor(Math.random() * radios.length)].checked = true;
