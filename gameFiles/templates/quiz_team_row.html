@@ -1,0 +1,32 @@
+{% load widget_tweaks %}
+<div class="col-12 col-lg-6 quiz-team">
+    <div class="card mb-3">
+        <div class="card-body">
+            {% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
+            {% for error in f.non_field_errors %}<div class="alert alert-danger py-1">{{ error }}</div>{% endfor %}
+            <div class="row g-2">
+                <div class="col-8">
+                    {{ f.name.label_tag }}
+                    {% render_field f.name class="form-control" %}
+                    {% if f.name.errors %}<div class="invalid-feedback d-block">{{ f.name.errors }}</div>{% endif %}
+                </div>
+                <div class="col-4">
+                    {{ f.points.label_tag }}
+                    {% render_field f.points class="form-control" %}
+                    {% if f.points.errors %}<div class="invalid-feedback d-block">{{ f.points.errors }}</div>{% endif %}
+                </div>
+                <div class="col-12">
+                    {{ f.members.label_tag }}
+                    {% render_field f.members class="form-control" %}
+                    {% if f.members.errors %}<div class="invalid-feedback d-block">{{ f.members.errors }}</div>{% endif %}
+                </div>
+                {% if can_delete and f.instance.pk %}
+                    <div class="col-12 form-check ms-1">
+                        {% render_field f.DELETE class="form-check-input" %}
+                        <label class="form-check-label" for="{{ f.DELETE.id_for_label }}">Team entfernen</label>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

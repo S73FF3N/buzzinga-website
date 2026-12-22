@@ -6,183 +6,48 @@
     Leaderboard
 {% endblock %}
 {% block head %}
-    {{ form.media }}
+    {{ team_form.media }}
 {% endblock %}
 
 {% block content %}
 <div class="container mt-5">
-<!-- Modal -->
-<div class="modal fade" id="quizResultModal" tabindex="-1" aria-labelledby="quizResultModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="quizResultModalLabel">Quiz Ergebnis hinzufügen</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
-      </div>
-      <div class="modal-body">
-        <form method="post" id="quizForm">
-          {% csrf_token %}
-            <div class="row g-3">
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.game_type.label_tag }}
-                        {% render_field form.game_type class="form-control" %}
-                        {% if form.game_type.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.game_type.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.category.label_tag }}
-                        {% render_field form.category class="form-control" %}
-                        {% if form.category.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.category.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.quiz_group.label_tag }}
-                        {% render_field form.quiz_group class="form-control" %}
-                        {% if form.quiz_group.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.quiz_group.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.quiz_date.label_tag }}
-                        {% render_field form.quiz_date class="form-control" %}
-                        {% if form.quiz_date.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.quiz_date.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.quizmaster.label_tag }}
-                        {% render_field form.quizmaster class="form-control" %}
-                        {% if form.quizmaster.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.quizmaster.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.team1_users.label_tag }}
-                        {% render_field form.team1_users class="form-control" %}
-                        {% if form.team1_users.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.team1_users.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.team2_users.label_tag }}
-                        {% render_field form.team2_users class="form-control" %}
-                        {% if form.team2_users.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.team2_users.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.team3_users.label_tag }}
-                        {% render_field form.team3_users class="form-control" %}
-                        {% if form.team3_users.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.team3_users.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-12 mb-3">
-                    <div class="form-group">
-                        {{ form.team4_users.label_tag }}
-                        {% render_field form.team4_users class="form-control" %}
-                        {% if form.team4_users.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.team4_users.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-6 mb-3">
-                    <div class="form-group">
-                        {{ form.team1_points.label_tag }}
-                        {% render_field form.team1_points class="form-control" %}
-                        {% if form.team1_points.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.team1_points.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-6 mb-3">
-                    <div class="form-group">
-                        {{ form.team2_points.label_tag }}
-                        {% render_field form.team2_points class="form-control" %}
-                        {% if form.team2_points.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.team2_points.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-6 mb-3">
-                    <div class="form-group">
-                        {{ form.team3_points.label_tag }}
-                        {% render_field form.team3_points class="form-control" %}
-                        {% if form.team3_points.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.team3_points.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="col-6 mb-3">
-                    <div class="form-group">
-                        {{ form.team4_points.label_tag }}
-                        {% render_field form.team4_points class="form-control" %}
-                        {% if form.team4_points.errors %}
-                            <div class="invalid-feedback d-block">
-                                {{ form.team4_points.errors }}
-                            </div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
-                <button type="submit" class="btn btn-warning">Speichern</button>
-            </div>
-        </form>
-        </div>
-    </div>
-  </div>
-</div>
-
+{% include "quiz_messages.html" %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="mb-0">Leaderboard</h2>
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#quizResultModal">
-        <i class="fa-solid fa-square-plus"></i> <i class="fa-solid fa-square-poll-vertical"></i>
-    </button>
+    {% if user.is_authenticated %}
+        <a class="btn btn-primary" href="{% url 'gameFiles:quiz-result-create' %}" title="Quiz-Ergebnis eintragen">
+            <i class="fa-solid fa-square-plus"></i> <i class="fa-solid fa-square-poll-vertical"></i>
+        </a>
+    {% endif %}
 </div>
+
+{% if open_results %}
+    <div class="card mb-4">
+        <div class="card-header">Offene Ergebnisse</div>
+        <ul class="list-group list-group-flush">
+            {% for open in open_results %}
+                <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span>
+                        <a href="{% url 'gameFiles:quiz-result-detail' open.pk %}">
+                            {{ open.game_type.name_de }} – {{ open.category_label }}
+                        </a>
+                        <span class="text-muted small">· {{ open.quiz_date|date:"d.m.Y" }} · Quizmaster: {{ open.quizmaster.username }}</span>
+                    </span>
+                    {% if open.status == 'rejected' %}
+                        <span class="badge bg-danger">Abgelehnt: {{ open.rejection_reason|truncatechars:60 }}</span>
+                    {% elif open.quizmaster_id == user.pk or user.is_staff %}
+                        <form method="post" action="{% url 'gameFiles:quiz-result-confirm' open.pk %}" class="m-0">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-success btn-sm"><i class="fa-solid fa-check"></i> Stimmt</button>
+                        </form>
+                    {% else %}
+                        <span class="badge bg-warning text-dark">Wartet auf {{ open.quizmaster.username }}</span>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
 
 <div class="row mb-3">
     <form method="get" id="filterForm">
@@ -366,13 +231,21 @@
     <h3>Teamgenerator</h3>
     <form method="post">
         {% csrf_token %}
-        {{ team_form.media }}
-        <div class="mb-3">
-            {{ team_form.users.label_tag }}
-            {% render_field team_form.users class="form-control" %}
-            {% if team_form.users.errors %}
-                <div class="invalid-feedback d-block">{{ team_form.users.errors }}</div>
-            {% endif %}
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-md-9">
+                {{ team_form.users.label_tag }}
+                {% render_field team_form.users class="form-control" %}
+                {% if team_form.users.errors %}
+                    <div class="invalid-feedback d-block">{{ team_form.users.errors }}</div>
+                {% endif %}
+            </div>
+            <div class="col-12 col-md-3">
+                {{ team_form.team_count.label_tag }}
+                {% render_field team_form.team_count class="form-control" %}
+                {% if team_form.team_count.errors %}
+                    <div class="invalid-feedback d-block">{{ team_form.team_count.errors }}</div>
+                {% endif %}
+            </div>
         </div>
         <button type="submit" name="assign_teams" class="btn btn-primary">Teams zufällig einteilen</button>
     </form>
@@ -396,142 +269,16 @@
                     </div>
                 {% endfor %}
             </div>
+            {% if prefill_url and user.is_authenticated %}
+                <a class="btn btn-warning" href="{{ prefill_url }}">
+                    <i class="fa-solid fa-square-poll-vertical"></i> Mit diesen Teams ein Ergebnis eintragen
+                </a>
+            {% endif %}
         </div>
     {% endif %}
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const modal = document.getElementById('quizResultModal');
-    
-    // Debug function to check what's available
-    function debugAutocomplete() {
-        console.log('=== Autocomplete Debug ===');
-        console.log('window.dal:', typeof window.dal);
-        console.log('jQuery available:', typeof $ !== 'undefined');
-        console.log('Select2 available:', typeof $ !== 'undefined' && $.fn.select2);
-        
-        // Check for autocomplete elements
-        const autocompleteElements = modal.querySelectorAll('select[data-autocomplete-light-url], select[data-autocomplete-light-function]');
-        console.log('Autocomplete elements found:', autocompleteElements.length);
-        autocompleteElements.forEach((el, index) => {
-            console.log(`Element ${index}:`, {
-                id: el.id,
-                name: el.name,
-                'data-autocomplete-light-url': el.getAttribute('data-autocomplete-light-url'),
-                'data-autocomplete-light-function': el.getAttribute('data-autocomplete-light-function')
-            });
-        });
-        console.log('=== End Debug ===');
-    }
-    
-    // Function to initialize/reinitialize autocomplete widgets
-    function initializeAutocomplete() {
-        console.log('Initializing autocomplete widgets...');
-        debugAutocomplete();
-        
-        // Method 1: Standard DAL initialization
-        if (typeof window.dal !== 'undefined' && window.dal.widgets) {
-            console.log('Using DAL widgets init');
-            window.dal.widgets.init();
-        }
-        
-        // Method 2: Manual Select2 initialization for DAL widgets
-        if (typeof $ !== 'undefined' && $.fn.select2) {
-            // Find all autocomplete selects in the modal
-            const $modal = $(modal);
-            const $autocompleteSelects = $modal.find('select[data-autocomplete-light-url]');
-            
-            console.log('Found autocomplete selects:', $autocompleteSelects.length);
-            
-            $autocompleteSelects.each(function() {
-                const $select = $(this);
-                const url = $select.data('autocomplete-light-url');
-                
-                console.log('Initializing select:', this.name, 'with URL:', url);
-                
-                // Destroy existing Select2 if present
-                if ($select.hasClass('select2-hidden-accessible')) {
-                    $select.select2('destroy');
-                }
-                
-                // Initialize Select2 with AJAX
-                $select.select2({
-                    ajax: {
-                        url: url,
-                        dataType: 'json',
-                        delay: 250,
-                        data: function (params) {
-                            return {
-                                q: params.term, // search term
-                                page: params.page
-                            };
-                        },
-                        processResults: function (data, params) {
-                            params.page = params.page || 1;
-                            return {
-                                results: data.results,
-                                pagination: {
-                                    more: data.pagination ? data.pagination.more : false
-                                }
-                            };
-                        },
-                        cache: true
-                    },
-                    escapeMarkup: function (markup) {
-                        return markup;
-                    },
-                    minimumInputLength: 0,
-                    templateResult: function(repo) {
-                        return repo.text;
-                    },
-                    templateSelection: function(repo) {
-                        return repo.text;
-                    }
-                });
-            });
-        }
-        
-        // Method 3: Force DAL initialization on specific elements
-        if (typeof window.dal !== 'undefined') {
-            const autocompleteElements = modal.querySelectorAll('select[data-autocomplete-light-function]');
-            autocompleteElements.forEach(function(element) {
-                const functionName = element.getAttribute('data-autocomplete-light-function');
-                if (functionName && window.dal[functionName]) {
-                    console.log('Calling DAL function:', functionName);
-                    window.dal[functionName](element);
-                }
-            });
-        }
-    }
-    
-    // Initialize when modal is shown (before animation starts)
-    modal.addEventListener('show.bs.modal', function () {
-        console.log('Modal show event');
-        setTimeout(initializeAutocomplete, 100);
-    });
-    
-    // Initialize when modal is fully shown
-    modal.addEventListener('shown.bs.modal', function () {
-        console.log('Modal shown event');
-        setTimeout(initializeAutocomplete, 300);
-    });
-    
-    // Clean up when modal is hidden
-    modal.addEventListener('hidden.bs.modal', function () {
-        console.log('Modal hidden event');
-        if (typeof $ !== 'undefined' && $.fn.select2) {
-            $(modal).find('select').each(function() {
-                if ($(this).hasClass('select2-hidden-accessible')) {
-                    $(this).select2('destroy');
-                }
-            });
-        }
-    });
-    
-});
-
-
 const quizResultsApiUrl = "{% url 'gameFiles:quiz_results_api' %}";
 
 (() => {
@@ -590,7 +337,7 @@ const quizResultsApiUrl = "{% url 'gameFiles:quiz_results_api' %}";
       card.className = 'card quiz-card info-card shadow-sm';
       card.innerHTML = `
         <div class="card-body">
-          <h5 class="card-title mb-1">${escapeHtml(result.game_type)} - ${escapeHtml(result.category)}</h5>
+          <h5 class="card-title mb-1"><a href="${escapeHtml(result.url)}">${escapeHtml(result.game_type)} - ${escapeHtml(result.category)}</a></h5>
           <h6 class="text-muted small mb-2">
             ${escapeHtml(result.quiz_date)} · Quizmaster: ${escapeHtml(result.quizmaster)}
           </h6>
@@ -604,9 +351,9 @@ const quizResultsApiUrl = "{% url 'gameFiles:quiz_results_api' %}";
               </tr>
             </thead>
             <tbody>
-              ${result.teams.map((team, i) => `
+              ${result.teams.map((team) => `
                 <tr>
-                  <td>Team ${i + 1}</td>
+                  <td>${escapeHtml(team.name)}</td>
                   <td>${team.users.map(escapeHtml).join(', ')}</td>
                   <td class="text-end">${team.points}</td>
                 </tr>`).join('')}

@@ -41,8 +41,8 @@ Ziel: Die Quizrunden auf der Buzzinga-Website bekommen eine Gamification nach de
       ┌─────────▼─────────┐     ┌──────────────────────┐     ┌───────────▼───────────┐
       │  kicker (Repo)    │     │  avatars (NEU, Repo) │     │  quizliga (NEU, App   │
       │  Player, Rating,  │────▶│  Look, Garderobe,    │◀────│  in buzzinga-website) │
-      │  Kickcoins, Shop  │     │  Renderer, Katalog-  │     │  Rating, Buzzcoins,   │
-      │                   │     │  Registry            │     │  Shop, Saisons, Sterne│
+      │  Kickcoins, Shop  │     │  Renderer, Katalog-  │     │  Rating, Geistes-     │
+      │                   │     │  Registry            │     │  blitze, Shop, Sterne │
       └───────────────────┘     └──────────────────────┘     └───────────────────────┘
 ```
 
@@ -116,11 +116,11 @@ Das jetzige `QuizGameResult` reicht für eine faire Wertung nicht aus. Deshalb:
 - XP pro Quiz: +20 Teilnahme, +15 Sieg, +5 für Platz 2, +25 fürs Moderieren, +5 für die erste Bewertung, Bonus-XP für neue Badges (25/50/100).
 - Level 1–50 mit eigenen Titeln, zum Beispiel *Ratefuchs → Besserwisser → Klugscheißer → Wandelndes Lexikon → Quizgott*. Die Kurve ist auf die Quizfrequenz abgestimmt (deutlich seltener als Kickerspiele, also flacher).
 
-### 3.5 Ingame-Währung „Buzzcoins“ 🧠
+### 3.5 Ingame-Währung „Geistesblitze“ ⚡
 Sie funktioniert wie die Kickcoins: abgeleitete `CoinEntry` + feste `CoinTransaction`, Kontostand = beides zusammen. Rückwirkende Korrekturen nehmen nichts zurück, sperren aber Käufe, bis der Kontostand wieder im Plus ist.
 
 **Verdienen**
-| Anlass | Buzzcoins |
+| Anlass | Geistesblitze |
 |---|---|
 | Quiz gespielt / Sieg / Platz 2 | 5 / +5 / +2 |
 | Quiz moderiert | 10 |
@@ -139,7 +139,7 @@ Das Inhalte-Beisteuern gibt es so im Kicker nicht. Es belohnt genau das, wovon d
 - Profil-Spruch, Namensfarbe
 - Später: **Tippspiel** (vor Quizbeginn auf ein Team tippen, Quote aus der Prognose), **Kopfgeld** auf den Ranglistenersten, **Themenwunsch** (Coins für eine Wunschkategorie fürs nächste Quiz bieten; der Quizmaster sieht die Wünsche und kassiert die Hälfte, wenn er sie erfüllt)
 
-**Keine Umtauschmöglichkeit Kickcoins ↔ Buzzcoins** (Bereiche bleiben eigenständig, und keine Liga kann die andere „finanzieren“). Siehe offene Frage 3.
+**Keine Umtauschmöglichkeit Kickcoins ↔ Geistesblitze** (Bereiche bleiben eigenständig, und keine Liga kann die andere „finanzieren“).
 
 ### 3.6 Avatare und Avatarshop
 - Der Avatar-Editor kommt aus `avatars`. In Buzzinga steht er unter `/quizliga/ich/avatar/` und bearbeitet denselben Look wie im Kicker.
@@ -211,7 +211,7 @@ quizliga/
   services/
     rating.py        OpenSkill Plackett-Luce für n Teams
     progress.py      XP + Badges durch Abspielen der Historie
-    coins.py         abgeleitete Buzzcoins
+    coins.py         abgeleitete Geistesblitze
     wallet.py        Käufe (select_for_update, wie Kicker)
     seasons.py       Saisonwertung, Abschluss, Prämien
     reviews.py       Sterne, Glättung, Freigabefenster
@@ -238,7 +238,7 @@ quizliga/
 | **1 Rating & Bewertung** | OpenSkill, Rangliste mit Trend, Rating-Erklärseite, **Sterne-Bewertung**, Quizmaster-Reiter | „echte“ Spielstärke, Feedback für Quizmaster | M |
 | **2 Fortschritt** | XP/Level, Badge-Katalog, Badge-Seite, Konfetti auf der Ergebnisseite, Spielart-Skills und -Kronen | Sammeln und Aufsteigen | L |
 | **3 Avatare (geteilt)** | Repo `avatars`, Kicker-Migration (eigener Kicker-PR), Avatar-Editor in Buzzinga, Avatare überall | Wiedererkennung über beide Bereiche | L |
-| **4 Buzzcoins & Shop** | Coins verdienen, Konto-Seite, Buzzinga-Shopartikel, Spruch, Namensfarbe, Belohnung fürs Inhalte-Beisteuern | Motivation zum Moderieren und Beisteuern | M |
+| **4 Geistesblitze & Shop** | Geistesblitze verdienen, Konto-Seite, Buzzinga-Shopartikel, Spruch, Namensfarbe, Belohnung fürs Inhalte-Beisteuern | Motivation zum Moderieren und Beisteuern | M |
 | **5 Saisons** | Saisons pro Wettbewerb, Podest, Titel, Prämien, Saison-Awards | Neustart-Spannung jedes Quartal | S |
 | **6 Extras** | fairer Teamgenerator + Prognose, Tippspiel/Kopfgeld/Themenwunsch, noxt!-Pass & Doppelpass-Badges | Synergie & Langzeitmotivation | M |
 
@@ -250,7 +250,7 @@ Jede Phase ist für sich auslieferbar. Phase 3 kann parallel zu 1/2 laufen. Ist 
 
 ## 6. Weitere Ideen (Backlog)
 1. **Ergebnisse direkt aus dem Buzzinga-Spiel melden:** Ein kleiner `POST /quizliga/api/results/` (Token pro Quizmaster) nimmt Teams und Punkte entgegen, auf Wunsch auch pro Frage (wer hat gebuzzert, richtig/falsch). Das entspricht der Live-Erfassung im Kicker und erlaubt „Drama“-Badges (Schnellster Buzzer, Aufholjagd, Joker-Sieg).
-2. **Monats-Quests:** „Spiele 3 verschiedene Spielarten“, „Bewerte 3 Quizze“, Belohnung in Buzzcoins. Ein Grund mehr, regelmäßig vorbeizuschauen.
+2. **Monats-Quests:** „Spiele 3 verschiedene Spielarten“, „Bewerte 3 Quizze“, Belohnung in Geistesblitzen. Ein Grund mehr, regelmäßig vorbeizuschauen.
 3. **Jahresrückblick („Buzzinga Wrapped“)** im Dezember: meistgespielte Spielart, Lieblingspartner, beste Kategorie, Sterne-Durchschnitt als Quizmaster.
 4. **Kategorie-Kronen:** Wer in einer Kategorie die meisten Siege hat, trägt deren Krone (analog zur Skill-Krone).
 5. **Datenexport** (CSV/JSON) wie im Kicker.
@@ -258,12 +258,27 @@ Jede Phase ist für sich auslieferbar. Phase 3 kann parallel zu 1/2 laufen. Ist 
 
 ---
 
-## 7. Offene Entscheidungen
+## 7. Entscheidungen (22.12.2026)
 
-1. **Avatar teilen:** Ein Look für beide Bereiche mit getrennten Outfits (Empfehlung) oder komplett getrennte Avatare?
-2. **Rating-Umfang:** ein Rating über alle Wettbewerbe (Empfehlung) oder getrennt je `quiz_group`?
-3. **Währung:** strikt getrennt (Empfehlung) oder eine „Wechselstube“ mit Gebühr und Monatslimit?
-4. **Bewertungs-Anonymität:** Sieht der Quizmaster nur den Durchschnitt, anonyme Einzelwertungen (Empfehlung) oder Namen?
-5. **Saisonlänge:** Quartal (Empfehlung), Halbjahr oder Kalenderjahr? Gilt eine Saison für alle Wettbewerbe oder pro Wettbewerb?
-6. **Altdaten:** Sollen alle bisherigen Quizze rückwirkend Rating, XP, Badges und Coins erzeugen (Empfehlung: ja, das ergibt einen „Startbonus“ für Stammspieler) oder geht es bei null los?
-7. **Name der Währung:** „Buzzcoins“, „Geistesblitze ⚡“, „Gehirnzellen 🧠“?
+1. **Avatar:** ein Look für beide Bereiche, Outfit, Rahmen und Hintergrund pro Bereich, gemeinsamer Kleiderschrank.
+2. **Rating:** ein Rating pro Person über alle Wettbewerbe; die Rangliste filtert weiter nach Wettbewerb.
+3. **Währung:** strikt getrennt von den Kickcoins, keine Wechselstube. Name: **Geistesblitze ⚡**.
+4. **Bewertungen:** Quizmaster sehen nur Durchschnitt und anonyme Einzelwertungen.
+5. **Saisons:** Quartal, pro Wettbewerb (ohne Wettbewerb gilt eine Saison für alle).
+6. **Altdaten:** **keine rückwirkende Vergabe** von Rating, XP, Badges und Geistesblitzen. Gewertet wird ab dem Start der jeweiligen Phase. Quizze davor bleiben in der klassischen Rangliste (Ø Quizpunkte) und in der Historie sichtbar.
+   - Technisch: Jede Phase bekommt ein Startdatum (Konstante bzw. Einstellung). Die Neuberechnung spielt nur Quizze ab diesem Datum ab.
+
+## 8. Stand der Umsetzung
+
+### Phase 0 (erledigt)
+Umgesetzt in der App `gameFiles` (dort lebt `QuizGameResult`), noch nicht in einer neuen App:
+- `QuizTeam` (2–8 Teams mit Namen) statt `team1..team4`. Die Migrationen 0016–0018 übernehmen die Altdaten. Leere Teams entfallen dabei, Altergebnisse gelten als bestätigt, und der Kategorie-Freitext wird mit einer Website-Kategorie verknüpft, wenn der Name eindeutig passt.
+  - Folge: Bei Quizzen, in denen ein leeres Team mit Punkten stand (z. B. 3 Teams + leeres 4. Team mit 0), ändern sich die Ø Quizpunkte, weil das „Phantom-Team“ nicht mehr mitgerechnet wird. Ein 3er-Quiz wird jetzt genauso gewertet wie ein 4er-Quiz (letztes Team 0, alle zusammen 10).
+- `category_ref` (Website-Kategorie, Freitext bleibt als Rückfall), `status`, `created_by`, `confirmed_by`, `confirmed_at`, `rejection_reason`.
+- Bestätigung durch den Quizmaster (Regeln in `gameFiles/services/quiz_results.py`), Ablehnen mit Begründung, Korrigieren durch den Eintragenden.
+- Eigene Seiten für Eintragen, Ergebnis, Bearbeiten und Löschen (`/gameFiles/quiz/…`). Die Rangliste zeigt offene Ergebnisse und zählt nur bestätigte.
+- Der Teamgenerator bildet 2–8 Teams und füllt das Ergebnisformular vor.
+- Die Ranglistenlogik liegt jetzt in `gameFiles/services/leaderboard.py`. Ein Test prüft auf Zufallsdaten, dass sie für Quizze mit vier besetzten Teams genau die alten Werte liefert.
+- Tests: `python manage.py test gameFiles --settings=buzzinga_website.settings_test`.
+
+**Für spätere Phasen merken:** Wer ein Ergebnis einträgt und sich selbst als Quizmaster angibt, bestätigt es selbst. Solange es nur um die Rangliste geht, ist das unkritisch. Sobald Moderieren Geistesblitze oder XP bringt (Phase 2/4), sollte es die Belohnung erst geben, wenn mindestens ein Teilnehmer das Quiz bestätigt oder bewertet hat.

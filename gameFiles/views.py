@@ -14,11 +14,13 @@ from django.db.models.expressions import Value
 from django.db.models.functions import Coalesce
 
 from .models import GameType, Category, Image, Sound, Question, Hints, WhoKnowsMore, WhoKnowsMoreElement, Sort, SORT_GAME_TYPE_ID, QuizGameResult
-from .forms import CategoryForm, ImageForm, ImageEditForm, SoundForm, QuestionForm, WhoKnowsMoreForm, WhoKnowsMoreElementFormSet, WhoKnowsMoreElementFormSetUpdate, ImageDownloadForm, SoundDownloadForm, QuestionDownloadForm, HintForm, HintDownloadForm, WhoKnowsMoreDownloadForm, SortForm, SortElementFormSet, SortElementFormSetUpdate, SortDownloadForm, SolutionForm, QuizGameResultForm, RandomTeamAssignmentForm
+from .forms import CategoryForm, ImageForm, ImageEditForm, SoundForm, QuestionForm, WhoKnowsMoreForm, WhoKnowsMoreElementFormSet, WhoKnowsMoreElementFormSetUpdate, ImageDownloadForm, SoundDownloadForm, QuestionDownloadForm, HintForm, HintDownloadForm, WhoKnowsMoreDownloadForm, SortForm, SortElementFormSet, SortElementFormSetUpdate, SortDownloadForm, SolutionForm, RandomTeamAssignmentForm
 from .filters import QuizGameResultFilter
+from .services.leaderboard import compute_leaderboard
+from .services.quiz_results import open_results_for
 
 from dal import autocomplete
-from collections import defaultdict
+from urllib.parse import urlencode
 from itertools import chain
 from io import BytesIO
 import zipfile
@@ -691,200 +693,62 @@ def solution(request, game_type, category_element):
 def quiz_results_api(request):
     offset = int(request.GET.get('offset', 0))
     limit = int(request.GET.get('limit', 3))
-    
-    results_qs = QuizGameResult.objects.prefetch_related(
-        'team1_users', 'team2_users', 'team3_users', 'team4_users',
-    )
-    filterset = QuizGameResultFilter(request.GET, queryset=results_qs)
-    results = filterset.qs.order_by('-quiz_date')[offset:offset+limit]
-    
+
+    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams())
+    results = filterset.qs.order_by('-quiz_date', '-created_at')[offset:offset+limit]
+
     data = []
     for result in results:
         data.append({
             'id': result.id,
+            'url': reverse('gameFiles:quiz-result-detail', args=[result.id]),
             'game_type': result.game_type.name_de,
-            'category': result.category,
+            'category': result.category_label,
             'quiz_date': result.quiz_date.strftime('%d.%m.%Y'),
             'quizmaster': result.quizmaster.username,
             'teams': [
-                {'users': [u.username for u in result.team1_users.all()], 'points': result.team1_points},
-                {'users': [u.username for u in result.team2_users.all()], 'points': result.team2_points},
-                {'users': [u.username for u in result.team3_users.all()], 'points': result.team3_points},
-                {'users': [u.username for u in result.team4_users.all()], 'points': result.team4_points},
-            ]
+                {'name': team.label, 'users': [u.username for u in team.members.all()], 'points': team.points}
+                for team in result.team_list()
+            ],
         })
-    
+
     return JsonResponse({'results': data})
+
+
+def _prefill_url(teams):
+    """Link to the result form with the teams from the team generator filled in."""
+    params = []
+    for number, (name, users) in enumerate((t for t in teams.items() if t[1]), start=1):
+        params.append((f'team_{number}_name', name))
+        params.extend((f'team_{number}', user.pk) for user in users)
+    return f"{reverse('gameFiles:quiz-result-create')}?{urlencode(params)}"
 
 
 def leaderboard_view(request):
     team_assignment_result = None
-    if request.method == "POST":
-        if 'assign_teams' in request.POST:
-            team_form = RandomTeamAssignmentForm(request.POST)
-            form = QuizGameResultForm()  # keep the other form empty
-            if team_form.is_valid():
-                team_assignment_result = team_form.assign_teams()
-        else:
-            form = QuizGameResultForm(request.POST)
-            team_form = RandomTeamAssignmentForm()
-            if form.is_valid():
-                form.save()
-                return redirect("gamefiles:leaderboard")
+    prefill_url = None
+    if request.method == "POST" and 'assign_teams' in request.POST:
+        team_form = RandomTeamAssignmentForm(request.POST)
+        if team_form.is_valid():
+            team_assignment_result = team_form.assign_teams()
+            prefill_url = _prefill_url(team_assignment_result)
     else:
-        form = QuizGameResultForm()
         team_form = RandomTeamAssignmentForm()
 
-    # user → stats
-    user_stats = defaultdict(lambda: {
-        'points': 0.0,
-        'games': 0,
-        'wins': 0,
-        'hosts': 0,
-        'streak': 0,                   # current win streak (counts only participant wins)
-        'max_streak': 0,               # best win streak (participant-only)
-        'participation_streak': 0,     # current participation streak (player or quizmaster)
-        'max_participation_streak': 0, # best participation streak
-    })
-
-    results_qs = QuizGameResult.objects.prefetch_related(
-        'team1_users', 'team2_users', 'team3_users', 'team4_users',
-    )
-    filterset = QuizGameResultFilter(request.GET, queryset=results_qs)
-    # IMPORTANT: chronological order
-    results = filterset.qs.order_by("quiz_date")  # change field name if needed
-
-    for result in results:
-        # collect scores
-        scores = {
-            'team1': result.team1_points,
-            'team2': result.team2_points,
-            'team3': result.team3_points,
-            'team4': result.team4_points,
-        }
-
-        # track hosts
-        if result.quizmaster is not None:
-            user_stats[result.quizmaster]['hosts'] += 1
-
-        # determine winning teams and winners (these come from team users)
-        max_score = max(scores.values())
-        winning_teams = [team for team, score in scores.items() if score == max_score]
-
-        winners = set()
-        for team_key in winning_teams:
-            for user in getattr(result, f"{team_key}_users").all():
-                user_stats[user]['wins'] += 1
-                winners.add(user)
-
-        # --- determine players (participants as players) and overall participants (players + quizmaster) ---
-        players = set(result.team1_users.all()) | set(result.team2_users.all()) | set(result.team3_users.all()) | set(result.team4_users.all())
-        quizmaster = result.quizmaster
-        participants_all = set(players)
-        if quizmaster is not None:
-            participants_all.add(quizmaster)
-
-        # --- WIN STREAK logic (participant-only) ---
-        # 1) Increment streak for winners only if they participated as players in this quiz.
-        for user in winners:
-            if user in players:
-                user_stats[user]['streak'] += 1
-                if user_stats[user]['streak'] > user_stats[user]['max_streak']:
-                    user_stats[user]['max_streak'] = user_stats[user]['streak']
-            else:
-                # Winner not a player (unlikely) - don't touch their streak.
-                pass
-
-        # 2) Reset streak for players who participated but didn't win (they had a chance and lost).
-        for user in players:
-            if user not in winners:
-                user_stats[user]['streak'] = 0
-
-        # 3) Do NOT reset streak if the user is quizmaster (they didn't participate as player) — leave unchanged.
-        # 4) Reset streak for users who were neither participant nor quizmaster (they missed the quiz).
-        for user in list(user_stats.keys()):
-            if user not in participants_all:
-                user_stats[user]['streak'] = 0
-
-        # --- PARTICIPATION STREAK logic (player OR quizmaster counts as present) ---
-        for user in user_stats.keys():
-            if user in participants_all:
-                user_stats[user]['participation_streak'] += 1
-                if user_stats[user]['participation_streak'] > user_stats[user]['max_participation_streak']:
-                    user_stats[user]['max_participation_streak'] = user_stats[user]['participation_streak']
-            else:
-                user_stats[user]['participation_streak'] = 0
-
-        # --- Normalize scores and accumulate points/games ---
-        min_score = min(scores.values())
-        shifted_scores = {team: score - min_score for team, score in scores.items()}
-        total_shifted = sum(shifted_scores.values())
-        if total_shifted == 0:
-            # all equal: skip scoring for this quiz (same as your original logic)
-            continue
-
-        normalized_scores = {team: (shifted / total_shifted) * 10 for team, shifted in shifted_scores.items()}
-        for team_key, team_score in normalized_scores.items():
-            for user in getattr(result, f"{team_key}_users").all():
-                user_stats[user]['points'] += team_score
-                user_stats[user]['games'] += 1
-
-    # build leaderboard list
-    leaderboard = []
-    for user, stats in user_stats.items():
-        # include users who have played or hosted at least once
-        if stats['games'] > 0 or stats['hosts'] > 0:
-            leaderboard.append({
-                'user': user,
-                'avg_points': (stats['points'] / stats['games']) if stats['games'] > 0 else 0,
-                'games': stats['games'],
-                'wins': stats['wins'],
-                'hosts': stats['hosts'],
-                'max_streak': stats['max_streak'],
-                'max_participation_streak': stats['max_participation_streak'],
-            })
-
-    # compute award flags and summary values
-    if leaderboard:
-        max_wins_value = max(entry['wins'] for entry in leaderboard)
-        min_games_for_max_wins = min(entry['games'] for entry in leaderboard if entry['wins'] == max_wins_value)
-        max_hosts_value = max(entry['hosts'] for entry in leaderboard)
-        max_streak_value = max(entry['max_streak'] for entry in leaderboard)
-        max_participation_value = max(entry['max_participation_streak'] for entry in leaderboard)
-
-        for entry in leaderboard:
-            entry['win_percentage'] = (entry['wins'] / entry['games'] * 100) if entry['games'] > 0 else 0.0
-            entry['award_crown'] = (entry['wins'] == max_wins_value and entry['games'] == min_games_for_max_wins)
-            entry['host_award'] = (entry['hosts'] == max_hosts_value and entry['hosts'] > 0)
-            entry['hosting'] = (entry['hosts'] > 0)
-            entry['streak_award'] = (entry['max_streak'] == max_streak_value and max_streak_value > 0)
-            entry['participation_award'] = (entry['max_participation_streak'] == max_participation_value and max_participation_value > 0)
-
-        max_wins = max_wins_value
-        max_win_percentage = max(entry['win_percentage'] for entry in leaderboard)
-        longest_streak = max_streak_value
-        longest_participation_streak = max_participation_value
-    else:
-        max_wins = 0
-        max_win_percentage = 0.0
-        longest_streak = 0
-        longest_participation_streak = 0
-
-    leaderboard.sort(key=lambda x: (-x['avg_points'], -x['wins']))
+    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams())
+    # Chronological order matters for the streaks.
+    results = filterset.qs.order_by("quiz_date", "created_at", "id")
+    leaderboard, summary = compute_leaderboard(results)
 
     return render(request, 'leaderboard.html', {
         'leaderboard': leaderboard,
-        'form': form,
         'team_form': team_form,
         'team_assignment_result': team_assignment_result,
-        'max_wins': max_wins,
-        'max_win_percentage': max_win_percentage,
-        'longest_streak': longest_streak,
-        'longest_participation_streak': longest_participation_streak,
+        'prefill_url': prefill_url,
+        'open_results': open_results_for(request.user),
         'filterset': filterset,
+        **summary,
     })
-
-
 
 
 def instructions_view(request):

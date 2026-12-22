@@ -279,25 +279,88 @@ def delete_file(sender, instance, *args, **kwargs):
 
 
 
+class QuizGameResultQuerySet(models.QuerySet):
+    def confirmed(self):
+        return self.filter(status=QuizGameResult.CONFIRMED)
+
+    def with_teams(self):
+        return self.select_related("game_type", "category_ref", "quiz_group", "quizmaster").prefetch_related(
+            "teams__members"
+        )
+
+
 class QuizGameResult(models.Model):
+    """One played quiz. The teams with their members and points are :class:`QuizTeam` rows.
+
+    Only confirmed results count for the leaderboard. A result entered by the quizmaster (or staff)
+    is confirmed right away, anything else waits for the quizmaster (see ``services/quiz_results.py``).
+    """
+    PENDING, CONFIRMED, REJECTED = "pending", "confirmed", "rejected"
+    STATUS_CHOICES = [(PENDING, "Wartet auf Bestätigung"), (CONFIRMED, "Bestätigt"), (REJECTED, "Abgelehnt")]
+
+    objects = QuizGameResultQuerySet.as_manager()
+
     game_type = models.ForeignKey(GameType, on_delete=models.CASCADE, verbose_name="Spielart")
-    category = models.CharField(max_length=100)
+    category_ref = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="quiz_results", verbose_name="Kategorie")
+    category = models.CharField(max_length=100, blank=True, verbose_name="Kategorie (Freitext)",
+                                help_text="Nur nötig, wenn die Kategorie nicht auf der Website steht.")
 
-    quiz_date = models.DateField()  # New field for the date the quiz was played
+    quiz_date = models.DateField(verbose_name="Quiz-Datum")
     quiz_group = models.ForeignKey('auth.Group', on_delete=models.CASCADE, related_name='quiz_games', verbose_name="Wettbewerb")
-    quizmaster = models.ForeignKey(User, on_delete=models.CASCADE, related_name='quizmaster_games')
+    quizmaster = models.ForeignKey(User, on_delete=models.CASCADE, related_name='quizmaster_games', verbose_name="Quizmaster")
 
-    team1_users = models.ManyToManyField(User, related_name='team1_games')
-    team2_users = models.ManyToManyField(User, related_name='team2_games')
-    team3_users = models.ManyToManyField(User, related_name='team3_games')
-    team4_users = models.ManyToManyField(User, related_name='team4_games')
-
-    team1_points = models.IntegerField()
-    team2_points = models.IntegerField()
-    team3_points = models.IntegerField()
-    team4_points = models.IntegerField()
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING, db_index=True,
+                              verbose_name="Status")
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                                   verbose_name="Eingetragen von")
+    confirmed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                                     verbose_name="Bestätigt/abgelehnt von")
+    confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name="Bestätigt/abgelehnt am")
+    rejection_reason = models.CharField(max_length=200, blank=True, verbose_name="Ablehnungsgrund")
 
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Quiz-Ergebnis"
+        verbose_name_plural = "Quiz-Ergebnisse"
 
     def __str__(self):
-        return f"{self.game_type.name_de} - {self.category} on {self.quiz_date}"
+        return f"{self.game_type.name_de} - {self.category_label} on {self.quiz_date}"
+
+    @property
+    def category_label(self):
+        return self.category_ref.name_de if self.category_ref_id else self.category
+
+    @property
+    def is_confirmed(self):
+        return self.status == self.CONFIRMED
+
+    def team_list(self):
+        """Teams in slot order (uses the prefetch cache when there is one)."""
+        return sorted(self.teams.all(), key=lambda team: team.slot)
+
+    def players(self):
+        return {user for team in self.teams.all() for user in team.members.all()}
+
+
+class QuizTeam(models.Model):
+    result = models.ForeignKey(QuizGameResult, on_delete=models.CASCADE, related_name="teams")
+    slot = models.PositiveSmallIntegerField(verbose_name="Nr.")
+    name = models.CharField(max_length=50, blank=True, verbose_name="Teamname")
+    points = models.IntegerField(verbose_name="Punkte")
+    members = models.ManyToManyField(User, related_name="quiz_teams", verbose_name="Spieler")
+
+    class Meta:
+        ordering = ["slot"]
+        unique_together = ("result", "slot")
+        verbose_name = "Team"
+        verbose_name_plural = "Teams"
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self):
+        return self.name or f"Team {self.slot}"

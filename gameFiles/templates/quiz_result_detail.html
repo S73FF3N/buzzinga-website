@@ -1,0 +1,105 @@
+{% extends "index.html" %}
+
+{% block title %}
+    Quiz vom {{ result.quiz_date|date:"d.m.Y" }}
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    {% include "quiz_messages.html" %}
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="mb-1">
+                {{ result.game_type.name_de }} –
+                {% if result.category_ref and not result.category_ref.private %}
+                    <a href="{% url 'gameFiles:category_detail' result.game_type_id result.category_ref_id %}">{{ result.category_label }}</a>
+                {% else %}
+                    {{ result.category_label }}
+                {% endif %}
+            </h2>
+            <div class="text-muted">
+                {{ result.quiz_date|date:"d.m.Y" }} · {{ result.quiz_group.name }} · Quizmaster: {{ result.quizmaster.username }}
+            </div>
+        </div>
+        <div>
+            {% if result.status == 'confirmed' %}
+                <span class="badge bg-success">Bestätigt</span>
+            {% elif result.status == 'pending' %}
+                <span class="badge bg-warning text-dark">Wartet auf Bestätigung durch {{ result.quizmaster.username }}</span>
+            {% else %}
+                <span class="badge bg-danger">Abgelehnt</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if result.status == 'rejected' %}
+        <div class="alert alert-warning">
+            Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by.username }}{% endif %}{% if result.confirmed_at %} am {{ result.confirmed_at|date:"d.m.Y" }}{% endif %}:
+            {{ result.rejection_reason }}
+        </div>
+    {% endif %}
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th scope="col">Platz</th>
+                <th scope="col">Team</th>
+                <th scope="col">Spieler</th>
+                <th scope="col" class="text-end">Punkte</th>
+                <th scope="col" class="text-end" title="Anteil an der Rangliste: 0 für das letzte Team, zusammen 10">Quizpunkte</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                <tr{% if row.place == 1 %} class="leaderboard-gold"{% endif %}>
+                    <td>{{ row.place }}{% if row.place == 1 %} <i class="fa-solid fa-trophy"></i>{% endif %}</td>
+                    <td>{{ row.team.label }}</td>
+                    <td>{% for user in row.members %}{{ user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                    <td class="text-end">{{ row.team.points }}</td>
+                    <td class="text-end">{% if row.quiz_points is not None %}{{ row.quiz_points|floatformat:2 }}{% else %}–{% endif %}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if all_level %}
+        <p class="text-muted">Alle Teams haben gleich viele Punkte. Das Quiz zählt deshalb nicht für die Quizpunkte.</p>
+    {% endif %}
+
+    <div class="text-muted small mb-4">
+        Eingetragen{% if result.created_by %} von {{ result.created_by.username }}{% endif %} am {{ result.created_at|date:"d.m.Y H:i" }}
+        {% if result.status == 'confirmed' and result.confirmed_by %} · bestätigt von {{ result.confirmed_by.username }}{% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        {% if can_confirm %}
+            <form method="post" action="{% url 'gameFiles:quiz-result-confirm' result.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Stimmt</button>
+            </form>
+            {% if result.status == 'pending' %}
+                <button class="btn btn-outline-danger" type="button" data-bs-toggle="collapse" data-bs-target="#rejectForm">
+                    <i class="fa-solid fa-xmark"></i> Ablehnen
+                </button>
+            {% endif %}
+        {% endif %}
+        {% if can_edit %}
+            <a class="btn btn-warning" href="{% url 'gameFiles:quiz-result-edit' result.pk %}"><i class="fa-solid fa-pen"></i> Bearbeiten</a>
+        {% endif %}
+        {% if can_delete %}
+            <a class="btn btn-danger" href="{% url 'gameFiles:quiz-result-delete' result.pk %}"><i class="fa fa-trash"></i> Löschen</a>
+        {% endif %}
+        <a class="btn btn-secondary" href="{% url 'gameFiles:leaderboard' %}">Zur Rangliste</a>
+    </div>
+
+    {% if can_confirm and result.status == 'pending' %}
+        <div class="collapse mt-3" id="rejectForm">
+            <form method="post" action="{% url 'gameFiles:quiz-result-reject' result.pk %}" class="card card-body">
+                {% csrf_token %}
+                <label for="reason" class="form-label">Was stimmt nicht?</label>
+                <input type="text" name="reason" id="reason" maxlength="200" required class="form-control mb-2">
+                <div><button type="submit" class="btn btn-danger">Ablehnen</button></div>
+            </form>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

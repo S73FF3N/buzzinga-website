@@ -1,0 +1,20 @@
+{% extends "index.html" %}
+
+{% block title %}
+    Quiz-Ergebnis löschen
+{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <h2>Quiz-Ergebnis löschen?</h2>
+    <p>
+        {{ result.game_type.name_de }} – {{ result.category_label }} vom {{ result.quiz_date|date:"d.m.Y" }}
+        (Quizmaster: {{ result.quizmaster.username }}). Das lässt sich nicht rückgängig machen.
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-danger"><i class="fa fa-trash"></i> Endgültig löschen</button>
+        <a class="btn btn-secondary ms-2" href="{% url 'gameFiles:quiz-result-detail' result.pk %}">Abbrechen</a>
+    </form>
+</div>
+{% endblock %}
