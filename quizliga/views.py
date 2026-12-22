@@ -73,14 +73,26 @@ def profile(request, pk):
     player = get_object_or_404(User, pk=pk)
     history = list(RatingSnapshot.objects.filter(user=player).select_related("result__game_type").order_by("seq"))
     badges = profile_service.catalog()
+    deltas = {s.result_id: s.delta for s in history}
+    kinds = {"quiz": "", "host": "Moderiert: ", "review": "Bewertet: ", "content": "Beitrag", "season": "Saison",
+             "stake": "Tipp/Kopfgeld"}
     recent = []
-    for entry in XPEntry.objects.filter(user=player).select_related("result__game_type").order_by("-seq")[:10]:
+    for entry in (XPEntry.objects.filter(user=player).select_related("result__game_type", "result__category_ref", "season")
+                  .order_by("-seq")[:10]):
         names = [badges[b["key"]].name for b in entry.badges
                  if b["key"] in badges and (not badges[b["key"]].private or player == request.user)]
-        recent.append({"entry": entry, "badge_names": names})
+        if entry.result:
+            label = f"{kinds.get(entry.kind, '')}{entry.result.game_type.name_de} – {entry.result.category_label}"
+        elif entry.season:
+            label = f"Saison {entry.season.name}"
+        else:
+            label = kinds.get(entry.kind, "")
+        recent.append({"entry": entry, "badge_names": names, "label": label,
+                       "delta": deltas.get(entry.result_id) if entry.kind == "quiz" else None})
     from .services import wallet
 
     portraits = quiz_avatar.portraits([player], full=True)
+    badge_groups = profile_service.badges_of(player, request.user)
     return render(request, "quizliga/profile.html", {
         "player": player,
         "portraits": portraits,
@@ -96,9 +108,9 @@ def profile(request, pk):
         "rated_quizzes": len(history),
         "chart_labels": [s.played_on.strftime("%d.%m.%y") for s in history],
         "chart_values": [s.rating for s in history],
-        "recent_ratings": list(reversed(history[-8:])),
+        "badge_count": sum(len(items) for _, items in badge_groups),
         "skills": profile_service.skills_for(player),
-        "badge_groups": profile_service.badges_of(player, request.user),
+        "badge_groups": badge_groups,
         "recent_xp": recent,
         "start": progress_start(),
         "provisional": rating.PROVISIONAL_QUIZZES,
@@ -289,7 +301,7 @@ def plan_create(request):
     generated = request.session.pop("quiz_generator", None)
     if not generated or len(generated.get("teams", [])) < 2:
         messages.error(request, "Bitte zuerst Teams einteilen.")
-        return redirect("gameFiles:leaderboard")
+        return redirect("quizliga:teams")
     plan = stakes.create_plan(request.user, generated)
     messages.success(request, "Teams festgelegt. Jetzt kann getippt werden, bis das Ergebnis eingetragen ist.")
     return redirect("quizliga:plan", pk=plan.pk)
@@ -340,38 +352,97 @@ def plan_detail(request, pk):
 
 
 @login_required
-def stakes_page(request):
+def results(request):
+    """All confirmed quizzes, newest first, with what still needs doing on top."""
+    from django.core.paginator import Paginator
+    from django.db.models import Avg, Count
+
+    from gameFiles.filters import QuizGameResultFilter
+    from gameFiles.models import QuizGameResult
+    from gameFiles.services.quiz_results import open_results_for
+
+    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams()
+                                     .annotate(stars=Avg("reviews__stars"), review_count=Count("reviews", distinct=True)))
+    page = Paginator(filterset.qs.order_by("-quiz_date", "-created_at"), 20).get_page(request.GET.get("seite"))
+    rows, people = [], []
+    for result in page:
+        teams = result.team_list()
+        best = max((t.points for t in teams), default=None)
+        winners = [t for t in teams if t.points == best]
+        members = [u for t in winners for u in t.members.all()]
+        people += members + [result.quizmaster]
+        rows.append({"result": result, "winners": winners, "members": members, "teams": len(teams)})
+    query = request.GET.copy()
+    query.pop("seite", None)
+    return render(request, "quizliga/results.html", {
+        "rows": rows, "page": page, "query": query.urlencode(), "filterset": filterset,
+        "portraits": quiz_avatar.portraits(people),
+        "open_results": open_results_for(request.user), "unreviewed": reviews.unreviewed_for(request.user),
+    })
+
+
+def _prefill_url(teams):
+    """Link to the result form with the generator's teams filled in (without fixing them)."""
+    from urllib.parse import urlencode
+
+    from django.urls import reverse
+
+    params = []
+    for number, (name, users) in enumerate((t for t in teams.items() if t[1]), start=1):
+        params.append((f"team_{number}_name", name))
+        params.extend((f"team_{number}", user.pk) for user in users)
+    return f"{reverse('gameFiles:quiz-result-create')}?{urlencode(params)}"
+
+
+@login_required
+def teams(request):
+    """Team generator, fixed teams to tip on, and bounties."""
     from django.contrib.auth.models import User
 
-    from gameFiles.models import Category
+    from gameFiles.forms import RandomTeamAssignmentForm
 
-    from .models import CategoryWish, QuizBounty, QuizPlan
+    from .models import QuizBounty, QuizPlan
     from .services import stakes, wallet
 
+    generated, chances, prefill_url = None, {}, None
+    form = RandomTeamAssignmentForm(request.POST if request.POST.get("action") == "generate" else None)
     if request.method == "POST":
-        try:
-            if request.POST.get("action") == "bounty":
+        action = request.POST.get("action")
+        if action == "bounty":
+            try:
                 target = get_object_or_404(User, pk=request.POST.get("target"))
                 stakes.place_bounty(request.user, target, request.POST.get("amount"))
                 messages.success(request, f"Kopfgeld auf {target.username} ausgesetzt.")
-            elif request.POST.get("action") == "wish":
-                category = get_object_or_404(Category, pk=request.POST.get("category"))
-                stakes.place_wish(request.user, category, request.POST.get("amount"))
-                messages.success(request, f"Themenwunsch „{category.name_de}“ eingestellt.")
-        except wallet.ShopError as exc:
-            messages.error(request, str(exc))
-        return redirect("quizliga:stakes")
+            except wallet.ShopError as exc:
+                messages.error(request, str(exc))
+            return redirect(f"{request.path}#kopfgeld")
+        if action == "generate" and form.is_valid():
+            generated, chances = form.assign_teams()
+            prefill_url = _prefill_url(generated)
+            # Kept server-side: "Teams festlegen" turns exactly this into a quiz plan.
+            request.session["quiz_generator"] = {
+                "fair": (form.cleaned_data["mode"] or "fair") == "fair",
+                "teams": [{"name": name, "members": [u.pk for u in users], "chance": chances[name]}
+                          for name, users in generated.items() if users],
+            }
 
     stakes.settle_and_recompute()
     open_plans = [p for p in QuizPlan.objects.filter(status=QuizPlan.OPEN, result=None)[:10] if stakes.plan_open(p)]
-    bounties = list(QuizBounty.objects.select_related("placed_by", "target", "result")[:30])
-    wishes = list(CategoryWish.objects.select_related("user", "category", "result__quizmaster")[:30])
-    players = User.objects.filter(is_active=True, quiz_teams__isnull=False).distinct().order_by("username")
-    return render(request, "quizliga/stakes.html", {
-        "open_plans": open_plans, "bounties": bounties, "wishes": wishes, "players": players,
-        "categories": Category.objects.filter(private=False).select_related("game_type").order_by("game_type", "name_de"),
-        "balance": wallet.balance(request.user),
+    bounties = list(QuizBounty.objects.select_related("placed_by", "target", "result")[:20])
+    players = User.objects.filter(is_active=True, quiz_teams__isnull=False).exclude(pk=request.user.pk) \
+        .distinct().order_by("username")
+    generated_rows = [{"name": name, "users": users, "chance": chances.get(name)}
+                      for name, users in (generated or {}).items()]
+    people = [u for row in generated_rows for u in row["users"]] + [b.target for b in bounties]
+    return render(request, "quizliga/teams.html", {
+        "form": form, "generated": generated_rows, "fair": (form.cleaned_data.get("mode") or "fair") == "fair"
+        if generated else False, "prefill_url": prefill_url,
+        "open_plans": open_plans, "bounties": bounties, "players": players,
         "bounty_limits": (stakes.BOUNTY_MIN, stakes.BOUNTY_MAX), "bounty_days": stakes.BOUNTY_DAYS,
-        "wish_limits": (stakes.WISH_MIN, stakes.WISH_MAX), "wish_days": stakes.WISH_DAYS,
-        "portraits": quiz_avatar.portraits([b.target for b in bounties]),
+        "portraits": quiz_avatar.portraits(people),
     })
+
+
+def stakes_page(request):
+    """Old address of the stakes page."""
+    return redirect("quizliga:teams")

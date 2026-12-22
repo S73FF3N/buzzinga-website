@@ -1,120 +1,94 @@
 {% extends "index.html" %}
+{% load quizliga_tags %}
 
-{% block title %}Quiz-Shop{% endblock %}
+{% block title %}Shop{% endblock %}
 
 {% block content %}
-<style>
-    .ql-item { border: 1px solid rgba(255,255,255,.15); border-radius: .75rem; padding: .6rem; height: 100%; text-align: center; }
-    .ql-item .ql-figure svg { height: 9rem; margin: 0 auto; }
-    .ql-item.worn { border-color: #ffc107; }
-</style>
-<div class="container mt-5 ql-page">
-    {% include "quiz_messages.html" %}
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-        <h2 class="mb-0">Quiz-Shop</h2>
-        <div class="d-flex gap-2 align-items-center">
-            <span class="badge bg-warning text-dark fs-6" title="Dein Kontostand">⚡ {{ balance }}</span>
-            <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:account' %}">Konto</a>
-            <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:avatar-edit' %}">Avatar</a>
-        </div>
-    </div>
-    <p class="text-muted">
-        Hier gibst du deine <strong>Geistesblitze ⚡</strong> aus. Alles ist nur Optik und ändert nichts an Rating, XP oder Badges.
-        Gekaufte Kleidung landet im gemeinsamen Kleiderschrank und lässt sich auch in der Kickerliga anziehen.
-        {% if kicker_pieces %}Aus dem Kickcoin-Shop hast du {{ kicker_pieces }} weitere Teil{{ kicker_pieces|pluralize:"e" }}, die du im <a href="{% url 'quizliga:avatar-edit' %}">Avatar-Editor</a> anziehen kannst.{% endif %}
-    </p>
-    {% if not has_avatar %}
-        <div class="alert alert-info">Du hast noch keinen Avatar. <a href="{% url 'quizliga:avatar-edit' %}">Bau dir zuerst einen</a>, dann siehst du die Kleidung an dir.</div>
-    {% endif %}
+{% quizliga_nav "shop" %}
 
-    {% for group in outfit %}
-        <h4 class="mt-4 text-start" id="outfit-{{ group.slot }}">{{ group.label }}</h4>
-        <div class="row g-2">
+<div class="ql-head">
+    <h1>Shop</h1>
+    <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:avatar-edit' %}"><i class="fa-solid fa-user-astronaut me-1"></i>Avatar bearbeiten</a>
+</div>
+<p class="ql-lead">
+    Geistesblitze ausgeben – nur Optik, ohne Einfluss auf Rating, XP oder Badges. Kleidung landet im gemeinsamen Kleiderschrank
+    und lässt sich auch in der Kickerliga anziehen.
+    {% if kicker_pieces %}Aus dem Kickcoin-Shop hast du {{ kicker_pieces }} weitere Teil{{ kicker_pieces|pluralize:"e" }} im Kleiderschrank.{% endif %}
+</p>
+{% if not has_avatar %}
+    <div class="alert alert-info">Du hast noch keinen Avatar. <a href="{% url 'quizliga:avatar-edit' %}">Bau dir zuerst einen</a>, dann siehst du die Kleidung an dir.</div>
+{% endif %}
+
+<nav class="ql-pills">
+    {% for group in outfit %}<a href="#outfit-{{ group.slot }}">{{ group.label }}</a>{% endfor %}
+    <a href="#earned">Zu verdienen</a><a href="#frames">Rahmen</a><a href="#backgrounds">Hintergründe</a><a href="#profil">Spruch &amp; Name</a>
+</nav>
+
+{% for group in outfit %}
+    <section class="ql-section" id="outfit-{{ group.slot }}">
+        <h2>{{ group.label }}</h2>
+        <div class="ql-grid">
             {% for row in group.rows %}
-                <div class="col-6 col-md-4 col-lg-2">
-                    <div class="ql-item{% if row.worn %} worn{% endif %}">
-                        <div class="ql-figure">{{ row.figure }}</div>
-                        <div class="small fw-bold mt-1">{{ row.item.name }}</div>
-                        <form method="post" class="ql-inline mt-1">
-                            {% csrf_token %}
-                            <input type="hidden" name="item" value="{% if row.worn %}{{ row.item.slot }}:{% else %}{{ row.item.code }}{% endif %}">
-                            <input type="hidden" name="anchor" value="outfit-{{ group.slot }}">
-                            {% if not row.owned %}
-                                <button class="btn btn-warning btn-sm" name="action" value="buy"
-                                        onclick="return confirm('{{ row.item.name|escapejs }} für {{ row.item.price }} Geistesblitze kaufen?');">⚡ {{ row.item.price }}</button>
-                            {% elif row.worn %}
-                                <button class="btn btn-outline-secondary btn-sm" name="action" value="wear">Ablegen</button>
-                            {% else %}
-                                <button class="btn btn-outline-warning btn-sm" name="action" value="wear">Anziehen</button>
-                            {% endif %}
-                        </form>
-                    </div>
-                </div>
+                {% include "quizliga/_shop_item.html" with figure=row.figure name=row.item.name price=row.item.price code=row.item.code slot=row.item.slot owned=row.owned worn=row.worn anchor="outfit-"|add:group.slot %}
             {% endfor %}
         </div>
-    {% endfor %}
+    </section>
+{% endfor %}
 
-    <h4 class="mt-4" id="earned">Nur zu verdienen</h4>
-    <div class="row g-2">
+<section class="ql-section" id="earned">
+    <h2>Nur zu verdienen</h2>
+    <div class="ql-grid">
         {% for e in earned %}
-            <div class="col-6 col-md-4 col-lg-2">
-                <div class="ql-item{% if e.worn %} worn{% endif %}">
-                    <div class="ql-figure">{{ e.figure }}</div>
-                    <div class="small fw-bold mt-1">{{ e.name }}</div>
-                    {% if e.unlocked %}
-                        <form method="post" class="ql-inline mt-1">
-                            {% csrf_token %}
-                            <input type="hidden" name="item" value="{{ e.slot }}:{% if not e.worn %}{{ e.key }}{% endif %}">
-                            <input type="hidden" name="anchor" value="earned">
-                            <button class="btn btn-sm {% if e.worn %}btn-outline-secondary{% else %}btn-outline-warning{% endif %}" name="action" value="wear">{% if e.worn %}Ablegen{% else %}Anziehen{% endif %}</button>
-                        </form>
-                    {% else %}
-                        <div class="small text-muted">{{ e.requires }}</div>
-                    {% endif %}
-                </div>
-            </div>
+            {% if e.unlocked %}
+                {% include "quizliga/_shop_item.html" with figure=e.figure name=e.name code=e.slot|add:":"|add:e.key slot=e.slot owned=True worn=e.worn anchor="earned" %}
+            {% else %}
+                {% include "quizliga/_shop_item.html" with figure=e.figure name=e.name requires=e.requires anchor="earned" %}
+            {% endif %}
         {% endfor %}
     </div>
+</section>
 
-    <h4 class="mt-4" id="frames">Rahmen</h4>
-    {% include "quizliga/_shop_cosmetics.html" with rows=frames anchor="frames" %}
-    <h4 class="mt-4" id="backgrounds">Hintergründe</h4>
-    {% include "quizliga/_shop_cosmetics.html" with rows=backgrounds anchor="backgrounds" %}
-
-    <div class="row g-3 mt-2 mb-5">
-        <div class="col-md-6" id="motto">
-            <div class="card h-100"><div class="card-body">
-                <h5 class="card-title">Profil-Spruch</h5>
-                <p class="small text-muted">
-                    {% if motto_unlocked %}Ändern kostet ⚡ {{ motto_change_price }}, entfernen ist gratis.{% else %}Freischalten kostet ⚡ {{ motto_price }} (inklusive des ersten Spruchs).{% endif %}
-                    Höchstens {{ motto_max }} Zeichen, steht in deinem Profil.
-                </p>
-                <form method="post" class="ql-inline">
-                    {% csrf_token %}
-                    <input type="hidden" name="anchor" value="motto">
-                    <input type="text" name="motto" maxlength="{{ motto_max }}" class="form-control mb-2" value="{{ cosmetics.motto }}" placeholder="z. B. Wer fragt, gewinnt.">
-                    <button class="btn btn-warning btn-sm" name="action" value="motto">Speichern</button>
-                </form>
-            </div></div>
-        </div>
-        <div class="col-md-6" id="name-color">
-            <div class="card h-100"><div class="card-body">
-                <h5 class="card-title">Namensfarbe</h5>
-                <p class="small text-muted">{% if name_color_unlocked %}Freigeschaltet: Farbe jederzeit gratis ändern.{% else %}Einmal ⚡ {{ name_color_price }}, danach ist die Farbe frei wählbar.{% endif %} Wirkt in Rangliste, Ergebnisseite und Profil.</p>
-                <form method="post" class="ql-inline d-flex flex-wrap gap-2">
-                    {% csrf_token %}
-                    <input type="hidden" name="anchor" value="name-color">
-                    <input type="hidden" name="action" value="name_color">
-                    {% for value, label in name_colors %}
-                        <button class="btn btn-outline-secondary btn-sm ql-color-btn{% if cosmetics.name_color == value %} border-warning{% endif %}" name="name_color" value="{{ value }}"
-                                {% if not name_color_unlocked %}onclick="return confirm('Namensfarbe für {{ name_color_price }} Geistesblitze freischalten?');"{% endif %}>
-                            <span class="ql-nc ql-nc-{{ value }}">{{ label }}</span>
-                        </button>
-                    {% endfor %}
-                    {% if cosmetics.name_color %}<button class="btn btn-outline-secondary btn-sm" name="name_color" value="">Standard</button>{% endif %}
-                </form>
-            </div></div>
-        </div>
+<section class="ql-section" id="frames">
+    <h2>Rahmen</h2>
+    <div class="ql-grid">
+        {% for row in frames %}{% include "quizliga/_shop_item.html" with classes=row.classes name=row.item.name price=row.item.price code=row.item.code slot=row.item.slot owned=row.owned worn=row.worn anchor="frames" %}{% endfor %}
     </div>
-</div>
+</section>
+
+<section class="ql-section" id="backgrounds">
+    <h2>Hintergründe</h2>
+    <div class="ql-grid">
+        {% for row in backgrounds %}{% include "quizliga/_shop_item.html" with classes=row.classes name=row.item.name price=row.item.price code=row.item.code slot=row.item.slot owned=row.owned worn=row.worn anchor="backgrounds" %}{% endfor %}
+    </div>
+</section>
+
+<section class="ql-section" id="profil">
+    <h2>Spruch &amp; Name</h2>
+    <div class="row g-3">
+        <div class="col-md-6"><div class="ql-tile">
+            <h3 class="h6">Profil-Spruch</h3>
+            <p class="small text-muted">{% if motto_unlocked %}Ändern kostet ⚡ {{ motto_change_price }}, entfernen ist gratis.{% else %}Freischalten kostet ⚡ {{ motto_price }}, inklusive des ersten Spruchs.{% endif %} Höchstens {{ motto_max }} Zeichen.</p>
+            <form method="post" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="anchor" value="profil">
+                <input type="text" name="motto" maxlength="{{ motto_max }}" class="form-control" value="{{ cosmetics.motto }}" placeholder="z. B. Wer fragt, gewinnt." aria-label="Profil-Spruch">
+                <button class="btn btn-primary" name="action" value="motto">Speichern</button>
+            </form>
+        </div></div>
+        <div class="col-md-6"><div class="ql-tile">
+            <h3 class="h6">Namensfarbe</h3>
+            <p class="small text-muted">{% if name_color_unlocked %}Freigeschaltet: Farbe jederzeit gratis ändern.{% else %}Einmal ⚡ {{ name_color_price }}, danach frei wählbar.{% endif %}</p>
+            <form method="post" class="d-flex flex-wrap gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="anchor" value="profil">
+                <input type="hidden" name="action" value="name_color">
+                {% for value, label in name_colors %}
+                    <button class="btn btn-outline-light btn-sm{% if cosmetics.name_color == value %} active{% endif %}" name="name_color" value="{{ value }}"
+                            {% if not name_color_unlocked %}onclick="return confirm('Namensfarbe für {{ name_color_price }} Geistesblitze freischalten?');"{% endif %}><span class="ql-nc ql-nc-{{ value }}">{{ label }}</span></button>
+                {% endfor %}
+                {% if cosmetics.name_color %}<button class="btn btn-link btn-sm" name="name_color" value="">Standard</button>{% endif %}
+            </form>
+        </div></div>
+    </div>
+</section>
 {% endblock %}

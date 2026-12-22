@@ -1,0 +1,21 @@
+{% if open_results or unreviewed %}
+    <div class="ql-todo">
+        <strong>Zu erledigen</strong>
+        <ul>
+            {% for open in open_results %}
+                <li>
+                    <a href="{% url 'gameFiles:quiz-result-detail' open.pk %}">{{ open.game_type.name_de }} – {{ open.category_label }}</a>
+                    <span class="text-muted">({{ open.quiz_date|date:"d.m." }})</span>:
+                    {% if open.status == 'rejected' %}abgelehnt – bitte korrigieren
+                    {% elif open.quizmaster_id == user.pk or user.is_staff %}bitte bestätigen
+                    {% else %}wartet auf {{ open.quizmaster.username }}{% endif %}
+                </li>
+            {% endfor %}
+            {% for open in unreviewed|slice:":3" %}
+                <li><a href="{% url 'gameFiles:quiz-result-detail' open.pk %}">{{ open.game_type.name_de }} – {{ open.category_label }}</a>
+                    <span class="text-muted">({{ open.quiz_date|date:"d.m." }})</span>: noch bewerten</li>
+            {% endfor %}
+            {% if unreviewed|length > 3 %}<li class="text-muted">und {{ unreviewed|length|add:"-3" }} weitere zum Bewerten</li>{% endif %}
+        </ul>
+    </div>
+{% endif %}

@@ -1,70 +1,62 @@
 {% extends "index.html" %}
-{% load widget_tweaks %}
+{% load widget_tweaks quizliga_tags %}
 
-{% block title %}
-    {% if result %}Quiz-Ergebnis bearbeiten{% else %}Quiz-Ergebnis eintragen{% endif %}
-{% endblock %}
-{% block head %}
-    {{ form.media }}
-{% endblock %}
+{% block title %}{% if result %}Ergebnis bearbeiten{% else %}Ergebnis eintragen{% endif %}{% endblock %}
+{% block head %}{{ form.media }}{% endblock %}
 
 {% block content %}
-<div class="container mt-5 ql-page">
-    <h2>{% if result %}Quiz-Ergebnis bearbeiten{% else %}Quiz-Ergebnis eintragen{% endif %}</h2>
-    {% include "quiz_messages.html" %}
-    {% if plan %}
-        <div class="alert alert-info">Teams aus dem festgelegten Plan. Bleiben sie so, werden die Tipps abgerechnet{% if plan.fair %} und alle bekommen den Fair-Bonus{% endif %}.</div>
-    {% endif %}
-    {% if needs_confirmation_hint %}
-        <p class="text-muted">
-            Trägt der Quizmaster selbst ein, zählt das Ergebnis sofort. Sonst zählt es, sobald der Quizmaster es bestätigt hat.
-        </p>
-    {% elif result and result.status == 'rejected' %}
-        <div class="alert alert-warning">
-            Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by.username }}{% endif %}: {{ result.rejection_reason }}<br>
-            Nach dem Speichern wartet das Ergebnis wieder auf die Bestätigung.
-        </div>
-    {% endif %}
+{% quizliga_nav "quizze" %}
 
-    <form method="post" id="quizForm">
-        {% csrf_token %}
-        {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+<div class="ql-head"><h1>{% if result %}Ergebnis bearbeiten{% else %}Ergebnis eintragen{% endif %}</h1></div>
+
+{% if plan %}
+    <div class="alert alert-info">Teams aus den festgelegten Teams. Bleiben sie so, werden die Tipps abgerechnet{% if plan.fair %} und alle bekommen den Fair-Bonus{% endif %}.</div>
+{% elif result and result.status == 'rejected' %}
+    <div class="alert alert-warning">Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by.username }}{% endif %}: {{ result.rejection_reason }}. Nach dem Speichern wartet das Ergebnis wieder auf die Bestätigung.</div>
+{% elif needs_confirmation_hint %}
+    <p class="ql-lead">Trägt der Quizmaster selbst ein, zählt das Ergebnis sofort, sonst nach seiner Bestätigung.</p>
+{% endif %}
+
+<form method="post" id="quizForm" style="max-width: 980px;">
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+
+    <fieldset class="ql-tile mb-4">
+        <legend class="h5">1. Quiz</legend>
         <div class="row g-3">
-            {% for field in form %}
-                <div class="col-12 col-lg-6 mb-2">
-                    <div class="form-group">
-                        {{ field.label_tag }}
-                        {% render_field field class="form-control" %}
-                        {% if field.help_text %}<small class="form-text text-muted">{{ field.help_text }}</small>{% endif %}
+            {% for name in "game_type quiz_date quiz_group quizmaster category_ref"|split %}
+                {% with field=form|field_named:name %}
+                    <div class="col-12 col-md-6">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {% if field.field.widget.input_type == "select" %}{% render_field field class="form-select" %}{% else %}{% render_field field class="form-control" %}{% endif %}
                         {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors }}</div>{% endif %}
                     </div>
-                </div>
+                {% endwith %}
             {% endfor %}
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="{{ form.category.id_for_label }}">Kategorie nicht auf der Website?</label>
+                {% render_field form.category class="form-control" placeholder="Name als Freitext" %}
+                {% if form.category.errors %}<div class="invalid-feedback d-block">{{ form.category.errors }}</div>{% endif %}
+            </div>
         </div>
+    </fieldset>
 
-        <h3 class="mt-4">Teams</h3>
-        <p class="text-muted">2 bis 8 Teams. Leer gelassene Teams werden ignoriert.</p>
+    <fieldset class="mb-4">
+        <legend class="h5">2. Teams <span class="small text-muted fw-normal">– 2 bis 8, leere werden ignoriert</span></legend>
         {% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
         {{ formset.management_form }}
-        <div class="row" id="quiz-teams">
-            {% for f in formset %}
-                {% include "quiz_team_row.html" with f=f can_delete=formset.can_delete %}
-            {% endfor %}
+        <div class="row g-3" id="quiz-teams">
+            {% for f in formset %}{% include "quiz_team_row.html" with f=f can_delete=formset.can_delete %}{% endfor %}
         </div>
-        <template id="quiz-team-template">
-            {% include "quiz_team_row.html" with f=formset.empty_form can_delete=False %}
-        </template>
-        <button type="button" class="btn btn-outline-light btn-sm" id="add_team">
-            <i class="fa-solid fa-plus"></i> Team hinzufügen
-        </button>
+        <template id="quiz-team-template">{% include "quiz_team_row.html" with f=formset.empty_form can_delete=False %}</template>
+        <button type="button" class="btn btn-outline-light btn-sm mt-3" id="add_team"><i class="fa-solid fa-plus me-1"></i>Team hinzufügen</button>
+    </fieldset>
 
-        <div class="mt-4">
-            <button type="submit" class="btn btn-warning"><i class="fa fa-save me-2"></i>Speichern</button>
-            <a href="{% if result %}{% url 'gameFiles:quiz-result-detail' result.pk %}{% else %}{% url 'gameFiles:leaderboard' %}{% endif %}"
-               class="btn btn-secondary ms-2">Abbrechen</a>
-        </div>
-    </form>
-</div>
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Speichern</button>
+        <a href="{% if result %}{% url 'gameFiles:quiz-result-detail' result.pk %}{% else %}{% url 'quizliga:results' %}{% endif %}" class="btn btn-outline-light">Abbrechen</a>
+    </div>
+</form>
 <script>
     (function () {
         const totalForms = document.getElementById('id_{{ formset.prefix }}-TOTAL_FORMS');

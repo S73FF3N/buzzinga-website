@@ -1,0 +1,8 @@
+<nav class="ql-subnav" aria-label="Quizliga">
+    {% for item in items %}
+        <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>{{ item.label }}</a>
+    {% endfor %}
+    {% if balance is not None %}
+        <a class="ql-balance" href="{{ shop_url }}" title="Deine Geistesblitze – zum Konto">⚡ {{ balance }}</a>
+    {% endif %}
+</nav>

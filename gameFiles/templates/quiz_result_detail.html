@@ -1,216 +1,145 @@
 {% extends "index.html" %}
 {% load quizliga_tags %}
 
-{% block title %}
-    Quiz vom {{ result.quiz_date|date:"d.m.Y" }}
-{% endblock %}
+{% block title %}Quiz vom {{ result.quiz_date|date:"d.m.Y" }}{% endblock %}
 
 {% block content %}
-<div class="container mt-5 ql-page">
-    {% include "quiz_messages.html" %}
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-        <div>
-            <h2 class="mb-1">
-                {{ result.game_type.name_de }} –
-                {% if result.category_ref and not result.category_ref.private %}
-                    <a href="{% url 'gameFiles:category_detail' result.game_type_id result.category_ref_id %}">{{ result.category_label }}</a>
-                {% else %}
-                    {{ result.category_label }}
-                {% endif %}
-            </h2>
-            <div class="text-muted">
-                {{ result.quiz_date|date:"d.m.Y" }} · {{ result.quiz_group.name }} · Quizmaster: {% avatar result.quizmaster portraits "ql-avatar-sm" %}{{ result.quizmaster.username }}
-            </div>
-        </div>
-        <div>
-            {% if result.status == 'confirmed' %}
-                <span class="badge bg-success">Bestätigt</span>
-            {% elif result.status == 'pending' %}
-                <span class="badge bg-warning text-dark">Wartet auf Bestätigung durch {{ result.quizmaster.username }}</span>
-            {% else %}
-                <span class="badge bg-danger">Abgelehnt</span>
-            {% endif %}
+{% quizliga_nav "quizze" %}
+
+<div class="ql-head">
+    <div>
+        <h1>{{ result.game_type.name_de }} –
+            {% if result.category_ref and not result.category_ref.private %}<a href="{% url 'gameFiles:category_detail' result.game_type_id result.category_ref_id %}">{{ result.category_label }}</a>{% else %}{{ result.category_label }}{% endif %}
+        </h1>
+        <div class="text-muted">
+            {{ result.quiz_date|date:"d.m.Y" }} · {{ result.quiz_group.name }} · Quizmaster {% include "quizliga/_person.html" with person=result.quizmaster %}
+            · {% if result.status == 'confirmed' %}<span class="ql-chip">bestätigt</span>{% elif result.status == 'pending' %}<span class="ql-chip ql-chip-accent">wartet auf {{ result.quizmaster.username }}</span>{% else %}<span class="ql-chip">abgelehnt</span>{% endif %}
         </div>
     </div>
-
-    {% if result.status == 'rejected' %}
-        <div class="alert alert-warning">
-            Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by.username }}{% endif %}{% if result.confirmed_at %} am {{ result.confirmed_at|date:"d.m.Y" }}{% endif %}:
-            {{ result.rejection_reason }}
-        </div>
-    {% endif %}
-
-    <table class="table table-striped">
-        <thead>
-            <tr>
-                <th scope="col">Platz</th>
-                <th scope="col">Team</th>
-                <th scope="col">Spieler</th>
-                {% if rated %}<th scope="col" class="text-end" title="Siegchance des Teams vor dem Quiz, aus den Ratings">Siegchance</th>{% endif %}
-                <th scope="col" class="text-end">Punkte</th>
-                <th scope="col" class="text-end" title="Anteil an der Rangliste: 0 für das letzte Team, zusammen 10">Quizpunkte</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for row in rows %}
-                <tr{% if row.place == 1 %} class="leaderboard-gold"{% endif %}>
-                    <td>{{ row.place }}{% if row.place == 1 %} <i class="fa-solid fa-trophy"></i>{% endif %}</td>
-                    <td>{{ row.team.label }}</td>
-                    <td>
-                        {% for m in row.members %}
-                            <span class="text-nowrap">{% avatar m.user portraits "ql-avatar-sm" %}{% player_name m.user portraits %}{% if m.rating %}
-                                <small class="text-muted">{{ m.rating.rating }}</small>
-                                <small class="{% if m.rating.delta > 0 %}text-success{% elif m.rating.delta < 0 %}text-danger{% else %}text-muted{% endif %}">({{ m.rating.delta|signed }})</small>{% endif %}</span>{% if not forloop.last %}, {% endif %}
-                        {% endfor %}
-                    </td>
-                    {% if rated %}<td class="text-end">{{ row.win_chance|percent }}</td>{% endif %}
-                    <td class="text-end">{{ row.team.points }}</td>
-                    <td class="text-end">{% if row.quiz_points is not None %}{{ row.quiz_points|floatformat:2 }}{% else %}–{% endif %}</td>
-                </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% if all_level %}
-        <p class="text-muted">Alle Teams haben gleich viele Punkte. Das Quiz zählt deshalb weder für die Quizpunkte noch fürs Rating.</p>
-    {% elif rated %}
-        <p class="text-muted small">
-            Hinter den Namen: Rating nach dem Quiz und die Änderung. Faktor für den Punkteabstand: ×{{ margin_factor|floatformat:2 }}.
-            <a href="{% url 'quizliga:rating-help' %}">Wie funktioniert das Rating?</a>
-        </p>
-    {% elif result.status == 'confirmed' and result.quiz_date < rating_start %}
-        <p class="text-muted small">Dieses Quiz war vor dem Start des Ratings am {{ rating_start|date:"d.m.Y" }} und zählt nicht fürs Rating.</p>
-    {% endif %}
-
-    {% if prognosis %}
-        <div class="alert {% if prognosis.surprise %}alert-warning{% else %}alert-secondary{% endif %}">
-            <strong>Prognose-Check:</strong>
-            {% if prognosis.hit %}
-                Der Favorit {{ prognosis.favourite.team.label }} ({{ prognosis.favourite.win_chance|percent }}) hat gewonnen.
-            {% else %}
-                {% if prognosis.surprise %}Überraschung! {% endif %}{{ prognosis.winner.team.label }} gewann mit {{ prognosis.winner.win_chance|percent }} Siegchance, Favorit war {{ prognosis.favourite.team.label }} ({{ prognosis.favourite.win_chance|percent }}).
-            {% endif %}
-        </div>
-    {% endif %}
-    {% if plan %}
-        <p class="small ql-note">Mit festgelegten Teams gespielt{% if plan.fair %} (fair){% endif %}: <a href="{% url 'quizliga:plan' plan.pk %}">Tipps zu diesem Quiz</a>.</p>
-    {% endif %}
-
-    {% if gains %}
-        <div class="card mb-4">
-            <div class="card-body">
-                <h5 class="card-title">XP &amp; Badges</h5>
-                <ul class="list-unstyled mb-0">
-                    {% for row in gains %}
-                        <li class="mb-1">
-                            {% avatar row.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' row.user.pk %}">{% player_name row.user portraits %}</a>
-                            <span class="badge bg-warning text-dark ms-1">+{{ row.xp }} XP</span>
-                            {% if row.coins %}<span class="badge bg-dark border border-warning text-warning ms-1">+{{ row.coins }} ⚡</span>{% endif %}
-                            {% if row.level_up %}<span class="badge bg-success ms-1"><i class="fa-solid fa-arrow-up"></i> Level {{ row.level_up.0 }} · {{ row.level_up.1 }}</span>{% endif %}
-                            {% for b in row.badges %}
-                                <span class="badge {% if b.new %}bg-info text-dark{% else %}bg-secondary{% endif %} ms-1" title="{{ b.badge.description }}">
-                                    <i class="{{ b.badge.icon }}"></i> {{ b.badge.name }}{% if not b.new %} · zum {{ b.count }}. Mal{% endif %}
-                                </span>
-                            {% endfor %}
-                        </li>
-                    {% endfor %}
-                </ul>
-                <div class="small text-muted mt-2"><a href="{% url 'quizliga:badges' %}">Alle Badges</a></div>
-            </div>
-        </div>
-    {% endif %}
-
-    <div class="card mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Bewertung</h5>
-            {% if review_summary.count %}
-                <p class="mb-2">
-                    {% stars review_summary.average "fs-5" %}
-                    <strong class="ms-1">{{ review_summary.average|floatformat:1 }}</strong>
-                    <span class="text-muted">aus {{ review_summary.count }} Bewertung{{ review_summary.count|pluralize:"en" }}</span>
-                </p>
-            {% else %}
-                <p class="text-muted mb-2">Noch keine Bewertungen.</p>
-            {% endif %}
-
-            {% if can_review %}
-                <form method="post" action="{% url 'quizliga:review' result.pk %}" class="ql-inline mt-3">
-                    {% csrf_token %}
-                    <div class="mb-2">{% if own_review %}Deine Bewertung (änderbar bis {{ review_deadline|date:"d.m.Y" }}):{% else %}Wie fandest du das Quiz? (bis {{ review_deadline|date:"d.m.Y" }}){% endif %}</div>
-                    <div class="btn-group flex-wrap mb-2" role="group" aria-label="Sterne">
-                        {% for value, label in review_form.fields.stars.choices %}
-                            <input type="radio" class="btn-check" name="stars" id="stars-{{ value }}" value="{{ value }}"
-                                   {% if review_form.stars.value|stringformat:"s" == value|stringformat:"s" %}checked{% endif %} required>
-                            <label class="btn btn-outline-warning" for="stars-{{ value }}">
-                                {% if value == 0 %}0 – war nichts{% else %}{{ value }} <i class="fa-solid fa-star"></i>{% endif %}
-                            </label>
-                        {% endfor %}
-                    </div>
-                    <input type="text" name="comment" maxlength="280" class="form-control mb-2"
-                           value="{{ review_form.comment.value|default:'' }}" placeholder="Kommentar (optional, sieht nur der Quizmaster, ohne Namen)">
-                    <button type="submit" class="btn btn-warning btn-sm">{% if own_review %}Ändern{% else %}Bewerten{% endif %}</button>
-                    {% if own_review %}
-                        <button type="submit" name="withdraw" value="1" formnovalidate class="btn btn-outline-secondary btn-sm">Bewertung zurückziehen</button>
-                    {% endif %}
-                </form>
-            {% elif own_review %}
-                <p class="text-muted small mb-0">Deine Bewertung: {% stars own_review.stars %}</p>
-            {% endif %}
-
-            {% if review_details %}
-                <hr>
-                <h6>Einzelbewertungen <small class="text-muted">(nur für Quizmaster und Admins sichtbar, ohne Namen)</small></h6>
-                <ul class="list-unstyled mb-0">
-                    {% for r in review_details %}
-                        <li>{% stars r.stars %}{% if r.comment %} – {{ r.comment }}{% endif %}</li>
-                    {% endfor %}
-                </ul>
-            {% endif %}
-        </div>
-    </div>
-
-    <div class="text-muted small mb-4">
-        Eingetragen{% if result.created_by %} von {{ result.created_by.username }}{% endif %} am {{ result.created_at|date:"d.m.Y H:i" }}
-        {% if result.status == 'confirmed' and result.confirmed_by %} · bestätigt von {{ result.confirmed_by.username }}{% endif %}
-    </div>
-
     <div class="d-flex flex-wrap gap-2">
         {% if can_confirm %}
-            <form method="post" class="ql-inline" action="{% url 'gameFiles:quiz-result-confirm' result.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Stimmt</button>
+            <form method="post" action="{% url 'gameFiles:quiz-result-confirm' result.pk %}" class="ql-inline">
+                {% csrf_token %}<button class="btn btn-primary"><i class="fa-solid fa-check me-1"></i>Bestätigen</button>
             </form>
-            {% if result.status == 'pending' %}
-                <button class="btn btn-outline-danger" type="button" data-bs-toggle="collapse" data-bs-target="#rejectForm">
-                    <i class="fa-solid fa-xmark"></i> Ablehnen
-                </button>
-            {% endif %}
+            {% if result.status == 'pending' %}<button class="btn btn-outline-light" type="button" data-bs-toggle="collapse" data-bs-target="#rejectForm">Ablehnen</button>{% endif %}
         {% endif %}
-        {% if can_edit %}
-            <a class="btn btn-warning" href="{% url 'gameFiles:quiz-result-edit' result.pk %}"><i class="fa-solid fa-pen"></i> Bearbeiten</a>
-        {% endif %}
-        {% if can_delete %}
-            <a class="btn btn-danger" href="{% url 'gameFiles:quiz-result-delete' result.pk %}"><i class="fa fa-trash"></i> Löschen</a>
-        {% endif %}
-        <a class="btn btn-secondary" href="{% url 'gameFiles:leaderboard' %}">Zur Rangliste</a>
+        {% if can_edit %}<a class="btn btn-outline-light" href="{% url 'gameFiles:quiz-result-edit' result.pk %}">Bearbeiten</a>{% endif %}
+        {% if can_delete %}<a class="btn btn-outline-light" href="{% url 'gameFiles:quiz-result-delete' result.pk %}" aria-label="Löschen" title="Löschen"><i class="fa fa-trash"></i></a>{% endif %}
     </div>
-
-    {% if can_confirm and result.status == 'pending' %}
-        <div class="collapse mt-3" id="rejectForm">
-            <form method="post" action="{% url 'gameFiles:quiz-result-reject' result.pk %}" class="card card-body">
-                {% csrf_token %}
-                <label for="reason" class="form-label">Was stimmt nicht?</label>
-                <input type="text" name="reason" id="reason" maxlength="200" required class="form-control mb-2">
-                <div><button type="submit" class="btn btn-danger">Ablehnen</button></div>
-            </form>
-        </div>
-    {% endif %}
 </div>
+
+{% if can_confirm and result.status == 'pending' %}
+    <div class="collapse mb-3" id="rejectForm">
+        <form method="post" action="{% url 'gameFiles:quiz-result-reject' result.pk %}" class="ql-tile d-flex flex-wrap gap-2 align-items-end">
+            {% csrf_token %}
+            <div class="flex-grow-1"><label for="reason" class="form-label small">Was stimmt nicht?</label>
+                <input type="text" name="reason" id="reason" maxlength="200" required class="form-control"></div>
+            <button type="submit" class="btn btn-outline-light">Ablehnen</button>
+        </form>
+    </div>
+{% endif %}
+{% if result.status == 'rejected' %}
+    <div class="alert alert-warning">Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by.username }}{% endif %}: {{ result.rejection_reason }}</div>
+{% endif %}
+
+<div class="table-responsive">
+<table class="table">
+    <thead><tr><th>#</th><th>Team</th><th>Spieler</th><th class="text-end">Punkte</th>{% if rated %}<th class="text-end" title="Siegchance vor dem Quiz">Chance</th>{% endif %}</tr></thead>
+    <tbody>
+        {% for row in rows %}
+            <tr class="{% if row.place == 1 %}leaderboard-gold{% endif %}">
+                <td class="ql-place">{% if row.place == 1 %}<i class="fa-solid fa-trophy"></i>{% else %}{{ row.place }}{% endif %}</td>
+                <td>{{ row.team.label }}</td>
+                <td>
+                    <div class="d-flex flex-wrap gap-3">
+                        {% for m in row.members %}
+                            <span class="text-nowrap">{% include "quizliga/_person.html" with person=m.user %}{% if m.rating %} <small class="text-muted">{{ m.rating.rating }}</small> <small class="{% if m.rating.delta > 0 %}ql-up{% elif m.rating.delta < 0 %}ql-down{% endif %}">{{ m.rating.delta|signed }}</small>{% endif %}</span>
+                        {% endfor %}
+                    </div>
+                </td>
+                <td class="text-end fw-bold">{{ row.team.points }}</td>
+                {% if rated %}<td class="text-end">{{ row.win_chance|percent }}</td>{% endif %}
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+
+<p class="small text-muted">
+    {% if prognosis %}{% if prognosis.hit %}Der Favorit hat gewonnen.{% elif prognosis.surprise %}<strong class="text-warning">Überraschung!</strong> {{ prognosis.winner.team.label }} gewann mit {{ prognosis.winner.win_chance|percent }} Siegchance.{% else %}Favorit war {{ prognosis.favourite.team.label }} ({{ prognosis.favourite.win_chance|percent }}).{% endif %}{% endif %}
+    {% if all_level %}Alle Teams haben gleich viele Punkte – das Quiz zählt weder für Quizpunkte noch fürs Rating.
+    {% elif rated %}Hinter den Namen: neues Rating und Änderung (Faktor Punkteabstand ×{{ margin_factor|floatformat:2 }}). <a href="{% url 'quizliga:rating-help' %}">So funktioniert das Rating</a>.
+    {% elif result.status == 'confirmed' and result.quiz_date < rating_start %}Vor dem Rating-Start am {{ rating_start|date:"d.m.Y" }} – zählt nicht fürs Rating.{% endif %}
+    {% if plan %}Mit festgelegten Teams gespielt{% if plan.fair %} (fair){% endif %}: <a href="{% url 'quizliga:plan' plan.pk %}">Tipps</a>.{% endif %}
+</p>
+
+<div class="row g-4 mt-1">
+    {% if gains %}
+        <section class="col-lg-6">
+            <h2 class="h5">XP &amp; Badges</h2>
+            <ul class="list-group list-group-flush">
+                {% for row in gains %}
+                    <li class="list-group-item px-0">
+                        <div class="d-flex justify-content-between gap-2">
+                            {% include "quizliga/_person.html" with person=row.user %}
+                            <span class="small text-nowrap">+{{ row.xp }} XP{% if row.coins %} · +{{ row.coins }} ⚡{% endif %}</span>
+                        </div>
+                        {% if row.level_up or row.badges %}
+                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                {% if row.level_up %}<span class="ql-chip ql-chip-accent">Level {{ row.level_up.0 }} · {{ row.level_up.1 }}</span>{% endif %}
+                                {% for b in row.badges %}<span class="ql-chip" title="{{ b.badge.description }}"><i class="{{ b.badge.icon }} me-1"></i>{{ b.badge.name }}{% if not b.new %} ({{ b.count }}.){% endif %}</span>{% endfor %}
+                            </div>
+                        {% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
+    <section class="col-lg-6">
+        <h2 class="h5">Bewertung</h2>
+        <p>
+            {% if review_summary.count %}{% stars review_summary.average %} <strong class="ms-1">{{ review_summary.average|floatformat:1 }}</strong>
+                <span class="text-muted">aus {{ review_summary.count }} Bewertung{{ review_summary.count|pluralize:"en" }}</span>
+            {% else %}<span class="text-muted">Noch keine Bewertungen.</span>{% endif %}
+        </p>
+        {% if can_review %}
+            <form method="post" action="{% url 'quizliga:review' result.pk %}" class="ql-tile">
+                {% csrf_token %}
+                <div class="small mb-2">{% if own_review %}Deine Bewertung, änderbar bis {{ review_deadline|date:"d.m.Y" }}:{% else %}Wie fandest du das Quiz? Bewerten bis {{ review_deadline|date:"d.m.Y" }}.{% endif %}</div>
+                <div class="d-flex flex-wrap gap-1 mb-2" role="radiogroup" aria-label="Sterne">
+                    {% for value, label in review_form.fields.stars.choices %}
+                        <input type="radio" class="btn-check" name="stars" id="stars-{{ value }}" value="{{ value }}"
+                               {% if review_form.stars.value|stringformat:"s" == value|stringformat:"s" %}checked{% endif %} required>
+                        <label class="btn btn-outline-warning btn-sm" for="stars-{{ value }}">{% if value == 0 %}0 · war nichts{% else %}{{ value }} <i class="fa-solid fa-star"></i>{% endif %}</label>
+                    {% endfor %}
+                </div>
+                <input type="text" name="comment" maxlength="280" class="form-control mb-2" value="{{ review_form.comment.value|default:'' }}"
+                       placeholder="Kommentar (optional, nur für den Quizmaster, ohne Namen)" aria-label="Kommentar">
+                <button type="submit" class="btn btn-primary btn-sm">{% if own_review %}Ändern{% else %}Bewerten{% endif %}</button>
+                {% if own_review %}<button type="submit" name="withdraw" value="1" formnovalidate class="btn btn-link btn-sm">Zurückziehen</button>{% endif %}
+            </form>
+        {% elif own_review %}
+            <p class="small text-muted">Deine Bewertung: {% stars own_review.stars %}</p>
+        {% endif %}
+        {% if review_details %}
+            <h3 class="h6 mt-3">Einzelbewertungen <span class="small text-muted">(nur für Quizmaster und Admins, ohne Namen)</span></h3>
+            <ul class="list-unstyled small">
+                {% for r in review_details %}<li>{% stars r.stars %}{% if r.comment %} – {{ r.comment }}{% endif %}</li>{% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+</div>
+
+<p class="small text-muted mt-4">
+    Eingetragen{% if result.created_by %} von {{ result.created_by.username }}{% endif %} am {{ result.created_at|date:"d.m.Y H:i" }}{% if result.status == 'confirmed' and result.confirmed_by %}, bestätigt von {{ result.confirmed_by.username }}{% endif %}.
+</p>
+
 {% if celebrate %}
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js"></script>
     <script>
-        if (window.confetti) {
-            confetti({ particleCount: 140, spread: 80, origin: { y: 0.3 } });
-            setTimeout(() => confetti({ particleCount: 80, spread: 120, origin: { y: 0.4 } }), 400);
+        if (window.confetti && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            confetti({ particleCount: 120, spread: 80, origin: { y: 0.3 } });
         }
     </script>
 {% endif %}

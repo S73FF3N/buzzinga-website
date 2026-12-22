@@ -1,0 +1,110 @@
+{% extends "index.html" %}
+{% load widget_tweaks quizliga_tags %}
+
+{% block title %}Teams & Tipps{% endblock %}
+{% block head %}{{ form.media }}{% endblock %}
+
+{% block content %}
+{% quizliga_nav "teams" %}
+
+<div class="ql-head"><h1>Teams &amp; Tipps</h1></div>
+
+<section>
+    <h2 class="h5">Teams einteilen</h2>
+    <form method="post" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="generate">
+        <div class="col-12 col-lg-6">
+            <label class="form-label" for="{{ form.users.id_for_label }}">Wer spielt mit?</label>
+            {% render_field form.users class="form-select" %}
+            {% if form.users.errors %}<div class="invalid-feedback d-block">{{ form.users.errors }}</div>{% endif %}
+        </div>
+        <div class="col-4 col-lg-2">
+            <label class="form-label" for="{{ form.team_count.id_for_label }}">Teams</label>
+            {% render_field form.team_count class="form-control" %}
+        </div>
+        <div class="col-8 col-lg-auto">
+            <div class="btn-group" role="group" aria-label="Modus">
+                {% for radio in form.mode %}
+                    <input type="radio" class="btn-check" name="mode" id="{{ radio.id_for_label }}" value="{{ radio.data.value }}"
+                           {% if radio.data.selected or not form.is_bound and radio.data.value == 'fair' %}checked{% endif %}>
+                    <label class="btn btn-outline-light" for="{{ radio.id_for_label }}">{% if radio.data.value == 'fair' %}Fair{% else %}Zufall{% endif %}</label>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="col-12 col-lg-auto"><button class="btn btn-primary">Einteilen</button></div>
+    </form>
+    <p class="small text-muted mt-2 mb-0">Fair: gleich große Teams mit möglichst gleichen Siegchancen aus den Ratings.</p>
+
+    {% if generated %}
+        <div class="ql-grid ql-grid-wide mt-3">
+            {% for team in generated %}
+                <div class="ql-tile">
+                    <div class="d-flex justify-content-between align-items-baseline mb-2">
+                        <strong>{{ team.name }}</strong>
+                        {% if team.chance is not None %}<span class="ql-chip" title="Siegchance">{{ team.chance|percent }}</span>{% endif %}
+                    </div>
+                    {% for u in team.users %}<div class="mb-1">{% include "quizliga/_person.html" with person=u %}</div>{% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <form method="post" action="{% url 'quizliga:plan-create' %}" class="ql-inline">
+                {% csrf_token %}
+                <button class="btn btn-primary"><i class="fa-solid fa-lock me-1"></i>Teams festlegen</button>
+            </form>
+            <a class="btn btn-outline-light" href="{{ prefill_url }}">Nur Ergebnis eintragen</a>
+        </div>
+        <p class="small text-muted mt-2">Festgelegte Teams öffnen das Tippspiel{% if fair %}; wird genau so gespielt, gibt es für alle den Fair-Bonus{% endif %}.</p>
+    {% endif %}
+</section>
+
+<section class="ql-section">
+    <h2>Festgelegte Teams</h2>
+    {% if open_plans %}
+        <div class="list-group">
+            {% for plan in open_plans %}
+                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="{% url 'quizliga:plan' plan.pk %}">
+                    <span>{% for t in plan.teams %}{{ t.name|default:"Team" }}{% if not forloop.last %} · {% endif %}{% endfor %}</span>
+                    <span class="small text-muted">{{ plan.created_at|date:"d.m. H:i" }}{% if plan.fair %} · fair{% endif %} · {{ plan.bets.count }} Tipp{{ plan.bets.count|pluralize:"s" }}</span>
+                </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="ql-empty">Gerade keine. Teile oben Teams ein und lege sie fest, dann kann getippt werden.</div>
+    {% endif %}
+</section>
+
+<section class="ql-section" id="kopfgeld">
+    <h2>Kopfgelder</h2>
+    <form method="post" class="row g-2 align-items-end mb-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="bounty">
+        <div class="col-6 col-md-3">
+            <label class="form-label small" for="bounty-target">Auf</label>
+            <select name="target" id="bounty-target" class="form-select">{% for p in players %}<option value="{{ p.pk }}">{{ p.username }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small" for="bounty-amount">⚡ ({{ bounty_limits.0 }}–{{ bounty_limits.1 }})</label>
+            <input type="number" name="amount" id="bounty-amount" min="{{ bounty_limits.0 }}" max="{{ bounty_limits.1 }}" value="{{ bounty_limits.0 }}" class="form-control">
+        </div>
+        <div class="col-12 col-md-auto"><button class="btn btn-outline-warning" onclick="return confirm('Kopfgeld aussetzen? Der Betrag wird sofort abgebucht.');">Aussetzen</button></div>
+    </form>
+    <p class="small text-muted">Das erste bestätigte Quiz, in dem das Team der Person nicht gewinnt, zahlt an das Siegerteam (geteilt). Nach {{ bounty_days }} Tagen gibt es das Geld zurück.</p>
+    {% if bounties %}
+        <div class="table-responsive">
+        <table class="table">
+            <tbody>
+                {% for b in bounties %}
+                    <tr>
+                        <td>{% include "quizliga/_person.html" with person=b.target %}</td>
+                        <td>{{ b.amount }} ⚡ <span class="text-muted small">von {{ b.placed_by.username }}</span></td>
+                        <td class="text-end">{% if b.status == 'open' %}<span class="ql-chip ql-chip-accent">offen</span>{% elif b.status == 'claimed' %}<a href="{% url 'gameFiles:quiz-result-detail' b.result_id %}">kassiert</a>{% else %}<span class="text-muted">abgelaufen</span>{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

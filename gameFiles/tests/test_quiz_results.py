@@ -169,13 +169,14 @@ class ConfirmRejectTests(QuizFixtures, ResultFormMixin, TestCase):
     def test_detail_page(self):
         self.client.force_login(self.qm)
         response = self.client.get(reverse('gameFiles:quiz-result-detail', args=[self.result.pk]))
-        self.assertContains(response, 'Wartet auf Bestätigung')
-        self.assertContains(response, 'Stimmt')
+        self.assertContains(response, 'wartet auf quizmaster')
+        self.assertContains(response, 'Bestätigen')
 
     def test_leaderboard_lists_open_result_for_quizmaster(self):
         self.client.force_login(self.qm)
         response = self.client.get(reverse('gameFiles:leaderboard'))
-        self.assertContains(response, 'Offene Ergebnisse')
+        self.assertContains(response, 'Zu erledigen')
+        self.assertContains(response, 'bitte bestätigen')
         self.assertEqual(response.context['leaderboard'], [])  # pending results do not count
 
 
@@ -228,11 +229,11 @@ class ApiAndLeaderboardTests(QuizFixtures, TestCase):
     def test_team_generator_links_to_prefilled_form(self):
         self.client.force_login(self.users['anna'])
         names = ['anna', 'ben', 'carla', 'dirk', 'emil']
-        response = self.client.post(reverse('gameFiles:leaderboard'), {
-            'assign_teams': '1', 'users': [self.users[n].pk for n in names], 'team_count': '2'})
-        teams = response.context['team_assignment_result']
+        response = self.client.post(reverse('quizliga:teams'), {
+            'action': 'generate', 'users': [self.users[n].pk for n in names], 'team_count': '2'})
+        teams = response.context['generated']
         self.assertEqual(len(teams), 2)
-        self.assertEqual(sorted(len(u) for u in teams.values()), [2, 3])
+        self.assertEqual(sorted(len(t['users']) for t in teams), [2, 3])
         self.assertIn('team_2=', response.context['prefill_url'])
         self.assertContains(response, 'Teams festlegen')
         self.assertContains(response, 'Nur Ergebnis eintragen')

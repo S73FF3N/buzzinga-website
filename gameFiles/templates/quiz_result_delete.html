@@ -1,20 +1,18 @@
 {% extends "index.html" %}
+{% load quizliga_tags %}
 
-{% block title %}
-    Quiz-Ergebnis löschen
-{% endblock %}
+{% block title %}Ergebnis löschen{% endblock %}
 
 {% block content %}
-<div class="container mt-5 ql-page">
-    <h2>Quiz-Ergebnis löschen?</h2>
-    <p>
-        {{ result.game_type.name_de }} – {{ result.category_label }} vom {{ result.quiz_date|date:"d.m.Y" }}
-        (Quizmaster: {{ result.quizmaster.username }}). Das lässt sich nicht rückgängig machen.
-    </p>
-    <form method="post">
+{% quizliga_nav "quizze" %}
+<div class="ql-tile" style="max-width: 640px;">
+    <h1 class="h4">Ergebnis löschen?</h1>
+    <p>{{ result.game_type.name_de }} – {{ result.category_label }} vom {{ result.quiz_date|date:"d.m.Y" }} (Quizmaster: {{ result.quizmaster.username }}).
+       Rating, XP und Badges werden danach neu berechnet. Das lässt sich nicht rückgängig machen.</p>
+    <form method="post" class="d-flex gap-2">
         {% csrf_token %}
-        <button type="submit" class="btn btn-danger"><i class="fa fa-trash"></i> Endgültig löschen</button>
-        <a class="btn btn-secondary ms-2" href="{% url 'gameFiles:quiz-result-detail' result.pk %}">Abbrechen</a>
+        <button type="submit" class="btn btn-danger"><i class="fa fa-trash me-1"></i>Endgültig löschen</button>
+        <a class="btn btn-outline-light" href="{% url 'gameFiles:quiz-result-detail' result.pk %}">Abbrechen</a>
     </form>
 </div>
 {% endblock %}

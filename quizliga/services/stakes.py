@@ -1,4 +1,4 @@
-"""Stakes with Geistesblitze: tips on planned teams, bounties and category wishes.
+"""Stakes with Geistesblitze: tips on planned teams and bounties.
 
 All stakes are fixed bookings (``SparkTransaction``): the stake is paid when placing it, winnings
 and refunds are booked when :func:`settle` decides it. Settling runs before every recompute and
@@ -10,8 +10,6 @@ when the leaderboard or the stakes page is opened (to catch expiry).
   linked to the plan once it is confirmed; a plan without a result expires after 48 hours (refund).
 - **Bounty:** 10–200 ⚡ on a player. The first confirmed quiz afterwards in which their team does not
   win pays the bounty to the winning team(s), shared. Back to the one who placed it after 30 days.
-- **Category wish:** 10–100 ⚡ for a website category. The first quizmaster (not you) who hosts a
-  confirmed quiz with it gets half; the rest is gone. Back after 60 days.
 """
 
 import datetime
@@ -24,7 +22,6 @@ from .wallet import ShopError, spend
 BET_MIN, BET_MAX, BET_MAX_FACTOR, BET_MARGIN = 5, 100, 5, 0.9
 PLAN_HOURS = 48
 BOUNTY_MIN, BOUNTY_MAX, BOUNTY_DAYS = 10, 200, 30
-WISH_MIN, WISH_MAX, WISH_DAYS = 10, 100, 60
 
 
 def _book(user_id, amount, kind, reason):
@@ -124,7 +121,7 @@ def _winning_sets(result):
     return {frozenset(u.pk for u in t.members.all()) for t in teams if t.points == best}
 
 
-# ------------------------------------------------------------------------------------- bounties and wishes
+# ------------------------------------------------------------------------------------- bounties
 @transaction.atomic
 def place_bounty(user, target, amount):
     from ..models import QuizBounty, SparkTransaction
@@ -136,24 +133,13 @@ def place_bounty(user, target, amount):
     return QuizBounty.objects.create(placed_by=user, target=target, amount=amount)
 
 
-@transaction.atomic
-def place_wish(user, category, amount):
-    from ..models import CategoryWish, SparkTransaction
-
-    if category.private:
-        raise ShopError("Nur öffentliche Kategorien können gewünscht werden.")
-    amount = _check_amount(amount, WISH_MIN, WISH_MAX)
-    spend(user, amount, SparkTransaction.WISH, f"Themenwunsch „{category.name_de}“")
-    return CategoryWish.objects.create(user=user, category=category, amount=amount)
-
-
 # ------------------------------------------------------------------------------------- settling
 @transaction.atomic
 def settle():
     """Decide whatever can be decided. Returns True if anything changed."""
     from gameFiles.models import QuizGameResult
 
-    from ..models import CategoryWish, QuizBet, QuizBounty, QuizPlan, SparkTransaction
+    from ..models import QuizBet, QuizBounty, QuizPlan, SparkTransaction
 
     now = timezone.now()
     changed = False
@@ -207,21 +193,6 @@ def settle():
                 bounty.save(update_fields=["status", "settled_at"])
                 changed = True
 
-    for wish in CategoryWish.objects.filter(status=CategoryWish.OPEN).select_related("category"):
-        result = (QuizGameResult.objects.confirmed()
-                  .filter(category_ref=wish.category, created_at__gt=wish.created_at)
-                  .exclude(quizmaster=wish.user_id).order_by("quiz_date", "created_at").first())
-        if result:
-            _book(result.quizmaster_id, wish.amount // 2, SparkTransaction.WISH,
-                  f"Themenwunsch „{wish.category.name_de}“ erfüllt")
-            wish.status, wish.result, wish.settled_at = CategoryWish.FULFILLED, result, now
-            wish.save(update_fields=["status", "result", "settled_at"])
-            changed = True
-        elif wish.created_at < now - datetime.timedelta(days=WISH_DAYS):
-            _book(wish.user_id, wish.amount, SparkTransaction.WISH, f"Themenwunsch „{wish.category.name_de}“ abgelaufen")
-            wish.status, wish.settled_at = CategoryWish.EXPIRED, now
-            wish.save(update_fields=["status", "settled_at"])
-            changed = True
     return changed
 
 

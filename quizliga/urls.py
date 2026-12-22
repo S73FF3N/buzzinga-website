@@ -17,5 +17,7 @@ urlpatterns = [
     path("plan/neu/", views.plan_create, name="plan-create"),
     path("plan/<int:pk>/", views.plan_detail, name="plan"),
     path("einsaetze/", views.stakes_page, name="stakes"),
+    path("quizze/", views.results, name="results"),
+    path("teams/", views.teams, name="teams"),
     path("konto/", views.account, name="account"),
 ]

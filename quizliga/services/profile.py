@@ -83,6 +83,7 @@ def badge_page(viewer):
         groups[badge.category].append({
             "badge": badge, **visible_badge(badge, owned is not None), "owned": owned,
             "holders": None if badge.private else holders.get(badge.key, 0),
+            "holders_label": "" if badge.private else f"{holders.get(badge.key, 0)} Spieler",
             "top": None if badge.private or not badge.repeatable else top.get(badge.key),
         })
     return [(label, groups[key]) for key, label in g.CATEGORIES if groups[key]]

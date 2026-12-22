@@ -134,6 +134,7 @@ class SparkTransaction(models.Model):
     every recompute.
     """
 
+    # WISH: category wishes were removed; their past bookings keep this kind.
     SHOP, MOTTO, CORRECTION, BET, BOUNTY, WISH = "shop", "motto", "correction", "bet", "bounty", "wish"
     KIND_CHOICES = [(SHOP, "Shop"), (MOTTO, "Profil-Spruch"), (CORRECTION, "Korrektur"), (BET, "Tipp"),
                     (BOUNTY, "Kopfgeld"), (WISH, "Themenwunsch")]
@@ -289,22 +290,3 @@ class QuizBounty(models.Model):
         verbose_name = "Kopfgeld"
         verbose_name_plural = "Kopfgelder"
 
-
-class CategoryWish(models.Model):
-    OPEN, FULFILLED, EXPIRED = "open", "fulfilled", "expired"
-    STATUS_CHOICES = [(OPEN, "Offen"), (FULFILLED, "Erfüllt"), (EXPIRED, "Abgelaufen")]
-
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="category_wishes")
-    category = models.ForeignKey("gameFiles.Category", on_delete=models.CASCADE, related_name="wishes",
-                                 verbose_name="Kategorie")
-    amount = models.PositiveIntegerField("Gebot")
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=OPEN)
-    created_at = models.DateTimeField(auto_now_add=True)
-    settled_at = models.DateTimeField(null=True, blank=True)
-    result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.SET_NULL, null=True, blank=True,
-                               related_name="+")
-
-    class Meta:
-        ordering = ["-created_at"]
-        verbose_name = "Themenwunsch"
-        verbose_name_plural = "Themenwünsche"

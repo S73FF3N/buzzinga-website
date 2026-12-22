@@ -1,14 +1,9 @@
-<div class="ql-badge ql-{{ badge.rarity }}{% if locked %} locked{% endif %} d-flex gap-2 align-items-start">
-    <i class="ql-icon {% if name == '???' %}fa-solid fa-question{% else %}{{ badge.icon }}{% endif %}"></i>
-    <div>
-        <div class="fw-bold">
-            {{ name|default:badge.name }}
-            {% if count and count > 1 %}<span class="badge bg-secondary ql-count">{{ count }}×</span>{% endif %}
-        </div>
+<div class="ql-tile ql-{{ badge.rarity }}{% if locked %} is-locked{% endif %} d-flex gap-2 align-items-start" title="{{ description|default:badge.description }}">
+    <i class="ql-badge-icon {% if name == '???' %}fa-solid fa-question{% else %}{{ badge.icon }}{% endif %}" aria-hidden="true"></i>
+    <div class="min-w-0">
+        <div class="fw-semibold">{{ name|default:badge.name }}{% if count and count > 1 %} <span class="ql-chip">{{ count }}×</span>{% endif %}</div>
         <div class="small">{{ description|default:badge.description }}</div>
-        <div class="small text-muted">
-            {{ badge.rarity_label }} · +{{ badge.xp }} XP{% if badge.repeatable %} · mehrfach{% endif %}{% if badge.private %} · privat{% endif %}
-            {% if since %}<br>seit {{ since|date:"d.m.Y" }}{% endif %}
-        </div>
+        <div class="small text-muted mt-1">{{ badge.rarity_label }} · +{{ badge.xp }} XP{% if badge.repeatable %} · mehrfach{% endif %}{% if badge.private %} · privat{% endif %}{% if since %} · seit {{ since|date:"d.m.Y" }}{% endif %}</div>
+        {% if footer %}<div class="small text-muted">{{ footer }}</div>{% endif %}
     </div>
 </div>

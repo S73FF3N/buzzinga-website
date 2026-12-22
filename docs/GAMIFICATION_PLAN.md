@@ -366,3 +366,18 @@ Reines Plackett-Luce addiert die Stärken der Teammitglieder; ein größeres Tea
 - Die Änderung wird wie bei OpenSkill innerhalb des Teams verteilt: Spieler mit unsichererem Rating bewegen sich mehr; der Teamschnitt bewegt sich um die Änderung des Teams.
 - Siegchancen (Ergebnisseite, Teamgenerator, Tippspiel) nutzen dieselbe Teamstärke. Bei gleich starken Spielern steht es jetzt 50 : 50, egal wie groß die Teams sind.
 - 1 gegen 1 rechnet exakt wie vorher. Bestehende Ratings werden beim nächsten `quizliga_recompute` (oder der nächsten Ergebnisänderung) neu berechnet.
+
+## 9. Änderungen nach dem Rollout
+
+### Themenwünsche entfernt
+Themenwünsche (Geistesblitze für eine Wunschkategorie) und das Badge „Wunscherfüller“ sind wieder ausgebaut. Die Migration `0006_remove_category_wishes` erstattet offene Wünsche, bevor die Tabelle gelöscht wird; abgeschlossene Buchungen bleiben im Konto sichtbar. Das Badge verschwindet mit der nächsten Neuberechnung, samt seiner XP und Geistesblitze.
+
+### Schlichteres Design und neue Seitenstruktur
+- **Grundsystem** (`gameFiles/static/css/custom.css`, neu geschrieben): Bootstraps dunkles Farbschema (`data-bs-theme="dark"`) statt vieler Einzelkorrekturen, Systemschrift, linksbündiger Text, normale Großschreibung ohne Schatten, Gelb als einzige Akzentfarbe für Aktionen, keine wackelnden Knöpfe und keine globalen Formular-Kästen mehr. Ältere Klassen (`info-card`, `shape`, `tab-pane`, `table-nice` …) bleiben, sehen aber ruhig aus.
+- **Navigation:** schlanke Leiste mit eigenem Eintrag „Quizliga“ (für die Gruppe mit `can_view_noxt_menu`), Meldungen zentral im Basis-Template.
+- **Quizliga:** gemeinsame Unternavigation auf allen Seiten (Rangliste · Quizze · Teams & Tipps · Saisons · Badges · Shop · Ich, rechts der Kontostand). Jede Seite hat eine Aufgabe:
+  - *Rangliste:* nur noch die Tabellen; Filter eingeklappt, Saisons als Auswahl, „Zu erledigen“ oben.
+  - *Quizze* (neu, `/quizliga/quizze/`): alle Ergebnisse als Liste mit Siegern und Sternen statt des Karussells.
+  - *Teams & Tipps* (neu, `/quizliga/teams/`): Teamgenerator, festgelegte Teams und Kopfgelder; `/quizliga/einsaetze/` leitet hierher.
+  - *Ich:* Profil mit vier Kennzahlen, Rating-Verlauf, Spielarten, Zuletzt und Badges als kompakte Liste.
+- Gemeinsame Bausteine statt Wiederholungen: `_nav.html`, `_person.html` (Avatar, Name, Level), `_todo.html`, `_shop_item.html`, `_badge_tile.html`.
