@@ -1,4 +1,4 @@
-{% if open_results or unreviewed %}
+{% load quizliga_tags %}{% if open_results or unreviewed %}
     <div class="ql-todo">
         <strong>Zu erledigen</strong>
         <ul>
@@ -8,7 +8,7 @@
                     <span class="text-muted">({{ open.quiz_date|date:"d.m." }})</span>:
                     {% if open.status == 'rejected' %}abgelehnt – bitte korrigieren
                     {% elif open.quizmaster_id == user.pk or user.is_staff %}bitte bestätigen
-                    {% else %}wartet auf {{ open.quizmaster.username }}{% endif %}
+                    {% else %}wartet auf {{ open.quizmaster|qname }}{% endif %}
                 </li>
             {% endfor %}
             {% for open in unreviewed|slice:":3" %}

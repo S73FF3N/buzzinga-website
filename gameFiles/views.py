@@ -24,6 +24,7 @@ from quizliga.services import seasons as quiz_seasons
 from quizliga.services import stakes as quiz_stakes
 from quizliga.models import QuizBounty
 from quizliga.services.profile import levels_for
+from quizliga import names as quiz_names
 from quizliga import avatar as quiz_avatar
 
 from dal import autocomplete
@@ -706,6 +707,9 @@ def quiz_results_api(request):
     filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams())
     results = filterset.qs.order_by('-quiz_date', '-created_at')[offset:offset+limit]
 
+    results = list(results)
+    display = quiz_names.names_for([u for r in results for t in r.teams.all() for u in t.members.all()]
+                                   + [r.quizmaster for r in results])
     data = []
     for result in results:
         data.append({
@@ -714,9 +718,9 @@ def quiz_results_api(request):
             'game_type': result.game_type.name_de,
             'category': result.category_label,
             'quiz_date': result.quiz_date.strftime('%d.%m.%Y'),
-            'quizmaster': result.quizmaster.username,
+            'quizmaster': display[result.quizmaster_id],
             'teams': [
-                {'name': team.label, 'users': [u.username for u in team.members.all()], 'points': team.points}
+                {'name': team.label, 'users': [display[u.pk] for u in team.members.all()], 'points': team.points}
                 for team in result.team_list()
             ],
         })
@@ -849,5 +853,10 @@ class UserAutocomplete(autocomplete.Select2QuerySetView):
         if group_id:
             qs = qs.filter(groups__id=group_id)
         if self.q:
-            qs = qs.filter(username__icontains=self.q)
-        return qs
+            qs = quiz_names.search(qs, self.q)
+        return qs.distinct().order_by('username')
+
+    def get_result_label(self, result):
+        """"Display name (username)" where someone picked a Quizliga name."""
+        name = quiz_names.name_of(result)
+        return name if name == result.username else f"{name} ({result.username})"

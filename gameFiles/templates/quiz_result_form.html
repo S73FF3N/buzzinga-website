@@ -12,7 +12,7 @@
 {% if plan %}
     <div class="alert alert-info">Teams aus den festgelegten Teams. Bleiben sie so, werden die Tipps abgerechnet{% if plan.fair %} und alle bekommen den Fair-Bonus{% endif %}.</div>
 {% elif result and result.status == 'rejected' %}
-    <div class="alert alert-warning">Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by.username }}{% endif %}: {{ result.rejection_reason }}. Nach dem Speichern wartet das Ergebnis wieder auf die Bestätigung.</div>
+    <div class="alert alert-warning">Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by|qname }}{% endif %}: {{ result.rejection_reason }}. Nach dem Speichern wartet das Ergebnis wieder auf die Bestätigung.</div>
 {% elif needs_confirmation_hint %}
     <p class="ql-lead">Trägt der Quizmaster selbst ein, zählt das Ergebnis sofort, sonst nach seiner Bestätigung.</p>
 {% endif %}

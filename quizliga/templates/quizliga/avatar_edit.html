@@ -10,7 +10,7 @@
     <h1>Avatar</h1>
 </div>
 <p class="ql-lead">
-    Das <strong>Aussehen</strong> gilt auch in der Kickerliga, das <strong>Outfit</strong> nur im Quiz.
+    Das <strong>Outfit</strong> gilt nur im Quiz. Das <strong>Aussehen</strong> kannst du mit der Kickerliga teilen oder hier ein eigenes wählen.
     Kleidung aus deinem Kleiderschrank ({{ wardrobe_size }} Teil{{ wardrobe_size|pluralize:"e" }}) kannst du hier anziehen, mehr gibt es im <a href="{% url 'quizliga:shop' %}">Shop</a>.
 </p>
 
@@ -31,6 +31,13 @@
             {% if form.errors %}<div class="alert alert-danger">Bitte prüfe die Auswahl.</div>{% endif %}
             {% for section, items in form.groups %}
                 <h2 class="h5 mt-2">{{ section }}</h2>
+                {% if section == "Aussehen" %}
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" name="share_look" value="1" id="shareLook" {% if shares_look %}checked{% endif %}>
+                        <label class="form-check-label" for="shareLook">Aussehen mit der Kickerliga teilen</label>
+                        <div class="small text-muted">An: Änderungen gelten auch in der Kickerliga und umgekehrt. Aus: Im Quiz siehst du aus, wie du es hier einstellst, die Kickerliga bleibt unberührt.</div>
+                    </div>
+                {% endif %}
                 {% for g in items %}
                     <fieldset class="mb-3">
                         <legend class="small fw-semibold text-muted mb-1">{{ g.label }}</legend>
@@ -57,7 +64,7 @@
                 <a class="btn btn-outline-light" href="{% url 'quizliga:me' %}">Abbrechen</a>
                 {% if has_avatar %}
                     <button type="submit" name="remove" value="1" class="btn btn-link text-danger ms-auto"
-                            onclick="return confirm('Den Avatar entfernen? Dann werden auch in der Kickerliga wieder deine Initialen angezeigt.');">Avatar entfernen</button>
+                            onclick="return confirm('Den Avatar im Quiz entfernen? Hier werden dann wieder deine Initialen angezeigt, die Kickerliga bleibt unberührt.');">Avatar entfernen</button>
                 {% endif %}
             </div>
         </div>

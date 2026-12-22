@@ -13,7 +13,7 @@
         </h1>
         <div class="text-muted">
             {{ result.quiz_date|date:"d.m.Y" }} · {{ result.quiz_group.name }} · Quizmaster {% include "quizliga/_person.html" with person=result.quizmaster %}
-            · {% if result.status == 'confirmed' %}<span class="ql-chip">bestätigt</span>{% elif result.status == 'pending' %}<span class="ql-chip ql-chip-accent">wartet auf {{ result.quizmaster.username }}</span>{% else %}<span class="ql-chip">abgelehnt</span>{% endif %}
+            · {% if result.status == 'confirmed' %}<span class="ql-chip">bestätigt</span>{% elif result.status == 'pending' %}<span class="ql-chip ql-chip-accent">wartet auf {{ result.quizmaster|qname }}</span>{% else %}<span class="ql-chip">abgelehnt</span>{% endif %}
         </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
@@ -39,7 +39,7 @@
     </div>
 {% endif %}
 {% if result.status == 'rejected' %}
-    <div class="alert alert-warning">Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by.username }}{% endif %}: {{ result.rejection_reason }}</div>
+    <div class="alert alert-warning">Abgelehnt{% if result.confirmed_by %} von {{ result.confirmed_by|qname }}{% endif %}: {{ result.rejection_reason }}</div>
 {% endif %}
 
 <div class="table-responsive">
@@ -132,7 +132,7 @@
 </div>
 
 <p class="small text-muted mt-4">
-    Eingetragen{% if result.created_by %} von {{ result.created_by.username }}{% endif %} am {{ result.created_at|date:"d.m.Y H:i" }}{% if result.status == 'confirmed' and result.confirmed_by %}, bestätigt von {{ result.confirmed_by.username }}{% endif %}.
+    Eingetragen{% if result.created_by %} von {{ result.created_by|qname }}{% endif %} am {{ result.created_at|date:"d.m.Y H:i" }}{% if result.status == 'confirmed' and result.confirmed_by %}, bestätigt von {{ result.confirmed_by|qname }}{% endif %}.
 </p>
 
 {% if celebrate %}

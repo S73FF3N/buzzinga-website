@@ -156,13 +156,15 @@ class SparkTransaction(models.Model):
 
 
 class QuizCosmetics(models.Model):
-    """What a player picked in the quiz shop besides the outfit: frame, background, name colour, motto."""
+    """A player's quiz settings: display name, and from the shop frame, background, name colour, motto."""
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_cosmetics")
     frame = models.CharField("Rahmen", max_length=20, blank=True)
     background = models.CharField("Hintergrund", max_length=20, blank=True)
     name_color = models.CharField("Namensfarbe", max_length=20, blank=True)
     motto = models.CharField("Profil-Spruch", max_length=60, blank=True)
+    display_name = models.CharField("Anzeigename", max_length=30, blank=True,
+                                    help_text="Steht in der Quizliga statt des Benutzernamens.")
 
     class Meta:
         verbose_name = "Quiz-Shop-Auswahl"

@@ -1,7 +1,7 @@
 {% extends "index.html" %}
 {% load quizliga_tags %}
 
-{% block title %}{{ player.username }} – Quizliga{% endblock %}
+{% block title %}{{ display_name }} – Quizliga{% endblock %}
 
 {% block content %}
 {% quizliga_nav own|yesno:"ich," %}
@@ -9,14 +9,26 @@
 <div class="d-flex flex-wrap gap-4 align-items-end mb-4">
     {% if figure %}<div class="ql-figure{% if figure_classes %} {{ figure_classes }}{% endif %}">{{ figure }}</div>{% endif %}
     <div class="flex-grow-1">
-        <h1 class="mb-1">{% player_name player portraits %}</h1>
+        <h1 class="mb-0">{% player_name player portraits %}</h1>
+        {% if display_name != player.username %}<div class="small text-muted mb-1">@{{ player.username }}</div>{% endif %}
         {% if motto %}<div class="fst-italic mb-1">„{{ motto }}“</div>{% endif %}
         {% for title in titles %}<div><i class="fa-solid fa-trophy text-warning me-1"></i>{{ title }}</div>{% endfor %}
         {% if own %}
             <div class="d-flex flex-wrap gap-2 mt-3">
                 <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:avatar-edit' %}"><i class="fa-solid fa-user-astronaut me-1"></i>{% if figure %}Avatar ändern{% else %}Avatar bauen{% endif %}</a>
+                <button class="btn btn-outline-light btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#nameForm" aria-expanded="false" aria-controls="nameForm"><i class="fa-solid fa-pen me-1"></i>Name ändern</button>
                 <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:account' %}">⚡ {{ balance }} · Konto</a>
             </div>
+            <form method="post" action="{% url 'quizliga:name' %}" class="collapse mt-3" id="nameForm" style="max-width: 28rem;">
+                {% csrf_token %}
+                <label class="form-label small" for="display-name">Dein Name in der Quizliga ({{ name_limits.0 }}–{{ name_limits.1 }} Zeichen)</label>
+                <div class="d-flex gap-2">
+                    <input type="text" name="name" id="display-name" maxlength="{{ name_limits.1 }}" class="form-control"
+                           value="{% if display_name != player.username %}{{ display_name }}{% endif %}" placeholder="{{ player.username }}">
+                    <button class="btn btn-primary">Speichern</button>
+                </div>
+                <div class="small text-muted mt-1">Leer lassen, um wieder „{{ player.username }}“ zu heißen. Dein Benutzername bleibt fürs Anmelden und als Hinweis sichtbar.</div>
+            </form>
         {% endif %}
     </div>
 </div>

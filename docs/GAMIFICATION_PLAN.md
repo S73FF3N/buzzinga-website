@@ -314,7 +314,7 @@ Neue App `quizliga` (Modelle `RatingSnapshot` und `QuizReview`):
 - Abweichend vom Entwurf gibt es keine Katalog-Registry: Alle Teile werden zentral in `avatars` gezeichnet, und jeder Bereich entscheidet in seinem Shop, was er verkauft. Rahmen, Hintergründe, Namensfarbe und Spruch bleiben Sache des jeweiligen Bereichs. Die Kickerliga speichert ihr Outfit weiter in `Player.avatar`; Spieler ohne Login behalten dort ihren ganzen Avatar.
 - **Kickerliga** (Branch `claude/shared-avatars`): nutzt das gemeinsame Aussehen, legt Käufe im Kleiderschrank ab und lässt Teile aus anderen Shops anziehen. Migration `0018_shared_avatars` übernimmt bestehende Avatare und Käufe. Verdiente Teile (Ölkännchen, Zepter, Steckbrief, Goldmedaille) bleiben Kicker-exklusiv.
 - **Quiz:** Avatar-Editor `/quizliga/ich/avatar/` mit Live-Vorschau (Aussehen frei, Tier-Avatare und Outfit-Teile nur aus dem Kleiderschrank), Avatare in Rangliste, Ergebnisseite, Teamgenerator und als ganze Figur im Profil. Wer keinen Avatar hat, wird mit Initialen angezeigt.
-- „Avatar entfernen“ entfernt das gemeinsame Aussehen, also in beiden Bereichen.
+- „Avatar entfernen“ entfernte das gemeinsame Aussehen in beiden Bereichen (seit „Avatar je Liga“ nur noch im jeweiligen Bereich, siehe unten).
 
 **Ausrollen (PythonAnywhere), in dieser Reihenfolge:**
 1. `cd ~/buzzinga-website && git clone https://github.com/S73FF3N/noxt-avatars.git avatars-app`
@@ -381,3 +381,12 @@ Themenwünsche (Geistesblitze für eine Wunschkategorie) und das Badge „Wunsch
   - *Teams & Tipps* (neu, `/quizliga/teams/`): Teamgenerator, festgelegte Teams und Kopfgelder; `/quizliga/einsaetze/` leitet hierher.
   - *Ich:* Profil mit vier Kennzahlen, Rating-Verlauf, Spielarten, Zuletzt und Badges als kompakte Liste.
 - Gemeinsame Bausteine statt Wiederholungen: `_nav.html`, `_person.html` (Avatar, Name, Level), `_todo.html`, `_shop_item.html`, `_badge_tile.html`.
+
+### Eigene Anzeigenamen
+In der Quizliga kann sich jede Person einen Namen geben: auf dem eigenen Profil unter „Name ändern“. Er ist kostenlos und jederzeit änderbar, 2–30 Zeichen lang und eindeutig. Er darf auch nicht der Benutzername von jemand anderem sein. Der Name ersetzt den Benutzernamen auf allen Quiz-Seiten, in Buchungstexten und Meldungen. Der Benutzername bleibt als Tooltip und im Profil sichtbar, und die Spielersuche findet beide (`quizliga/names.py`, Feld `QuizCosmetics.display_name`). Die Kickerliga ist davon nicht betroffen.
+
+### Avatar je Liga
+Alle Eigenschaften des Avatars dürfen sich zwischen Quizliga und Kickerliga unterscheiden (`noxt-avatars` 1.4.0, Feld `AvatarStyle.look`).
+- Im Avatar-Editor schaltet „Aussehen mit der Kickerliga teilen“ zwischen dem gemeinsamen und einem eigenen Aussehen um. Voreingestellt ist das gemeinsame, bestehende Avatare ändern sich also nicht.
+- Das Outfit war schon vorher je Liga getrennt. Der Kleiderschrank bleibt gemeinsam.
+- „Avatar entfernen“ wirkt nur noch in der Liga, in der man es tut.

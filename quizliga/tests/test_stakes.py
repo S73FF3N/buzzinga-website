@@ -177,7 +177,7 @@ class BountyTests(Base):
         url = reverse("quizliga:teams")
         self.client.post(url, {"action": "bounty", "target": self.users["anna"].pk, "amount": "20"})
         response = self.client.get(url)
-        self.assertContains(response, "von emil")
+        self.assertContains(response, "ql-name\">emil<")
         self.assertIn(self.users["anna"].pk, self.client.get(reverse("gameFiles:leaderboard")).context["bounty_targets"])
 
 

@@ -14,8 +14,9 @@ OUTFIT_KEYS = [k for k in services.OUTFIT_KEYS if k != "number"]
 
 
 def portraits(users, full=False):
-    """Per user id: ``svg`` (or "" without an avatar), ``classes`` (frame, background) and
-    ``name_class`` (name colour) from the quiz shop. A handful of queries for any number of users."""
+    """Per user id: ``svg`` (or "" without an avatar), ``classes`` (frame, background),
+    ``name_class`` (name colour) and ``name`` (display name, else the username).
+    A handful of queries for any number of users."""
     from . import shop
     from .models import Crown, QuizCosmetics
     from .services.wallet import shown
@@ -26,12 +27,15 @@ def portraits(users, full=False):
     crowned = set(Crown.objects.filter(user_id__in=ids).values_list("user_id", flat=True))
     cosmetics = {c.user_id: c for c in QuizCosmetics.objects.filter(user_id__in=ids)}
     out = {}
-    for uid in ids:
+    for user in users:
+        uid = user.pk
         config = configs.get(uid)
+        own = cosmetics.get(uid)
         out[uid] = {
             "svg": drawing.render(shown(config, uid in crowned), full=full) if config else "",
-            "classes": shop.avatar_classes(cosmetics.get(uid)),
-            "name_class": shop.name_class(cosmetics.get(uid)),
+            "classes": shop.avatar_classes(own),
+            "name_class": shop.name_class(own),
+            "name": (own.display_name if own and own.display_name else "") or user.username,
         }
     return out
 
