@@ -7,9 +7,17 @@
 {% include "quizliga/_styles.html" %}
 <div class="container mt-5">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-        <div>
-            <h2 class="mb-0">{{ player.username }}</h2>
-            <div class="text-muted">Level {{ level.level }} · {{ level.title }}</div>
+        <div class="d-flex align-items-end gap-3">
+            {% if figure %}<div class="ql-figure">{{ figure }}</div>{% endif %}
+            <div>
+                <h2 class="mb-0">{{ player.username }}</h2>
+                <div class="text-muted">Level {{ level.level }} · {{ level.title }}</div>
+                {% if own %}
+                    <a class="btn btn-outline-warning btn-sm mt-2" href="{% url 'quizliga:avatar-edit' %}">
+                        <i class="fa-solid fa-user-astronaut"></i> {% if figure %}Avatar ändern{% else %}Avatar bauen{% endif %}
+                    </a>
+                {% endif %}
+            </div>
         </div>
         <div class="d-flex gap-2">
             <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:badges' %}"><i class="fa-solid fa-award"></i> Alle Badges</a>

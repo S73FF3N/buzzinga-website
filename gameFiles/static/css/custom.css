@@ -306,3 +306,15 @@ input:focus, textarea:focus {
   transform: translateX(0);
   display: block;
 }
+/* ---- avatars (quizliga, shared with the Kickerliga) ---- */
+.ql-avatar {
+    display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+    overflow: hidden; vertical-align: middle; flex: none; margin-right: .35rem;
+    background: #3a3a3a; color: #fff; font-weight: 700; font-size: .75rem;
+    border: 1px solid rgba(255, 255, 255, .35);
+}
+.ql-avatar svg { width: 100%; height: 100%; display: block; }
+.ql-avatar-sm { width: 1.5rem; height: 1.5rem; font-size: .6rem; }
+.ql-avatar-lg { width: 3.4rem; height: 3.4rem; font-size: 1.1rem; }
+.ql-avatar-xl { width: 7rem; height: 7rem; font-size: 2rem; }
+.ql-figure svg { height: 12rem; width: auto; display: block; }

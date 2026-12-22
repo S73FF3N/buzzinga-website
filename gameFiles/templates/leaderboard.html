@@ -172,7 +172,7 @@
                     <tr class="{% if entry.provisional %}text-muted{% elif forloop.counter == 1 %}leaderboard-gold{% elif forloop.counter == 2 %}leaderboard-silver{% elif forloop.counter == 3 %}leaderboard-bronze{% endif %}">
                         <td>{% if entry.provisional %}–{% else %}{{ forloop.counter }}{% endif %}</td>
                         <td>
-                            <a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a>
+                            {% avatar entry.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a>
                             <span class="badge bg-dark border ms-1" title="Level">Lv {{ entry.level }}</span>
                             {% if entry.provisional %}<span class="badge bg-secondary ms-1" title="Weniger als {{ provisional_quizzes }} gewertete Quizze">vorläufig</span>{% endif %}
                         </td>
@@ -208,7 +208,7 @@
                 {% for entry in quizmaster_entries %}
                     <tr{% if forloop.counter == 1 %} class="leaderboard-gold"{% endif %}>
                         <td>{{ forloop.counter }}</td>
-                        <td><a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a></td>
+                        <td>{% avatar entry.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a></td>
                         <td>{% stars entry.average %} <span class="ms-1">{{ entry.average|floatformat:1 }}</span></td>
                         <td class="text-end">{{ entry.quizzes }}</td>
                         <td class="text-end">{{ entry.reviews }}</td>
@@ -246,7 +246,7 @@
                     {% endif %}
                         <td>{{ forloop.counter }}</td>
                         <td>
-                            <a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a>
+                            {% avatar entry.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' entry.user.pk %}">{{ entry.user.username }}</a>
                             <span class="badge bg-dark border ms-1" title="Level">Lv {{ entry.level }}</span>
                             {% if entry.host_award %}
                                 <i class="fa-solid fa-person-chalkboard text-danger ms-1" title="Most Hosts"></i>
@@ -354,7 +354,7 @@
                             <div class="card-header">{{ team|title }}</div>
                             <ul class="list-group list-group-flush">
                                 {% for user in users %}
-                                    <li class="list-group-item">{{ user.get_full_name|default:user.username }}</li>
+                                    <li class="list-group-item">{% avatar user portraits "ql-avatar-sm" %}{{ user.get_full_name|default:user.username }}</li>
                                 {% empty %}
                                     <li class="list-group-item text-muted">(kein Benutzer)</li>
                                 {% endfor %}

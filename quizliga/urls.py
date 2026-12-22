@@ -8,6 +8,8 @@ urlpatterns = [
     path("quiz/<int:pk>/bewerten/", views.review_quiz, name="review"),
     path("rating/", views.rating_help, name="rating-help"),
     path("ich/", views.my_profile, name="me"),
+    path("ich/avatar/", views.avatar_edit, name="avatar-edit"),
+    path("ich/avatar/vorschau/", views.avatar_preview, name="avatar-preview"),
     path("spieler/<int:pk>/", views.profile, name="profile"),
     path("badges/", views.badge_list, name="badges"),
 ]

@@ -30,3 +30,16 @@ def signed(value):
 @register.filter
 def percent(value):
     return "" if value is None else f"{value * 100:.0f} %"
+
+
+@register.simple_tag
+def avatar(user, portraits, size=""):
+    """The user's avatar from ``portraits`` (user id -> SVG, see ``quizliga.avatar.portraits``),
+    or their initials."""
+    svg = (portraits or {}).get(getattr(user, "pk", None))
+    css = f"ql-avatar {size}".strip()
+    if svg:
+        return format_html('<span class="{}" aria-hidden="true">{}</span>', css, svg)
+    name = (user.get_full_name() or user.username) if user else "?"
+    initials = "".join(part[0] for part in name.split()[:2]).upper() or "?"
+    return format_html('<span class="{}" aria-hidden="true">{}</span>', css, initials)

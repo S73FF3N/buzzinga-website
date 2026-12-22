@@ -6,6 +6,9 @@ from django.views.decorators.http import require_POST
 
 from gameFiles.models import QuizGameResult
 
+from avatars import drawing
+
+from . import avatar as quiz_avatar
 from .forms import ReviewForm
 from .models import QuizReview
 from .services import rating, reviews
@@ -73,8 +76,10 @@ def profile(request, pk):
         names = [badges[b["key"]].name for b in entry.badges
                  if b["key"] in badges and (not badges[b["key"]].private or player == request.user)]
         recent.append({"entry": entry, "badge_names": names})
+    config = quiz_avatar.config_for(player)
     return render(request, "quizliga/profile.html", {
         "player": player,
+        "figure": drawing.render(config, full=True) if config else "",
         "own": player == request.user,
         "level": level_info(xp_totals([player.pk]).get(player.pk, 0)),
         "rating": history[-1] if history else None,
@@ -99,3 +104,50 @@ def badge_list(request):
         "groups": profile_service.badge_page(request.user),
         "rarity_xp": RARITY_XP,
     })
+
+
+@login_required
+def avatar_edit(request):
+    from avatars import drawing
+    from avatars import services as shared
+
+    from . import avatar
+
+    owned = shared.wardrobe(request.user)
+    if request.method == "POST" and request.POST.get("remove"):
+        shared.clear_look(request.user)
+        messages.success(request, "Avatar entfernt. Es werden wieder deine Initialen angezeigt, auch in der Kickerliga.")
+        return redirect("quizliga:me")
+
+    current = avatar.config_for(request.user)
+    form = avatar.AvatarForm(request.POST or None, initial_config=current, owned=owned)
+    if request.method == "POST" and form.is_valid():
+        config = form.config()
+        shared.save_look(request.user, config)
+        shared.save_outfit(request.user, avatar.CONTEXT, config)
+        messages.success(request, "Avatar gespeichert.")
+        return redirect("quizliga:me")
+    config = current or drawing.DEFAULT
+    return render(request, "quizliga/avatar_edit.html", {
+        "form": form,
+        "has_avatar": current is not None,
+        "portrait": drawing.render(config),
+        "figure": drawing.render(config, full=True),
+        "wardrobe_size": len(owned),
+    })
+
+
+@login_required
+def avatar_preview(request):
+    """SVG for the editor's live preview (``view=full``: whole figure). Pieces the user does not
+    own fall back to the standard piece, unknown values to the defaults."""
+    from django.http import HttpResponse
+
+    from avatars import drawing
+    from avatars import services as shared
+
+    config = request.GET.dict()
+    for key in drawing.MULTI:
+        config[key] = request.GET.getlist(key)
+    config = shared.wearable(config, shared.wardrobe(request.user))
+    return HttpResponse(drawing.render(config, full=request.GET.get("view") == "full"), content_type="image/svg+xml")

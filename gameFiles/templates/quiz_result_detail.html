@@ -28,7 +28,7 @@
                 {% endif %}
             </h2>
             <div class="text-muted">
-                {{ result.quiz_date|date:"d.m.Y" }} · {{ result.quiz_group.name }} · Quizmaster: {{ result.quizmaster.username }}
+                {{ result.quiz_date|date:"d.m.Y" }} · {{ result.quiz_group.name }} · Quizmaster: {% avatar result.quizmaster portraits "ql-avatar-sm" %}{{ result.quizmaster.username }}
             </div>
         </div>
         <div>
@@ -67,7 +67,7 @@
                     <td>{{ row.team.label }}</td>
                     <td>
                         {% for m in row.members %}
-                            <span class="text-nowrap">{{ m.user.username }}{% if m.rating %}
+                            <span class="text-nowrap">{% avatar m.user portraits "ql-avatar-sm" %}{{ m.user.username }}{% if m.rating %}
                                 <small class="text-muted">{{ m.rating.rating }}</small>
                                 <small class="{% if m.rating.delta > 0 %}text-success{% elif m.rating.delta < 0 %}text-danger{% else %}text-muted{% endif %}">({{ m.rating.delta|signed }})</small>{% endif %}</span>{% if not forloop.last %}, {% endif %}
                         {% endfor %}
@@ -97,7 +97,7 @@
                 <ul class="list-unstyled mb-0">
                     {% for row in gains %}
                         <li class="mb-1">
-                            <a href="{% url 'quizliga:profile' row.user.pk %}">{{ row.user.username }}</a>
+                            {% avatar row.user portraits "ql-avatar-sm" %}<a href="{% url 'quizliga:profile' row.user.pk %}">{{ row.user.username }}</a>
                             <span class="badge bg-warning text-dark ms-1">+{{ row.xp }} XP</span>
                             {% if row.level_up %}<span class="badge bg-success ms-1"><i class="fa-solid fa-arrow-up"></i> Level {{ row.level_up.0 }} · {{ row.level_up.1 }}</span>{% endif %}
                             {% for b in row.badges %}

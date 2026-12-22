@@ -21,6 +21,7 @@ from .services.quiz_results import open_results_for
 from quizliga.models import RatingSnapshot
 from quizliga.services import rating, reviews
 from quizliga.services.profile import levels_for
+from quizliga import avatar as quiz_avatar
 
 from dal import autocomplete
 from urllib.parse import urlencode
@@ -766,15 +767,21 @@ def leaderboard_view(request):
     for entry in chain(leaderboard, rating_entries):
         entry['level'] = levels[entry['user'].pk]
 
+    quizmaster_entries = reviews.quizmaster_standings(filterset.qs)
+    shown_users = [e['user'] for e in chain(leaderboard, rating_entries, quizmaster_entries)]
+    if team_assignment_result:
+        shown_users += [u for users in team_assignment_result.values() for u in users]
+
     return render(request, 'leaderboard.html', {
         'tab': tab,
+        'portraits': quiz_avatar.portraits(shown_users),
         'tab_urls': tab_urls,
         'leaderboard': leaderboard,
         'rating_entries': rating_entries,
         'rating_start': rating.rating_start(),
         'provisional_quizzes': rating.PROVISIONAL_QUIZZES,
         'trend_days': rating.TREND_DAYS,
-        'quizmaster_entries': reviews.quizmaster_standings(filterset.qs),
+        'quizmaster_entries': quizmaster_entries,
         'min_reviewed_quizzes': reviews.MIN_REVIEWED_QUIZZES,
         'unreviewed': reviews.unreviewed_for(request.user),
         'team_form': team_form,

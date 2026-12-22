@@ -17,6 +17,7 @@ djangorestframework==3.16.0
 idna==3.10
 jwt==1.4.0
 mysqlclient==2.2.7
+noxt-avatars @ git+https://github.com/S73FF3N/noxt-avatars.git@main
 openskill>=6.2,<7
 pillow==11.3.0
 pycparser==2.22

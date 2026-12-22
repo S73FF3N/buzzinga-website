@@ -308,3 +308,16 @@ Neue App `quizliga` (Modelle `RatingSnapshot` und `QuizReview`):
 - Neuberechnung: Ratings, dann XP/Badges/Kronen, einmal pro Transaktion. Gemessen: ca. 0,6 s für 300 Quizze mit Bewertungen.
 
 **Ausrollen:** `git pull`, `python manage.py migrate quizliga`, `python manage.py quizliga_recompute`, Reload. (Der Rest wie bei Phase 1.)
+
+### Phase 3 (erledigt)
+- **Neues Repo `noxt-avatars`** (Django-App `avatars`): Zeichencode aus der Kickerliga, `AvatarProfile` (Aussehen, einmal pro Person), `AvatarStyle` (Outfit je Bereich), `WardrobeItem` (Kleiderschrank).
+- Abweichend vom Entwurf gibt es keine Katalog-Registry: Alle Teile werden zentral in `avatars` gezeichnet, und jeder Bereich entscheidet in seinem Shop, was er verkauft. Rahmen, Hintergründe, Namensfarbe und Spruch bleiben Sache des jeweiligen Bereichs. Die Kickerliga speichert ihr Outfit weiter in `Player.avatar`; Spieler ohne Login behalten dort ihren ganzen Avatar.
+- **Kickerliga** (Branch `claude/shared-avatars`): nutzt das gemeinsame Aussehen, legt Käufe im Kleiderschrank ab und lässt Teile aus anderen Shops anziehen. Migration `0018_shared_avatars` übernimmt bestehende Avatare und Käufe. Verdiente Teile (Ölkännchen, Zepter, Steckbrief, Goldmedaille) bleiben Kicker-exklusiv.
+- **Quiz:** Avatar-Editor `/quizliga/ich/avatar/` mit Live-Vorschau (Aussehen frei, Tier-Avatare und Outfit-Teile nur aus dem Kleiderschrank), Avatare in Rangliste, Ergebnisseite, Teamgenerator und als ganze Figur im Profil. Wer keinen Avatar hat, wird mit Initialen angezeigt.
+- „Avatar entfernen“ entfernt das gemeinsame Aussehen, also in beiden Bereichen.
+
+**Ausrollen (PythonAnywhere), in dieser Reihenfolge:**
+1. `cd ~/buzzinga-website && git clone https://github.com/S73FF3N/noxt-avatars.git avatars-app`
+2. In `buzzinga_website/settings.py`: `sys.path.append(str(BASE_DIR / "avatars-app"))` und `"avatars"` in `INSTALLED_APPS` **vor** `"kicker"` und `"quizliga"`.
+3. Kicker aktualisieren: `cd kicker-app && git pull` (nach dem Merge von `claude/shared-avatars`).
+4. `cd ~/buzzinga-website && git pull && python manage.py migrate && python manage.py collectstatic --noinput`, dann Reload.
