@@ -9,7 +9,7 @@
             {% csrf_token %}
             <button type="submit" class="btn btn-light w-100 bq-google"><i class="fa-brands fa-google me-2" aria-hidden="true"></i>Mit Google anmelden</button>
         </form>
-        <p class="small text-muted mb-0">Neu hier? Mit Google legst du dabei gleich ein Konto an.</p>
+        <p class="small text-muted mb-0">Neu hier? Mit Google legst du dabei gleich ein Konto an. Was dabei mit deinen Daten passiert, steht in der <a href="{% url 'privacy' %}">Datenschutzerklärung</a>.</p>
         <div class="bq-or"><span>oder mit Benutzername</span></div>
     {% endif %}{% endfor %}
     <form method="post" action="{% url 'account_login' %}">

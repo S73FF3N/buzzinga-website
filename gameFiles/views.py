@@ -1,3 +1,4 @@
+import datetime
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponse, HttpResponseRedirect
 from django.views.generic import ListView, FormView, CreateView, UpdateView, DeleteView
@@ -860,3 +861,18 @@ class UserAutocomplete(autocomplete.Select2QuerySetView):
         """"Display name (username)" where someone picked a Quizliga name."""
         name = quiz_names.name_of(result)
         return name if name == result.username else f"{name} ({result.username})"
+
+
+def privacy(request):
+    """Datenschutzerklärung. Who is responsible comes from ``SITE_OPERATOR`` in the server's
+    settings.py (name, address, email), so personal data stays out of the repository."""
+    from django.conf import settings
+
+    operator = dict(getattr(settings, "SITE_OPERATOR", {}) or {})
+    address = operator.get("address", "")
+    operator["address_lines"] = [line.strip() for line in (address if isinstance(address, (list, tuple))
+                                                           else address.split("\n")) if line.strip()]
+    return render(request, "privacy.html", {"operator": operator, "updated": PRIVACY_UPDATED})
+
+
+PRIVACY_UPDATED = datetime.date(2026, 12, 23)
