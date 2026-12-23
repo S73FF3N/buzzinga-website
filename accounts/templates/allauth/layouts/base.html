@@ -1,0 +1,9 @@
+{% extends "index.html" %}
+{% comment %}allauth pages (sign-in, password reset, linked accounts …) in the website layout.{% endcomment %}
+{% block title %}{% block head_title %}{% endblock head_title %} – Buzzinga{% endblock %}
+{% block page %}
+    <div class="bq-auth">
+        {% block content %}{% endblock content %}
+    </div>
+    {% block extra_body %}{% endblock extra_body %}
+{% endblock %}

@@ -280,3 +280,25 @@ form.ql-inline { display: inline; margin: 0; }
   h1 { font-size: 1.6rem; }
   .ql-head h1 { font-size: 1.35rem; }
 }
+
+/* ------------------------------------------------------------------ sign-in pages (allauth) */
+.bq-auth { max-width: 28rem; margin: 2rem auto; }
+.bq-auth h1 { font-size: 1.6rem; margin-bottom: 1.25rem; }
+.bq-auth h2 { font-size: 1.15rem; margin-top: 1.5rem; }
+.bq-auth label { display: block; margin-bottom: .25rem; }
+.bq-auth input[type="text"], .bq-auth input[type="email"], .bq-auth input[type="password"],
+.bq-auth input[type="number"], .bq-auth select, .bq-auth textarea {
+  display: block; width: 100%; padding: .5rem .75rem; color: var(--bq-text);
+  background: var(--bq-surface-2); border: 1px solid var(--bq-border); border-radius: .5rem;
+}
+.bq-auth input:focus, .bq-auth select:focus, .bq-auth textarea:focus { outline: none; border-color: var(--bq-accent); }
+.bq-auth button:not(.btn) {
+  padding: .45rem 1rem; border-radius: .5rem; border: 1px solid var(--bq-accent);
+  background: var(--bq-accent); color: var(--bq-accent-text); font-weight: 600;
+}
+.bq-auth ul { padding-left: 1.1rem; }
+.bq-auth form ul { list-style: none; padding: 0; }
+.bq-auth .errorlist { color: #f28b82; padding: 0; list-style: none; }
+.bq-google { font-weight: 600; }
+.bq-or { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0; color: var(--bq-muted); font-size: .85rem; }
+.bq-or::before, .bq-or::after { content: ""; flex: 1; border-top: 1px solid var(--bq-border); }

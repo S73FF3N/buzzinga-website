@@ -73,3 +73,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 UPLOAD_ROOT = BASE_DIR / "media" / "uploads"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "accounts:login"
+
+from .auth_settings import configure  # noqa: E402
+
+configure(globals(), environ={"GOOGLE_CLIENT_ID": "test-client", "GOOGLE_CLIENT_SECRET": "test-secret"})
