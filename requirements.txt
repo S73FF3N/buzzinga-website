@@ -15,7 +15,7 @@ django-tables2==2.7.5
 django-widget-tweaks==1.5.0
 djangorestframework==3.16.0
 idna==3.10
-jwt==1.4.0
+PyJWT[crypto]==2.10.1
 mysqlclient==2.2.7
 noxt-avatars @ git+https://github.com/S73FF3N/noxt-avatars.git@main
 openskill>=6.2,<7
