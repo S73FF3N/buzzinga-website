@@ -16,7 +16,7 @@ Man kann sich mit Benutzername oder E-Mail und Passwort anmelden oder mit einem 
 ## 2. Aufbau
 
 - **`buzzinga_website/auth_settings.py`**: die ganze Konfiguration, versioniert.
-  - `configure(globals())` ergänzt fehlende Apps (`django.contrib.sites`, allauth, Google), Middleware und Backends und setzt die allauth-Optionen.
+  - `configure_auth(globals())` (Import unter eigenem Namen, siehe Abschnitt 4) stellt die allauth-Apps ans Ende, ergänzt fehlende Apps (`django.contrib.sites`, allauth, Google), Middleware und Backends und setzt die allauth-Optionen.
   - Client-ID und Secret kommen aus `GOOGLE_CLIENT_ID` und `GOOGLE_CLIENT_SECRET`. Fehlen sie, wird der Google-Knopf nicht gezeigt.
 - **`accounts/adapters.py`**:
   - Registrierungsformular zu, Registrierung per Google offen.
@@ -50,10 +50,11 @@ Man kann sich mit Benutzername oder E-Mail und Passwort anmelden oder mit einem 
 1. `git pull`
 2. In der Server-`settings.py` am Ende einfügen:
    ```python
-   from .auth_settings import configure
-   configure(globals())
+   from .auth_settings import configure as configure_auth
+   configure_auth(globals())
    ```
-   Eigene allauth-Einträge, die schon in der Datei stehen, können bleiben oder entfernt werden; `configure` ergänzt nur, was fehlt, und setzt die Optionen.
+   - Unter eigenem Namen importieren: Der Rechnungs-Scanner bringt ebenfalls ein `configure` mit (`from invoices.integration import configure`). Ohne Umbenennung wird dessen Aufruf überschrieben, und `invoices` fehlt in `INSTALLED_APPS`.
+   - Eigene allauth-Einträge, die schon in der Datei stehen, können bleiben. `configure_auth` stellt die allauth-Apps ans Ende von `INSTALLED_APPS`, damit unsere Vorlagen für die Anmeldeseiten gewinnen, ergänzt, was fehlt, und setzt die Optionen.
 3. Umgebungsvariablen setzen.
    - PythonAnywhere: in der WSGI-Datei vor `get_wsgi_application()` (`os.environ["GOOGLE_CLIENT_ID"] = "…"`) oder über eine `.env`, die dort geladen wird.
 4. `python manage.py migrate`: Tabellen für `sites`, `account` und `socialaccount`, soweit sie noch fehlen.

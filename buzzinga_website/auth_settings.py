@@ -3,11 +3,13 @@
 The server's settings.py is not in the repository, so the configuration lives here and is
 applied from there (and from the test settings) with::
 
-    from .auth_settings import configure
-    configure(globals())
+    from .auth_settings import configure as configure_auth
+    configure_auth(globals())
 
-``configure`` adds the apps, middleware and backends that are missing and sets the allauth
-options. Client ID and secret come from the environment (``GOOGLE_CLIENT_ID``,
+(imported under its own name: other apps, e.g. the invoice scanner, bring a ``configure`` too).
+``configure`` puts the allauth apps at the end of ``INSTALLED_APPS`` (so this project's templates
+for the sign-in pages win over allauth's own), adds the middleware and backends that are missing
+and sets the allauth options. Client ID and secret come from the environment (``GOOGLE_CLIENT_ID``,
 ``GOOGLE_CLIENT_SECRET``); without them the Google button is simply not shown.
 
 Rules (docs/GOOGLE_LOGIN_PLAN.md):
@@ -41,8 +43,10 @@ def google_apps(environ=os.environ):
 
 def configure(settings, environ=os.environ):
     """Apply the sign-in configuration to a settings module's ``globals()``."""
-    apps = list(settings.get("INSTALLED_APPS", []))
-    settings["INSTALLED_APPS"] = apps + [app for app in AUTH_APPS if app not in apps]
+    # Templates are looked up in app order: allauth's own templates must come after ours
+    # (accounts/templates/account/login.html, allauth/layouts/base.html …).
+    apps = [app for app in settings.get("INSTALLED_APPS", []) if app not in AUTH_APPS]
+    settings["INSTALLED_APPS"] = apps + AUTH_APPS
     middleware = list(settings.get("MIDDLEWARE", []))
     if AUTH_MIDDLEWARE not in middleware:
         middleware.append(AUTH_MIDDLEWARE)
