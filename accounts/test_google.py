@@ -181,6 +181,10 @@ class SettingsTests(TestCase):
         settings = {"INSTALLED_APPS": ["django.contrib.sites", "accounts"], "MIDDLEWARE": ["x"]}
         configure(settings, environ={})
         self.assertEqual(settings["INSTALLED_APPS"].count("django.contrib.sites"), 1)
+        settings = {"INSTALLED_APPS": ["allauth", "allauth.account", "accounts"], "MIDDLEWARE": []}
+        configure(settings, environ={})
+        apps = settings["INSTALLED_APPS"]
+        self.assertLess(apps.index("accounts"), apps.index("allauth.account"))  # our templates win
         self.assertEqual(settings["SOCIALACCOUNT_PROVIDERS"]["google"]["APPS"], [])
         self.assertEqual(settings["MIDDLEWARE"][-1], "allauth.account.middleware.AccountMiddleware")
         self.assertEqual(google_apps({"GOOGLE_CLIENT_ID": "a", "GOOGLE_CLIENT_SECRET": "b"})[0]["client_id"], "a")
