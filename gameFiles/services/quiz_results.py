@@ -19,13 +19,12 @@ from ..models import QuizGameResult
 def is_referee(user, result):
     """Quizmaster of this quiz, admin of its organisation or site admin."""
     from organizations.access import can_manage
-    from organizations.models import Organization
 
     if not user.is_authenticated:
         return False
     if user.pk == result.quizmaster_id:
         return True
-    org = Organization.objects.filter(pk=result.organization_id).first() if result.quiz_group_id else None
+    org = result.competition.organization if result.competition_id else None
     return can_manage(user, org) if org is not None else user.is_superuser
 
 

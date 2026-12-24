@@ -283,7 +283,7 @@ def season_list(request):
 
     seasons.ensure_closed()
     rows, people = [], []
-    for season in QuizSeason.objects.filter(organization=request.quiz_org).select_related("quiz_group", "organization"):
+    for season in QuizSeason.objects.filter(organization=request.quiz_org).select_related("competition", "organization"):
         if season.start > timezone.localdate():
             rows.append({"season": season, "upcoming": True})
             continue
@@ -471,3 +471,47 @@ def set_name(request):
     except quiz_names.DisplayNameError as exc:
         messages.error(request, str(exc))
     return redirect("quizliga:me")
+
+
+def _season_admin(view):
+    """Admins of the organisation only (404 for everyone else)."""
+    from functools import wraps
+
+    from django.http import Http404
+
+    from organizations.access import can_manage
+
+    @quizliga_required
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not can_manage(request.user, request.quiz_org):
+            raise Http404
+        return view(request, *args, **kwargs)
+
+    return wrapper
+
+
+@_season_admin
+def season_admin(request):
+    from .models import QuizSeason
+
+    seasons_ = QuizSeason.objects.filter(organization=request.quiz_org).select_related("competition")
+    return render(request, "quizliga/season_admin.html", {"seasons": seasons_})
+
+
+@_season_admin
+def season_edit(request, pk=None):
+    from .forms import SeasonForm
+    from .models import QuizSeason
+
+    season = get_object_or_404(QuizSeason, pk=pk, organization=request.quiz_org) if pk else None
+    if request.method == "POST" and request.POST.get("delete") and season is not None:
+        season.delete()
+        messages.success(request, f"Saison „{season.name}“ gelöscht.")
+        return redirect("quizliga:season-admin")
+    form = SeasonForm(request.POST or None, instance=season, org=request.quiz_org)
+    if request.method == "POST" and form.is_valid():
+        season = form.save()
+        messages.success(request, f"Saison „{season.name}“ gespeichert.")
+        return redirect("quizliga:season-admin")
+    return render(request, "quizliga/season_form.html", {"form": form, "season": season})

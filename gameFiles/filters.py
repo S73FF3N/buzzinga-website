@@ -61,17 +61,17 @@ class QuizGameResultFilter(django_filters.FilterSet):
         """Only the quiz groups and members of ``org`` to choose from."""
         from organizations.access import members_of
 
-        from .models import quiz_groups
+        from .models import quiz_competitions
 
         super().__init__(*args, **kwargs)
-        self.filters["quiz_group"].queryset = quiz_groups(org)
+        self.filters["competition"].queryset = quiz_competitions(org, include_archived=True)
         self.filters["quizmaster"].queryset = members_of(org)
 
     class Meta:
         model = QuizGameResult
-        fields = ["game_type", "quiz_group", "quizmaster"]
+        fields = ["game_type", "competition", "quizmaster"]
         labels = {
             "game_type": "Spieltyp",
-            "quiz_group": "Quizgruppe",
+            "competition": "Wettbewerb",
             "quizmaster": "Quizmaster",
         }

@@ -5,7 +5,7 @@ from django.urls import reverse
 from gameFiles.models import QuizGameResult
 
 from .helpers import QuizFixtures
-from organizations.models import Membership
+from organizations.models import CompetitionMember, Membership
 
 
 class ResultFormMixin:
@@ -15,7 +15,7 @@ class ResultFormMixin:
             'game_type': self.game_type.pk,
             'category_ref': self.category.pk,
             'category': '',
-            'quiz_group': self.group.pk,
+            'competition': self.group.pk,
             'quiz_date': '2026-12-20',
             'quizmaster': (quizmaster or self.qm).pk,
             'teams-TOTAL_FORMS': str(len(teams)),
@@ -67,6 +67,7 @@ class CreateResultTests(QuizFixtures, ResultFormMixin, TestCase):
     def test_quizmaster_without_login_confirms_right_away(self):
         ghost = User.objects.create_user('ghost')  # no usable password
         Membership.objects.create(user=ghost, organization=self.org)
+        CompetitionMember.objects.create(competition=self.group, user=ghost)
         self.client.force_login(self.users['anna'])
         self.client.post(self.url, self.post_data([(8, ['anna']), (5, ['ben'])], quizmaster=ghost))
         self.assertEqual(QuizGameResult.objects.get().status, QuizGameResult.CONFIRMED)

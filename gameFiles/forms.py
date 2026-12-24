@@ -2,7 +2,10 @@ from dal import autocomplete, forward
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.forms import inlineformset_factory, BaseInlineFormSet
-from django.contrib.auth.models import User, Group
+from django.contrib.auth.models import User
+
+from organizations.access import is_participant
+from organizations.models import BUZZINGA, Competition
 from .models import GameType, Category, Image, Sound, Question, Hints, WhoKnowsMore, WhoKnowsMoreElement, Sort, SortElement, SORT_GAME_TYPE_ID, DIFFICULTY, QuizGameResult, QuizTeam
 from django.db import models
 import random
@@ -290,15 +293,17 @@ def name_of(user):
 class QuizGameResultForm(forms.ModelForm):
     """The quiz itself. Teams come from :func:`quiz_team_formset`.
 
-    ``org``: only its quiz groups and members can be chosen.
+    ``org``: only its competitions can be chosen; ``user``: participants see the competitions they
+    take part in, the organisation's admins all running ones. Quizmaster and players must take part
+    in the chosen competition.
     """
-    quiz_group = forms.ModelChoiceField(queryset=Group.objects.none(), label="Wettbewerb")
+    competition = forms.ModelChoiceField(queryset=Competition.objects.none(), label="Wettbewerb")
     quizmaster = forms.ModelChoiceField(
         queryset=User.objects.all(),
         widget=autocomplete.ModelSelect2(
             url='gamefiles:user-autocomplete',
             attrs={'data-placeholder': 'Wähle einen Quizmaster...'},
-            forward=('quiz_group',),
+            forward=('competition',),
         ),
         label="Quizmaster",
     )
@@ -313,18 +318,23 @@ class QuizGameResultForm(forms.ModelForm):
         label="Kategorie",
     )
 
-    def __init__(self, *args, org=None, **kwargs):
-        from organizations.access import members_of
+    def __init__(self, *args, org=None, user=None, **kwargs):
+        from organizations.access import can_manage, competitions_of, members_of
 
-        from .models import quiz_groups
+        from .models import quiz_competitions
 
         super().__init__(*args, **kwargs)
-        self.fields['quiz_group'].queryset = quiz_groups(org)
+        choices = quiz_competitions(org) if user is None or can_manage(user, org) else competitions_of(
+            user, org, BUZZINGA)
+        if self.instance.competition_id:  # editing: keep its competition even if archived
+            choices = Competition.objects.filter(pk__in=list(choices.values_list('pk', flat=True))
+                                                 + [self.instance.competition_id])
+        self.fields['competition'].queryset = choices.order_by('name')
         self.fields['quizmaster'].queryset = members_of(org)
 
     class Meta:
         model = QuizGameResult
-        fields = ['game_type', 'category_ref', 'category', 'quiz_group', 'quiz_date', 'quizmaster']
+        fields = ['game_type', 'category_ref', 'category', 'competition', 'quiz_date', 'quizmaster']
         labels = {
             'game_type': 'Spielart',
             'category': 'Oder: Kategorie als Freitext',
@@ -345,6 +355,9 @@ class QuizGameResultForm(forms.ModelForm):
             cleaned['category'] = category_ref.name_de
         elif not (cleaned.get('category') or '').strip():
             self.add_error('category_ref', "Wähle eine Kategorie oder gib sie als Freitext ein.")
+        competition, quizmaster = cleaned.get('competition'), cleaned.get('quizmaster')
+        if competition and quizmaster and not is_participant(quizmaster, competition):
+            self.add_error('quizmaster', f"{name_of(quizmaster)} nimmt nicht an „{competition}“ teil.")
         return cleaned
 
 
@@ -354,7 +367,7 @@ class QuizTeamForm(forms.ModelForm):
         widget=autocomplete.ModelSelect2Multiple(
             url='gamefiles:user-autocomplete',
             attrs={'data-placeholder': 'Spieler wählen...'},
-            forward=('quiz_group',),
+            forward=('competition',),
         ),
         label="Spieler",
     )
@@ -376,8 +389,10 @@ class QuizTeamForm(forms.ModelForm):
 class BaseQuizTeamFormSet(BaseInlineFormSet):
     MIN_TEAMS = 2
 
-    # Set by the view before validation, so a quizmaster cannot also play in a team.
+    # Set by the view before validation, so a quizmaster cannot also play in a team and all players
+    # take part in the competition.
     quizmaster = None
+    competition = None
 
     def active_forms(self):
         """Team forms that are filled in and not marked for deletion, in form order."""
@@ -400,6 +415,8 @@ class BaseQuizTeamFormSet(BaseInlineFormSet):
                     raise ValidationError(f"{name_of(user)} ist Quizmaster und kann nicht in einem Team spielen.")
                 if user in seen:
                     raise ValidationError(f"{name_of(user)} steht in zwei Teams.")
+                if self.competition is not None and not is_participant(user, self.competition):
+                    raise ValidationError(f"{name_of(user)} nimmt nicht an „{self.competition}“ teil.")
                 seen.add(user)
 
     def save(self, commit=True):

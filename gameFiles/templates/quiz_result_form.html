@@ -24,7 +24,7 @@
     <fieldset class="ql-tile mb-4">
         <legend class="h5">1. Quiz</legend>
         <div class="row g-3">
-            {% for name in "game_type quiz_date quiz_group quizmaster category_ref"|split %}
+            {% for name in "game_type quiz_date competition quizmaster category_ref"|split %}
                 {% with field=form|field_named:name %}
                     <div class="col-12 col-md-6">
                         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>

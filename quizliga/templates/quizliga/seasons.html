@@ -18,7 +18,7 @@
             <h2 class="h5 mb-0">{{ row.season.name }}</h2>
             <div class="small text-muted mb-3">
                 {{ row.season.start|date:"d.m.Y" }} – {{ row.season.end|date:"d.m.Y" }}
-                · {% if row.season.quiz_group %}{{ row.season.quiz_group.name }}{% else %}alle Wettbewerbe{% endif %}
+                · {% if row.season.competition %}{{ row.season.competition.name }}{% else %}alle Wettbewerbe{% endif %}
                 {% if row.upcoming %}· beginnt bald{% elif row.season.is_running %}· läuft noch {{ row.season.days_left }} Tag{{ row.season.days_left|pluralize:"e" }}{% else %}· beendet{% endif %}
                 {% if not row.upcoming %}· {{ row.quizzes }} Quiz{{ row.quizzes|pluralize:"ze" }}, {{ row.placed }} platziert (ab {{ row.season.min_quizzes }} Quizzen){% endif %}
             </div>

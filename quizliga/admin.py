@@ -72,8 +72,8 @@ class QuizCosmeticsAdmin(admin.ModelAdmin):
 
 @admin.register(QuizSeason)
 class QuizSeasonAdmin(admin.ModelAdmin):
-    list_display = ["name", "quiz_group", "start", "end", "min_quizzes", "closed", "organization"]
-    list_filter = ["organization", "quiz_group"]
+    list_display = ["name", "competition", "start", "end", "min_quizzes", "closed", "organization"]
+    list_filter = ["organization", "competition"]
 
     def save_model(self, request, obj, form, change):
         obj.closed = False  # a changed season is evaluated again after its end

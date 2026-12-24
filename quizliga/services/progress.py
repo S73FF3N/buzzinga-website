@@ -68,7 +68,7 @@ class Progress:
     won_types: set = field(default_factory=set)
     hosted_types: set = field(default_factory=set)
     host_days: Counter = field(default_factory=Counter)
-    presence: Counter = field(default_factory=Counter)   # quiz group -> current streak
+    presence: Counter = field(default_factory=Counter)   # competition -> current streak
     months: set = field(default_factory=set)
     loved: set = field(default_factory=set)              # hosted quizzes with Ø >= 4.5
     badges: dict = field(default_factory=dict)           # key -> {"result", "first", "count", "last"}
@@ -255,17 +255,17 @@ class Replay:
         entries.setdefault(master, host_entry)
 
         present = set(entries)
-        group = self.group_members[result.quiz_group_id]
+        group = self.group_members[result.competition_id]
         group.update(present)
         for uid in group:
             p = self.progress[uid]
             if uid in present:
-                p.presence[result.quiz_group_id] += 1
-                p.best_presence_streak = max(p.best_presence_streak, p.presence[result.quiz_group_id])
+                p.presence[result.competition_id] += 1
+                p.best_presence_streak = max(p.best_presence_streak, p.presence[result.competition_id])
                 p.months.add((day.year, day.month))
                 p.month_streak = max(p.month_streak, _month_streak(p.months, day.year, day.month))
             else:
-                p.presence[result.quiz_group_id] = 0
+                p.presence[result.competition_id] = 0
 
         owner_entry = None
         if result.category_ref_id and category_owner.get(result.category_ref_id):

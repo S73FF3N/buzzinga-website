@@ -1,14 +1,12 @@
 import datetime
 
-from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from gameFiles.models import QuizGroupOrganization
 from gameFiles.tests.helpers import QuizFixtures
-from organizations.models import Organization
+from organizations.models import BUZZINGA, Competition, Organization
 from quizliga import gamification as g
 from quizliga.models import PlayerBadge, QuizSeason, XPEntry
 from quizliga.services import seasons, wallet
@@ -18,11 +16,9 @@ JAN = datetime.date(2026, 1, 1)
 
 
 def season(name="Winter", start=JAN, end=datetime.date(2026, 1, 31), group=None, min_quizzes=2, org=None):
-    """A season in ``org`` (noxt! by default); a group not assigned yet joins that organisation."""
+    """A season in ``org`` (noxt! by default), for the competition ``group`` or all of them."""
     org = org or Organization.objects.get(slug="noxt")
-    if group is not None:
-        QuizGroupOrganization.objects.get_or_create(group=group, defaults={"organization": org})
-    s = QuizSeason(name=name, organization=org, start=start, end=end, quiz_group=group, min_quizzes=min_quizzes)
+    s = QuizSeason(name=name, organization=org, start=start, end=end, competition=group, min_quizzes=min_quizzes)
     s.full_clean()
     s.save()
     return s
@@ -30,7 +26,7 @@ def season(name="Winter", start=JAN, end=datetime.date(2026, 1, 31), group=None,
 
 class SeasonModelTests(QuizFixtures, TestCase):
     def test_overlaps(self):
-        other = Group.objects.create(name="Familie")
+        other = Competition.objects.create(organization=self.org, app=BUZZINGA, name="Familie")
         season("A", group=self.group)
         season("B", group=other)  # another competition: fine
         with self.assertRaises(ValidationError):
@@ -60,7 +56,7 @@ class SeasonRankingTests(QuizFixtures, TestCase):
         self.assertEqual([e["place"] for e in entries][:2], [1, 2])
 
     def test_group_season_ignores_other_competitions(self):
-        other = Group.objects.create(name="Familie")
+        other = Competition.objects.create(organization=self.org, app=BUZZINGA, name="Familie")
         s = season(group=other)
         self.quiz([(9, ["anna"]), (5, ["ben"])], day=1)
         self.assertEqual(seasons.standings(s), [])
