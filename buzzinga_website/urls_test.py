@@ -14,4 +14,5 @@ urlpatterns = [
     path('accounts/', include(('accounts.urls', 'accounts'), namespace='accounts')),
     path('gameFiles/', include(('gameFiles.urls', 'gameFiles'), namespace='gamefiles')),
     path('quizliga/', include('quizliga.urls')),
+    path('organisation/', include('organizations.urls')),
 ]

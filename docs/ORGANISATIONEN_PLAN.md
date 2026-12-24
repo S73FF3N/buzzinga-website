@@ -1,0 +1,229 @@
+# Plan: Organisationen und Wettbewerbe
+
+Stand: 24.12.2026 · betrifft `buzzinga-website`, `kicker` und `noxt-avatars`
+
+## 0. Entscheidungen und Stand
+
+Entschieden (24.12.2026):
+- Organisationen zum Start: **noxt!** und **Familie Schroekirschlüschwa**. Steffen gehört zu beiden, die acht Familienmitglieder nur zur Familie, alle anderen zu noxt!.
+- Eine Person kann mehreren Organisationen angehören.
+- Rating, XP, Badges und Münzen werden pro Organisation geführt.
+- Google-Registrierung ohne Einladung bleibt möglich; so ein Konto gehört zunächst zu keiner Organisation.
+
+Stand: **Phase 1 umgesetzt** (App `organizations` in diesem Repository, siehe Abschnitt 8).
+
+## 1. Ausgangslage im Code
+
+| Thema | Buzzinga (Quizliga) | Kickerliga |
+|---|---|---|
+| Zugang | jeder angemeldete Nutzer | Permission `kicker.use_kicker` (`kicker/access.py`) |
+| „Wettbewerb“ | gibt es schon, als `auth.Group` (`QuizGameResult.quiz_group`, `QuizSeason.quiz_group`) | gibt es nicht; alle Spiele gehören zu einer Liga |
+| Saisons | `QuizSeason`, optional pro Gruppe | `Season`, global, Name global eindeutig |
+| Spieler | `User` direkt | `Player` (optional mit `User`, Gastspieler ohne Login möglich, `name` global eindeutig) |
+| Rating, XP, Badges, Kronen, Währung | global pro User, aus der Historie neu berechnet | global pro Player, aus der Historie neu berechnet |
+| Avatar | gemeinsam über `noxt-avatars` (`AvatarProfile`, `AvatarStyle` pro App-Kontext, `WardrobeItem`) | dito; Standard-Outfit fest im Code (`kicker/shop.py`: „noxt!-Shirt“) |
+| Nutzerlisten | `User.objects.all()` in Formularen und Autocomplete (`gameFiles/forms.py:294,341,415`, `gameFiles/views.py:852`) | alle `Player` |
+| Registrierung | nur über Google oder durch den Admin (`accounts/adapters.py`) | über buzzinga-website |
+
+Folgen für den Plan:
+
+- Buzzinga hat das Konzept „Wettbewerb“ schon. Es wird von `auth.Group` auf ein eigenes Modell umgezogen, nicht neu erfunden.
+- Alles Abgeleitete (Rating, XP, Badges, Kronen, „Kickerfamilie“, Rangliste) ist heute global. Sobald Nutzer nur ihre eigene Organisation sehen, **muss das pro Organisation gerechnet werden**. Sonst verrät z. B. eine Krone oder ein Rating Spiele aus einer fremden Organisation, und Badges wie „Kickerfamilie“ („mit allen aktiven Mitspielern gespielt“) ergeben keinen Sinn. Das ist der größte Umbau.
+- Kicker ist eine eigenständige App mit eigener Testumgebung (`devsite`). Das Organisationsmodell gehört deshalb in ein eigenes Paket, das beide Apps nutzen, wie bei `noxt-avatars`.
+
+## 2. Zielbild (Datenmodell)
+
+Neues Paket **`noxt-orgs`** (App-Label `organizations`):
+
+```
+Organization      name, slug, logo, Farben, aktiv, angelegt_von (Seiten-Admin)
+Membership        user, organization, role (admin | member), status (aktiv | ausgetreten),
+                  beigetreten_am, ausgetreten_am            unique (user, organization)
+OrgApp            organization, app ("kicker" | "buzzinga"), aktiv, freigeschaltet_am,
+                  settings (JSON, App-Optionen der Org)      unique (organization, app)
+Invitation        organization, email, role, competitions[], token (Hash), läuft_ab,
+                  eingeladen_von, angenommen_von, angenommen_am, widerrufen
+Competition       organization, app, name, slug, beschreibung, beitritt (offen | auf Einladung),
+                  settings (JSON, z. B. Mindestspiele, Torziel, Spieltage), archiviert
+CompetitionMember competition, user, beigetreten_am, ausgetreten_am, rolle (spieler | leitung)
+OrgAvatarPolicy   organization, standard_outfit (JSON), gesperrte Teile, exklusive Teile, Farben
+```
+
+Bestehende Modelle bekommen:
+
+- `organization` als Fremdschlüssel auf allen **Quelldaten**: `kicker.Player`, `Match`, `TableCare`, `Challenge`, `Bounty`, `Bet`, `CoinTransaction`, `MatchDay`, `Availability`, `ScheduledMatch`; `gameFiles.QuizGameResult`, `QuizPlan`, `QuizBet`, `QuizBounty`, `SparkTransaction`, `QuizCosmetics`.
+- `competition` auf `Match`, `ScheduledMatch`, `QuizGameResult` (ersetzt `quiz_group`) und auf beiden Saison-Modellen.
+- Abgeleitete Daten (`RatingSnapshot`, `XPEntry`, `PlayerBadge`, `Crown`, `CoinEntry`, `Forecast` …) erben die Organisation über ihr Spiel. Wo es kein Spiel gibt (z. B. `PlayerBadge`, `Crown`), bekommen sie zusätzlich `organization`, und die Eindeutigkeit wird `(user, organization, key)`.
+- Eindeutigkeiten werden pro Organisation: `Player.name`, `Season.name`, `MatchDay.date` (bzw. pro Wettbewerb).
+
+### Rollen und Rechte
+
+| Rolle | darf |
+|---|---|
+| Seiten-Admin (`is_superuser`) | Organisationen anlegen, archivieren; Apps freischalten; Org-Admins ernennen und absetzen; alles sehen (Django-Admin) |
+| Org-Admin (`Membership.role = admin`) | Nutzer einladen und entfernen, Rollen innerhalb der Org (nur `member`/`admin`, wenn der Seiten-Admin das erlaubt, siehe Frage 6), Wettbewerbe und Saisons verwalten, Spieltage, Ergebnisse bestätigen, Avatar-Standards der Org |
+| Wettbewerbsleitung (optional, `CompetitionMember.rolle = leitung`) | Saisons und Ergebnisse dieses einen Wettbewerbs |
+| Mitglied | Apps der Org nutzen, an Wettbewerben teilnehmen, in denen es Mitglied ist |
+
+Org-Admins arbeiten **nicht** im Django-Admin (dort sähen sie alle Organisationen), sondern in einer eigenen Oberfläche „Organisation verwalten“.
+
+### Zugriffsprüfung (ersetzt `kicker.use_kicker`)
+
+```
+darf_app(user, org, app) = Membership aktiv
+                           und OrgApp(org, app) aktiv
+darf_wettbewerb(user, c) = darf_app(user, c.organization, c.app)
+                           und (CompetitionMember aktiv oder Org-Admin)
+```
+
+Eine zentrale Funktion in `organizations.access`, dazu Dekoratoren `org_app_required("kicker")` und ein DRF-Permission-Objekt für `kicker/api.py`.
+
+### Aktive Organisation
+
+- Middleware setzt `request.org` aus der Session; ein Umschalter im Menü, wenn jemand mehreren Orgs angehört. Mit nur einer Org sieht man davon nichts.
+- Ruft jemand einen Link auf ein Objekt einer anderen eigenen Org auf, wird automatisch umgeschaltet. Objekte fremder Orgs ergeben 404 (nicht 403, damit nichts über ihre Existenz verraten wird).
+- Alle Abfragen laufen über einen Manager `.for_org(org)`. Ein Test mit zwei Orgs prüft für jede Seite, dass nichts aus der zweiten Org auftaucht (siehe Abschnitt 5).
+
+## 3. Fachliche Regeln
+
+### Organisationen
+- Nur der Seiten-Admin legt sie an und ernennt den ersten Org-Admin (vorhandener Nutzer oder per Einladung).
+- Ein Nutzer kann mehreren Organisationen angehören (Modell erlaubt es von Anfang an, auch wenn es zunächst selten ist).
+- Austritt / Entfernen: Spiele bleiben erhalten, die Person erscheint als „ehemaliges Mitglied“ (Name bleibt in alten Spielen, aber nicht in aktuellen Ranglisten).
+
+### Apps
+- `OrgApp` schaltet Kickerliga bzw. Buzzinga pro Org frei. Ohne Freischaltung: Menüpunkt weg, URL ergibt die bestehende „Kein Zugriff“-Seite mit Hinweis, wer die App freischalten kann.
+- Cross-App-Features (noxt!-Pass-Badges, gemeinsamer Kleiderschrank) nur, wenn **beide** Apps in derselben Org aktiv sind.
+
+### Wettbewerbe
+- Gehören zu genau einer Org und einer App. Teilnehmer sind eine Teilmenge der Org-Mitglieder.
+- Jedes Spiel / Quiz gehört zu genau einem Wettbewerb. Alle Beteiligten müssen Teilnehmer sein (Formular bietet nur sie an).
+- **Rating:** eins pro Person, Org und App, aus allen Spielen der Org über alle Wettbewerbe (Ihre Vorgabe „Ratings gelten unabhängig vom Wettbewerb“).
+- **Ranglisten pro Wettbewerb:**
+  - *Ewige Tabelle des Wettbewerbs* = Teilnehmer sortiert nach ihrem (wettbewerbsunabhängigen) Rating, dazu Spiele/Siege **in diesem Wettbewerb**.
+  - *Saisontabelle* = wie heute (alle starten bei 1000), aber nur mit den Spielen dieses Wettbewerbs. Buzzinga macht das mit `quiz_group` schon so; die Kickerliga übernimmt es.
+- Saisons gehören zu einem Wettbewerb; Überschneidungsprüfung nur innerhalb des Wettbewerbs.
+- Kicker-Spieltagskalender, Bereitschaften und automatischer Spielplan laufen pro Wettbewerb (jeder Wettbewerb kann eigene Spieltage haben, z. B. Standort A und B).
+- XP, Badges, Kronen und Währung: pro Org (nicht pro Wettbewerb), sonst wird es für die Spieler unübersichtlich.
+
+### Einladungen
+- Org-Admin gibt E-Mail-Adresse(n), Rolle und optional Wettbewerbe an; die Seite verschickt einen Link mit Token (7 Tage gültig, einmalig, widerrufbar).
+- **Bestehender Nutzer** (E-Mail gehört schon zu einem Konto, `login_emails.trusted_owner`): nach dem Login „Einladung annehmen / ablehnen“. Ohne Zustimmung wird niemand Mitglied.
+- **Neuer Nutzer:** Der Link öffnet eine Registrierung nur für diese Einladung (Google oder Benutzername + Passwort). Die Adresse gilt danach als bestätigt. Die allgemeine Registrierung bleibt geschlossen; `AccountAdapter.is_open_for_signup` lässt nur mit gültigem Token durch. Für die Google-Selbstregistrierung (`SocialAccountAdapter.is_open_for_signup`) muss entschieden werden, ob sie ohne Einladung offen bleibt (Frage 5).
+- Kicker-Gastspieler ohne Login: Einladung kann direkt mit einem bestehenden `Player` verknüpft werden, so übernimmt die neue Person dessen Spiele (die bestehende Seite „Das bin ich“ `kicker:claim` wird dafür eingeschränkt auf die eigene Org).
+
+### Avatare
+- `OrgAvatarPolicy` legt fest:
+  - **Standard-Outfit** der Org (heute fest „noxt!-Shirt, Neon-Shorts, barfuß“ in `kicker/shop.py`), inkl. Org-Farben/Logo auf dem Shirt.
+  - **Exklusive Teile** (nur in dieser Org kauf- oder tragbar, z. B. Firmentrikot).
+  - **Gesperrte Teile** (z. B. „shirtless“/„bikini“ in einer Firmen-Org).
+  - optional **Pflicht-Outfit im Wettbewerb** (z. B. Trikot in der Liga-Ansicht), getrennt vom frei gewählten Outfit.
+- Umsetzung in `noxt-avatars`: Rendering bekommt die Policy als Parameter; gesperrte Teile werden durch den Standard ersetzt, nicht gelöscht (wechselt jemand die Org, ist sein Kleiderschrank noch da).
+- Kleiderschrank (`WardrobeItem`) bleibt pro Person; exklusive Teile bekommen `organization`.
+
+## 4. Umsetzung in Phasen
+
+Jede Phase ist für sich auslieferbar und ändert für noxt!-Nutzer möglichst wenig sichtbar.
+
+**Phase 0 – Entscheidungen** (Abschnitt 7) klären.
+
+**Phase 1 – Fundament (kein sichtbares Verhalten)**
+- Paket `noxt-orgs` mit `Organization`, `Membership`, `OrgApp`, Middleware, `access`-Helfern, Django-Admin für den Seiten-Admin.
+- Datenmigration: Organisation „noxt!“ anlegen, Mitglieder übernehmen (Frage 1), Kicker und Buzzinga für noxt! freischalten, bisherige `use_kicker`-Inhaber und Staff-Nutzer als Admins/Mitglieder übernehmen.
+
+**Phase 2 – Mandantentrennung**
+- `organization`-Feld auf allen Quelldaten (nullable → befüllen mit noxt! → `NOT NULL`).
+- Managers `.for_org()`, alle Views, Formulare, Autocompletes, API, Exporte, Management-Commands (`kicker_recompute`, `kicker_schedule`, `quizliga_recompute`) org-bewusst; Recompute pro Org.
+- `kicker.use_kicker` durch `darf_app` ersetzen (Permission bleibt als Übergang erhalten).
+- Isolationstests mit zwei Organisationen.
+
+**Phase 3 – Wettbewerbe**
+- Modell `Competition` + Teilnehmer.
+- Buzzinga: jede bisherige `auth.Group` mit Quiz-Ergebnissen → Wettbewerb in noxt!, Mitglieder übernehmen, `quiz_group` → `competition`.
+- Kicker: ein Wettbewerb „Kickerliga“ in noxt! mit allen Spielern, alle Spiele, Saisons und Spieltage dorthin.
+- Ranglisten, Saisons, Kalender, Matchmaker pro Wettbewerb; Wettbewerbsauswahl in der Navigation, wenn es mehrere gibt.
+
+**Phase 4 – Org-Verwaltung und Einladungen**
+- Oberfläche für Org-Admins: Mitglieder, Einladungen, Rollen, Wettbewerbe, Saisons, Spieltage.
+- Oberfläche für den Seiten-Admin: Organisationen, Apps, Org-Admins (reicht zunächst im Django-Admin).
+- Einladungs-Workflow inkl. E-Mail und Registrierung per Token.
+
+**Phase 5 – Avatar-Richtlinien**
+- `OrgAvatarPolicy`, Anpassung `noxt-avatars` und beider Shops.
+
+**Phase 6 – Ergänzungen** (Abschnitt 6), nach Bedarf.
+
+## 5. Risiken und wie man sie abfängt
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Daten einer Org tauchen in einer anderen auf (vergessener Filter) | Org-Filter im Manager statt in jeder View; Test, der mit zwei Orgs jede URL abruft und nach Namen der fremden Org sucht |
+| Recompute dauert länger bzw. rechnet die falsche Menge | pro Org rechnen; Tests, dass ein Spiel in Org B Ratings in Org A nicht verändert |
+| Ratings/XP für noxt! ändern sich durch die Migration | vor und nach der Migration exportieren und vergleichen (ein Command `org_migration_check`); solange alle bisherigen Daten in noxt! liegen, muss alles gleich bleiben |
+| Zwei Repos + zwei Pakete gleichzeitig ändern | Reihenfolge: `noxt-orgs` → `noxt-avatars` → `kicker` → `buzzinga-website`; Versionen pinnen statt `@main` |
+| Einladungslinks werden weitergegeben | einmalig, ablaufend, Token nur gehasht gespeichert, Annahme protokolliert |
+| Datenschutz | Datenschutzerklärung ergänzen (Org-Admins sehen Name und E-Mail ihrer Mitglieder); Austritt/Löschung definieren |
+
+## 6. Vorschläge für Ergänzungen und Verbesserungen
+
+1. **Einladungslink zum Teilen** (mehrfach nutzbar, mit Ablaufdatum und Höchstzahl), z. B. für einen Teams-Kanal. Spart dem Org-Admin das Eintippen von Adressen.
+2. **Beitritt per E-Mail-Domain:** Wer sich mit Google und `@noxt.de` anmeldet, landet nach Bestätigung durch den Org-Admin (oder automatisch) in noxt!. Passt gut zum vorhandenen Google-Login.
+3. **Beitrittsanfrage für Wettbewerbe:** offene Wettbewerbe, denen Mitglieder selbst beitreten können, statt dass der Org-Admin jeden einzeln hinzufügt.
+4. **Wettbewerbsleitung als eigene Rolle**, damit z. B. die Quiz-Runde einer Abteilung ihre Saisons selbst pflegt, ohne Org-Admin zu sein.
+5. **Org-Branding:** Logo, Farben und Name im Seitenkopf. Dieselben Farben treiben das Standard-Outfit, so muss man sie nur einmal pflegen.
+6. **Protokoll der Admin-Aktionen** (eingeladen, entfernt, Ergebnis bestätigt, Rolle geändert), für Nachvollziehbarkeit bei mehreren Admins.
+7. **Wettbewerbsarten:** heute nur Liga mit Saisons; später Turnier (K.-o./Gruppen) als eigener Typ am selben Modell.
+8. **Wettbewerbsübergreifende Ehrungen** innerhalb der Org („Org-Meister“ über alle Wettbewerbe), da das Rating ohnehin wettbewerbsunabhängig ist.
+9. **Archivieren statt Löschen** für Organisationen und Wettbewerbe; Historie bleibt lesbar.
+10. **Export pro Org** (bestehenden Kicker-Export und Quiz-Daten zusammenführen), damit eine Org ihre Daten mitnehmen kann.
+11. **Benachrichtigungen** (E-Mail, später Push) für Einladung, Spiel zu bestätigen, Saisonende.
+12. **Grenzen pro Org** (Anzahl Mitglieder/Wettbewerbe) und eine Übersicht für den Seiten-Admin, falls später fremde Organisationen dazukommen.
+13. **Quizinhalte:** Kategorien und Fragen sind heute global. Vorschlag: globaler Fundus für alle plus optional org-private Kategorien (z. B. Firmen-Insider-Quiz).
+14. **Subdomain oder URL-Präfix pro Org** (`noxt.buzzinga.de` oder `/o/noxt/…`) als spätere Option; für den Start reicht die aktive Org in der Session.
+
+## 7. Offene Fragen (mit Empfehlung)
+
+1. **Wer gehört nach der Migration zu noxt!?** Alle bestehenden Konten, oder nur Kicker-Spieler und Mitglieder bestimmter Quiz-Gruppen? Gibt es heute Quiz-Gruppen, die nicht zu noxt! gehören (Freundeskreis)? Empfehlung: Liste der Gruppen durchgehen; Nicht-noxt!-Gruppen werden eigene Organisationen.
+2. **Mehrere Organisationen pro Person?** Empfehlung: ja im Modell, mit Org-Umschalter.
+3. **Rating, XP, Badges, Währung pro Organisation?** Empfehlung: ja (sonst Datenleck und unsinnige Badges). Der Avatar-Look und der Kleiderschrank bleiben pro Person.
+4. **Ranglisten pro Wettbewerb:** Reicht „Teilnehmer nach globalem Rating + Saisontabelle aus Wettbewerbsspielen“, oder soll es auch eine ewige Tabelle nur aus Wettbewerbsspielen geben? Empfehlung: Ersteres, das ist mit Ihrer Vorgabe konsistent.
+5. **Google-Selbstregistrierung ohne Einladung** weiter erlauben? Dann landet so ein Konto ohne Organisation und sieht nur eine Hinweisseite. Empfehlung: erlauben, aber ohne Org kein Zugriff auf Apps (plus Domain-Beitritt, Vorschlag 2).
+6. **Dürfen Org-Admins weitere Org-Admins ernennen?** Ihre Vorgabe: der Seiten-Admin weist den Org-Admin aus. Empfehlung: nur der Seiten-Admin, später ggf. Org-Admins mit „Inhaber“-Rolle.
+7. **Kicker-Gastspieler ohne Login** behalten? Empfehlung: ja, pro Org, mit Übernahme bei Einladung.
+
+## 8. Phase 1: umgesetzt
+
+App `organizations` (vorerst in diesem Repository; sie importiert nichts aus den anderen Apps und kann in Phase 2 in ein eigenes Paket wandern, wenn die Kickerliga sie braucht):
+
+- Modelle `Organization`, `Membership` (Rolle Admin/Mitglied, Austritt über `left_at`, Historie bleibt), `OrgApp`.
+- `organizations.access`: `organizations_of`, `is_member`, `is_org_admin`, `can_manage`, `app_enabled`, `can_use_app`.
+- `organizations.current.current_org(request)`: aktive Organisation aus der Session, sonst die zuerst beigetretene.
+- Umschalter in der Navigationsleiste, nur für Personen in mehreren Organisationen (`POST /organisation/wechseln/`).
+- Django-Admin für Organisationen und Mitgliedschaften, nur für Superuser.
+- Datenmigration legt noxt! mit Kickerliga und Buzzinga an.
+- Befehle `org_create` und `org_members`.
+- Die Apps prüfen die Organisation noch nicht; für die Nutzer ändert sich außer dem Umschalter nichts.
+
+### Einspielen auf dem Server
+
+1. In `settings.py` (nicht im Repository) **vor dem Deploy** ergänzen, nach der `TEMPLATES`-Definition:
+
+   ```python
+   from organizations.conf import configure as configure_orgs
+   configure_orgs(globals())
+   ```
+
+   Ohne diese Zeilen startet die Seite nicht mehr, weil `urls.py` die neue App einbindet.
+2. `python manage.py migrate`
+3. Familie anlegen und Mitglieder zuordnen, jeweils erst mit `--dry-run` prüfen:
+
+   ```bash
+   python manage.py org_create "Familie Schroekirschlüschwa" --apps buzzinga
+   python manage.py org_members familie-schroekirschlueschwa --add Ilka Curchy Renan Jannes Sven Janike Gregor Ingrid Steffen --dry-run
+   python manage.py org_members noxt --add Steffen --admin --dry-run
+   python manage.py org_members familie-schroekirschlueschwa --add Steffen --admin --dry-run
+   python manage.py org_members noxt --rest --dry-run
+   ```
+
+   Namen werden als Benutzername, sonst als eindeutiger Vorname gesucht; ist ein Name unbekannt oder mehrdeutig, wird nichts gespeichert. Ohne `--dry-run` wiederholen. `--rest` nimmt alle Konten, die zu keiner Organisation gehören, in noxt! auf, deshalb zuletzt.
+4. Kontrolle: `python manage.py org_members noxt` und `python manage.py org_members familie-schroekirschlueschwa`.
