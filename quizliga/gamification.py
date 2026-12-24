@@ -282,14 +282,16 @@ def game_type_badges(game_types):
                   "gametypes", icon="fa-solid fa-puzzle-piece") for gt in game_types]
 
 
-def all_badges(game_types):
+def all_badges(game_types, with_kicker=True):
+    """The catalogue; the noxt!-Pass badges only with the Kickerliga installed (and, if
+    ``with_kicker`` is False, e.g. for an organisation without it, not at all)."""
     from django.apps import apps
 
-    badges = [b for b in STATIC_BADGES if b.category != "noxt" or apps.is_installed("kicker")]
+    badges = [b for b in STATIC_BADGES if b.category != "noxt" or (with_kicker and apps.is_installed("kicker"))]
     # Game-type badges go right before "Allrounder".
     index = next(i for i, b in enumerate(badges) if b.key == "allrounder")
     return badges[:index] + game_type_badges(game_types) + badges[index:]
 
 
-def badges_by_key(game_types):
-    return {badge.key: badge for badge in all_badges(game_types)}
+def badges_by_key(game_types, with_kicker=True):
+    return {badge.key: badge for badge in all_badges(game_types, with_kicker)}

@@ -31,7 +31,7 @@ class EarningTests(QuizFixtures, TestCase):
         self.assertIn("Badge: Erstes Quiz", anna)
         self.assertIn("Platz 2", self.labels("ben", result))
         self.assertNotIn("Sieg", self.labels("carla", result))
-        self.assertEqual(wallet.balance(self.users["anna"]), self.coins("anna"))
+        self.assertEqual(wallet.balance(self.users["anna"], self.org), self.coins("anna"))
 
     def test_level_up_brings_coins(self):
         for day in range(1, 8):
@@ -80,27 +80,27 @@ class EarningTests(QuizFixtures, TestCase):
 class ShopTests(QuizFixtures, TestCase):
     def setUp(self):
         self.anna = self.users["anna"]
-        SparkTransaction.objects.create(user=self.anna, amount=500, kind="correction", reason="Startguthaben (Test)")
+        SparkTransaction.objects.create(user=self.anna, organization=self.org, amount=500, kind="correction", reason="Startguthaben (Test)")
         shared.save_look(self.anna, {"hair": "afro"})
 
     def test_buy_outfit_goes_to_wardrobe_and_is_worn(self):
-        wallet.buy(self.anna, "acc_pet", "owl")
-        self.assertEqual(wallet.balance(self.anna), 250)
+        wallet.buy(self.anna, self.org, "acc_pet", "owl")
+        self.assertEqual(wallet.balance(self.anna, self.org), 250)
         self.assertIn("acc_pet:owl", shared.wardrobe(self.anna))
         self.assertEqual(shared.config_for(self.anna, CONTEXT)["acc_pet"], "owl")
         with self.assertRaisesMessage(wallet.ShopError, "Den hast du schon."):
-            wallet.buy(self.anna, "acc_pet", "owl")
+            wallet.buy(self.anna, self.org, "acc_pet", "owl")
 
     def test_not_enough_coins(self):
         with self.assertRaisesMessage(wallet.ShopError, "fehlen dir"):
-            wallet.buy(self.anna, "top", "quiz_jacket")
-            wallet.buy(self.anna, "acc_pet", "parrot")
-        self.assertEqual(wallet.balance(self.anna), 200)
+            wallet.buy(self.anna, self.org, "top", "quiz_jacket")
+            wallet.buy(self.anna, self.org, "acc_pet", "parrot")
+        self.assertEqual(wallet.balance(self.anna, self.org), 200)
 
     def test_pieces_bought_in_the_kickerliga_count_as_owned(self):
         shared.add_to_wardrobe(self.anna, "top:tux", "kicker_shop")
         with self.assertRaisesMessage(wallet.ShopError, "Den hast du schon."):
-            wallet.buy(self.anna, "top", "tux")
+            wallet.buy(self.anna, self.org, "top", "tux")
         wallet.wear(self.anna, "top", "tux")
         self.assertEqual(shared.config_for(self.anna, CONTEXT)["top"], "tux")
 
@@ -111,8 +111,8 @@ class ShopTests(QuizFixtures, TestCase):
             wallet.wear(self.anna, "frame", "gold")
 
     def test_frames_and_backgrounds(self):
-        wallet.buy(self.anna, "frame", "gold")
-        wallet.buy(self.anna, "background", "studio")
+        wallet.buy(self.anna, self.org, "frame", "gold")
+        wallet.buy(self.anna, self.org, "background", "studio")
         entry = portraits([self.anna])[self.anna.pk]
         self.assertIn("ql-frame-gold", entry["classes"])
         self.assertIn("ql-bg-studio", entry["classes"])
@@ -120,19 +120,19 @@ class ShopTests(QuizFixtures, TestCase):
         self.assertNotIn("ql-frame", portraits([self.anna])[self.anna.pk]["classes"])
 
     def test_motto_and_name_colour_prices(self):
-        wallet.set_motto(self.anna, "Wer fragt, gewinnt.")
-        wallet.set_motto(self.anna, "Wissen ist Macht.")
-        wallet.set_motto(self.anna, "")
-        wallet.set_name_color(self.anna, "gold")
-        wallet.set_name_color(self.anna, "blue")
-        self.assertEqual(wallet.balance(self.anna), 500 - 50 - 20 - 150)
+        wallet.set_motto(self.anna, self.org, "Wer fragt, gewinnt.")
+        wallet.set_motto(self.anna, self.org, "Wissen ist Macht.")
+        wallet.set_motto(self.anna, self.org, "")
+        wallet.set_name_color(self.anna, self.org, "gold")
+        wallet.set_name_color(self.anna, self.org, "blue")
+        self.assertEqual(wallet.balance(self.anna, self.org), 500 - 50 - 20 - 150)
         self.assertEqual(portraits([self.anna])[self.anna.pk]["name_class"], "ql-nc ql-nc-blue")
 
     def test_earned_pieces(self):
         self.assertFalse(wallet.earned(self.anna))
-        PlayerBadge.objects.create(user=self.anna, key="host_20", unlocked_on=datetime.date(2027, 1, 1),
+        PlayerBadge.objects.create(user=self.anna, organization=self.org, key="host_20", unlocked_on=datetime.date(2027, 1, 1),
                                    last_earned_on=datetime.date(2027, 1, 1))
-        Crown.objects.create(game_type=self.game_type, user=self.anna, wins=3, since=datetime.date(2027, 1, 1))
+        Crown.objects.create(game_type=self.game_type, organization=self.org, user=self.anna, wins=3, since=datetime.date(2027, 1, 1))
         self.assertEqual(wallet.earned(self.anna), {"acc_hand:golden_mic", "acc_neck:crown_pin"})
         wallet.wear(self.anna, "acc_neck", "crown_pin")
         self.assertIn("<svg", portraits([self.anna])[self.anna.pk]["svg"])
@@ -141,16 +141,16 @@ class ShopTests(QuizFixtures, TestCase):
         self.assertNotEqual(portraits([self.anna])[self.anna.pk]["svg"], with_pin)  # the pin comes off
 
     def test_negative_balance_blocks_buying(self):
-        SparkTransaction.objects.create(user=self.anna, amount=-600, kind="correction", reason="Korrektur")
+        SparkTransaction.objects.create(user=self.anna, organization=self.org, amount=-600, kind="correction", reason="Korrektur")
         with self.assertRaises(wallet.ShopError):
-            wallet.buy(self.anna, "acc_hand", "cards")
+            wallet.buy(self.anna, self.org, "acc_hand", "cards")
 
 
 class ShopPageTests(QuizFixtures, TestCase):
     def setUp(self):
         self.anna = self.users["anna"]
         self.client.force_login(self.anna)
-        SparkTransaction.objects.create(user=self.anna, amount=300, kind="correction", reason="Start")
+        SparkTransaction.objects.create(user=self.anna, organization=self.org, amount=300, kind="correction", reason="Start")
 
     def test_shop_page_and_buying(self):
         url = reverse("quizliga:shop")
@@ -159,7 +159,7 @@ class ShopPageTests(QuizFixtures, TestCase):
         self.assertContains(response, "⚡ 300")
         self.assertContains(response, "Bau dir zuerst einen")
         self.client.post(url, {"action": "buy", "item": "acc_hand:buzzer", "anchor": "x"})
-        self.assertEqual(wallet.balance(self.anna), 200)
+        self.assertEqual(wallet.balance(self.anna, self.org), 200)
         response = self.client.post(url, {"action": "buy", "item": "top:quiz_jacket"}, follow=True)
         self.assertContains(response, "fehlen dir")
 

@@ -1,5 +1,4 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -9,7 +8,10 @@ from gameFiles.models import QuizGameResult
 
 from avatars import drawing
 
+from organizations.models import KICKER
+
 from . import avatar as quiz_avatar
+from .access import member_or_404, quizliga_required, result_or_404
 from .forms import ReviewForm
 from .models import QuizCosmetics, QuizReview
 from .gamification import COINS_FAIR_TEAMS
@@ -17,10 +19,10 @@ from . import names as quiz_names
 from .services import noxt_pass, rating, reviews, seasons
 
 
-@login_required
+@quizliga_required
 @require_POST
 def review_quiz(request, pk):
-    result = get_object_or_404(QuizGameResult, pk=pk)
+    result = result_or_404(request, pk)
     if not reviews.can_review(request.user, result):
         raise PermissionDenied
     review = QuizReview.objects.filter(result=result, user=request.user).first()
@@ -57,28 +59,29 @@ def rating_help(request):
     })
 
 
-@login_required
+@quizliga_required
 def my_profile(request):
     return redirect("quizliga:profile", pk=request.user.pk)
 
 
-@login_required
+@quizliga_required
 def profile(request, pk):
-    from django.contrib.auth.models import User
 
     from .gamification import level_info
     from .models import RatingSnapshot, XPEntry
     from .services import profile as profile_service
     from .services.progress import progress_start, xp_totals
 
-    player = get_object_or_404(User, pk=pk)
-    history = list(RatingSnapshot.objects.filter(user=player).select_related("result__game_type").order_by("seq"))
-    badges = profile_service.catalog()
+    org = request.quiz_org
+    player = member_or_404(request, pk)
+    history = list(RatingSnapshot.objects.filter(user=player, organization=org)
+                   .select_related("result__game_type").order_by("seq"))
+    badges = profile_service.catalog(org)
     deltas = {s.result_id: s.delta for s in history}
     kinds = {"quiz": "", "host": "Moderiert: ", "review": "Bewertet: ", "content": "Beitrag", "season": "Saison",
              "stake": "Tipp/Kopfgeld"}
     recent = []
-    for entry in (XPEntry.objects.filter(user=player).select_related("result__game_type", "result__category_ref", "season")
+    for entry in (XPEntry.objects.filter(user=player, organization=org).select_related("result__game_type", "result__category_ref", "season")
                   .order_by("-seq")[:10]):
         names = [badges[b["key"]].name for b in entry.badges
                  if b["key"] in badges and (not badges[b["key"]].private or player == request.user)]
@@ -92,27 +95,27 @@ def profile(request, pk):
                        "delta": deltas.get(entry.result_id) if entry.kind == "quiz" else None})
     from .services import wallet
 
-    portraits = quiz_avatar.portraits([player], full=True)
-    badge_groups = profile_service.badges_of(player, request.user)
+    portraits = quiz_avatar.portraits([player], full=True, org=org)
+    badge_groups = profile_service.badges_of(player, request.user, org)
     return render(request, "quizliga/profile.html", {
         "player": player,
         "portraits": portraits,
         "figure": portraits[player.pk]["svg"],
         "figure_classes": portraits[player.pk]["classes"],
-        "titles": seasons.titles_of(player),
+        "titles": seasons.titles_of(player, org),
         "display_name": portraits[player.pk]["name"],
         "name_limits": (quiz_names.MIN_LENGTH, quiz_names.MAX_LENGTH),
-        "kicker": noxt_pass.kicker_profile(player),
+        "kicker": noxt_pass.kicker_profile(player) if org.has_app(KICKER) else None,
         "motto": QuizCosmetics.objects.filter(user=player).values_list("motto", flat=True).first() or "",
-        "balance": wallet.balance(player) if player == request.user else None,
+        "balance": wallet.balance(player, org) if player == request.user else None,
         "own": player == request.user,
-        "level": level_info(xp_totals([player.pk]).get(player.pk, 0)),
+        "level": level_info(xp_totals(org, [player.pk]).get(player.pk, 0)),
         "rating": history[-1] if history else None,
         "rated_quizzes": len(history),
         "chart_labels": [s.played_on.strftime("%d.%m.%y") for s in history],
         "chart_values": [s.rating for s in history],
         "badge_count": sum(len(items) for _, items in badge_groups),
-        "skills": profile_service.skills_for(player),
+        "skills": profile_service.skills_for(player, org),
         "badge_groups": badge_groups,
         "recent_xp": recent,
         "start": progress_start(),
@@ -120,18 +123,18 @@ def profile(request, pk):
     })
 
 
-@login_required
+@quizliga_required
 def badge_list(request):
     from .gamification import RARITY_XP
     from .services import profile as profile_service
 
     return render(request, "quizliga/badges.html", {
-        "groups": profile_service.badge_page(request.user),
+        "groups": profile_service.badge_page(request.user, request.quiz_org),
         "rarity_xp": RARITY_XP,
     })
 
 
-@login_required
+@quizliga_required
 def avatar_edit(request):
     from avatars import drawing
     from avatars import services as shared
@@ -165,7 +168,7 @@ def avatar_edit(request):
     })
 
 
-@login_required
+@quizliga_required
 def avatar_preview(request):
     """SVG for the editor's live preview (``view=full``: whole figure). Pieces the user does not
     own fall back to the standard piece, unknown values to the defaults."""
@@ -183,29 +186,29 @@ def avatar_preview(request):
     return HttpResponse(drawing.render(config, full=request.GET.get("view") == "full"), content_type="image/svg+xml")
 
 
-@login_required
+@quizliga_required
 def shop_view(request):
     from avatars import services as shared
 
     from . import shop
     from .services import wallet
 
-    user = request.user
+    user, org = request.user, request.quiz_org
     if request.method == "POST":
         action = request.POST.get("action")
         slot, _, key = request.POST.get("item", "").partition(":")
         try:
             if action == "buy":
-                item = wallet.buy(user, slot, key)
+                item = wallet.buy(user, org, slot, key)
                 messages.success(request, f"Gekauft und angezogen: {item.name}.")
             elif action == "wear":
                 wallet.wear(user, slot, key)
                 messages.success(request, "Angezogen." if key else "Abgelegt.")
             elif action == "motto":
-                wallet.set_motto(user, request.POST.get("motto", ""))
+                wallet.set_motto(user, org, request.POST.get("motto", ""))
                 messages.success(request, "Profil-Spruch gespeichert.")
             elif action == "name_color":
-                wallet.set_name_color(user, request.POST.get("name_color", ""))
+                wallet.set_name_color(user, org, request.POST.get("name_color", ""))
                 messages.success(request, "Namensfarbe gespeichert.")
         except wallet.ShopError as exc:
             messages.error(request, str(exc))
@@ -229,7 +232,7 @@ def shop_view(request):
 
     earned_now = wallet.earned(user)
     return render(request, "quizliga/shop.html", {
-        "balance": wallet.balance(user),
+        "balance": wallet.balance(user, org),
         "has_avatar": has_avatar,
         "portrait": drawing.render(config),
         "outfit": [{"slot": slot, "label": label, "rows": outfit_rows(shop.OUTFIT[slot])}
@@ -251,14 +254,14 @@ def shop_view(request):
     })
 
 
-@login_required
+@quizliga_required
 def account(request):
     from . import gamification as g
     from .services import wallet
 
     return render(request, "quizliga/account.html", {
-        "balance": wallet.balance(request.user),
-        "rows": wallet.ledger(request.user),
+        "balance": wallet.balance(request.user, request.quiz_org),
+        "rows": wallet.ledger(request.user, request.quiz_org),
         "rules": [
             ("Quiz gespielt", g.COINS_QUIZ), ("Sieg", g.COINS_WIN), ("Platz 2 (ab 3 Teams)", g.COINS_SECOND),
             ("Quiz moderiert (sobald jemand anderes dafür einsteht)", g.COINS_HOST),
@@ -273,14 +276,14 @@ def account(request):
     })
 
 
-@login_required
+@quizliga_required
 def season_list(request):
     from . import gamification as g
     from .models import QuizSeason
 
     seasons.ensure_closed()
     rows, people = [], []
-    for season in QuizSeason.objects.select_related("quiz_group"):
+    for season in QuizSeason.objects.filter(organization=request.quiz_org).select_related("quiz_group", "organization"):
         if season.start > timezone.localdate():
             rows.append({"season": season, "upcoming": True})
             continue
@@ -293,25 +296,25 @@ def season_list(request):
                      "placed": sum(1 for e in entries if e["place"]), "leaders": entries[:5] if season.is_running else []})
         people += [e["user"] for e in rows[-1]["leaders"]]
     return render(request, "quizliga/seasons.html", {
-        "rows": rows, "portraits": quiz_avatar.portraits(people), "prizes": g.SEASON_PRIZES,
+        "rows": rows, "portraits": quiz_avatar.portraits(people, org=request.quiz_org), "prizes": g.SEASON_PRIZES,
     })
 
 
-@login_required
+@quizliga_required
 @require_POST
 def plan_create(request):
     from .services import stakes
 
     generated = request.session.pop("quiz_generator", None)
-    if not generated or len(generated.get("teams", [])) < 2:
+    if not generated or len(generated.get("teams", [])) < 2 or generated.get("organization") != request.quiz_org.pk:
         messages.error(request, "Bitte zuerst Teams einteilen.")
         return redirect("quizliga:teams")
-    plan = stakes.create_plan(request.user, generated)
+    plan = stakes.create_plan(request.user, request.quiz_org, generated)
     messages.success(request, "Teams festgelegt. Jetzt kann getippt werden, bis das Ergebnis eingetragen ist.")
     return redirect("quizliga:plan", pk=plan.pk)
 
 
-@login_required
+@quizliga_required
 def plan_detail(request, pk):
     from django.contrib.auth.models import User
 
@@ -319,7 +322,7 @@ def plan_detail(request, pk):
     from .services import stakes, wallet
 
     stakes.settle_and_recompute()
-    plan = get_object_or_404(QuizPlan, pk=pk)
+    plan = get_object_or_404(QuizPlan, pk=pk, organization=request.quiz_org)
     if request.method == "POST":
         try:
             if request.POST.get("action") == "cancel":
@@ -345,17 +348,17 @@ def plan_detail(request, pk):
         })
     people = list(members.values()) + [b.user for b in bets]
     return render(request, "quizliga/plan.html", {
-        "plan": plan, "teams": teams, "portraits": quiz_avatar.portraits(people),
+        "plan": plan, "teams": teams, "portraits": quiz_avatar.portraits(people, org=request.quiz_org),
         "own_team": next((t["index"] for t in teams if request.user in t["members"]), None),
         "open": stakes.plan_open(plan), "my_bet": next((b for b in bets if b.user_id == request.user.pk), None),
-        "can_cancel": stakes.plan_open(plan) and (request.user.is_staff or request.user.pk == plan.created_by_id),
-        "balance": wallet.balance(request.user), "limits": (stakes.BET_MIN, stakes.BET_MAX),
+        "can_cancel": stakes.plan_open(plan) and stakes.can_cancel(plan, request.user),
+        "balance": wallet.balance(request.user, request.quiz_org), "limits": (stakes.BET_MIN, stakes.BET_MAX),
         "hours": stakes.PLAN_HOURS, "fair_bonus": COINS_FAIR_TEAMS,
         "bet_won": QuizBet.WON,
     })
 
 
-@login_required
+@quizliga_required
 def results(request):
     """All confirmed quizzes, newest first, with what still needs doing on top."""
     from django.core.paginator import Paginator
@@ -365,8 +368,10 @@ def results(request):
     from gameFiles.models import QuizGameResult
     from gameFiles.services.quiz_results import open_results_for
 
-    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams()
-                                     .annotate(stars=Avg("reviews__stars"), review_count=Count("reviews", distinct=True)))
+    org = request.quiz_org
+    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams()
+                                     .annotate(stars=Avg("reviews__stars"), review_count=Count("reviews", distinct=True)),
+                                     org=org)
     page = Paginator(filterset.qs.order_by("-quiz_date", "-created_at"), 20).get_page(request.GET.get("seite"))
     rows, people = [], []
     for result in page:
@@ -380,8 +385,8 @@ def results(request):
     query.pop("seite", None)
     return render(request, "quizliga/results.html", {
         "rows": rows, "page": page, "query": query.urlencode(), "filterset": filterset,
-        "portraits": quiz_avatar.portraits(people),
-        "open_results": open_results_for(request.user), "unreviewed": reviews.unreviewed_for(request.user),
+        "portraits": quiz_avatar.portraits(people, org=org),
+        "open_results": open_results_for(request.user, org), "unreviewed": reviews.unreviewed_for(request.user, org),
     })
 
 
@@ -398,24 +403,24 @@ def _prefill_url(teams):
     return f"{reverse('gameFiles:quiz-result-create')}?{urlencode(params)}"
 
 
-@login_required
+@quizliga_required
 def teams(request):
     """Team generator, fixed teams to tip on, and bounties."""
-    from django.contrib.auth.models import User
-
     from gameFiles.forms import RandomTeamAssignmentForm
+    from organizations.access import members_of
 
     from .models import QuizBounty, QuizPlan
     from .services import stakes, wallet
 
+    org = request.quiz_org
     generated, chances, prefill_url = None, {}, None
-    form = RandomTeamAssignmentForm(request.POST if request.POST.get("action") == "generate" else None)
+    form = RandomTeamAssignmentForm(request.POST if request.POST.get("action") == "generate" else None, org=org)
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "bounty":
             try:
-                target = get_object_or_404(User, pk=request.POST.get("target"))
-                stakes.place_bounty(request.user, target, request.POST.get("amount"))
+                target = member_or_404(request, request.POST.get("target") or 0)
+                stakes.place_bounty(request.user, org, target, request.POST.get("amount"))
                 messages.success(request, f"Kopfgeld auf {quiz_names.name_of(target)} ausgesetzt.")
             except wallet.ShopError as exc:
                 messages.error(request, str(exc))
@@ -425,16 +430,18 @@ def teams(request):
             prefill_url = _prefill_url(generated)
             # Kept server-side: "Teams festlegen" turns exactly this into a quiz plan.
             request.session["quiz_generator"] = {
+                "organization": org.pk,
                 "fair": (form.cleaned_data["mode"] or "fair") == "fair",
                 "teams": [{"name": name, "members": [u.pk for u in users], "chance": chances[name]}
                           for name, users in generated.items() if users],
             }
 
     stakes.settle_and_recompute()
-    open_plans = [p for p in QuizPlan.objects.filter(status=QuizPlan.OPEN, result=None)[:10] if stakes.plan_open(p)]
-    bounties = list(QuizBounty.objects.select_related("placed_by", "target", "result")[:20])
-    player_users = list(User.objects.filter(is_active=True, quiz_teams__isnull=False).exclude(pk=request.user.pk)
-                        .distinct())
+    open_plans = [p for p in QuizPlan.objects.filter(organization=org, status=QuizPlan.OPEN, result=None)[:10]
+                  if stakes.plan_open(p)]
+    bounties = list(QuizBounty.objects.filter(organization=org).select_related("placed_by", "target", "result")[:20])
+    player_users = list(members_of(org).filter(is_active=True, quiz_teams__result__in=QuizGameResult.objects.of_org(org))
+                        .exclude(pk=request.user.pk).distinct())
     player_names = quiz_names.names_for(player_users)
     players = sorted(({"user": u, "label": player_names[u.pk] if player_names[u.pk] == u.username
                        else f"{player_names[u.pk]} ({u.username})"} for u in player_users), key=lambda p: p["label"].lower())
@@ -446,7 +453,7 @@ def teams(request):
         if generated else False, "prefill_url": prefill_url,
         "open_plans": open_plans, "bounties": bounties, "players": players,
         "bounty_limits": (stakes.BOUNTY_MIN, stakes.BOUNTY_MAX), "bounty_days": stakes.BOUNTY_DAYS,
-        "portraits": quiz_avatar.portraits(people),
+        "portraits": quiz_avatar.portraits(people, org=org),
     })
 
 
@@ -455,7 +462,7 @@ def stakes_page(request):
     return redirect("quizliga:teams")
 
 
-@login_required
+@quizliga_required
 @require_POST
 def set_name(request):
     try:

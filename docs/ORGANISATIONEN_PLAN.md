@@ -5,12 +5,12 @@ Stand: 24.12.2026 · betrifft `buzzinga-website`, `kicker` und `noxt-avatars`
 ## 0. Entscheidungen und Stand
 
 Entschieden (24.12.2026):
-- Organisationen zum Start: **noxt!** und **Familie Schroekirschlüschwa**. Steffen gehört zu beiden, die acht Familienmitglieder nur zur Familie, alle anderen zu noxt!.
+- Organisationen zum Start: **noxt!** und **Familie Schroekirschlüschwa**. Steffen gehört zu beiden, die acht Familienmitglieder nur zur Familie, alle anderen zu noxt!. Die Familie nutzt nur Buzzinga. Steffen ist einziger Admin beider Organisationen.
 - Eine Person kann mehreren Organisationen angehören.
 - Rating, XP, Badges und Münzen werden pro Organisation geführt.
 - Google-Registrierung ohne Einladung bleibt möglich; so ein Konto gehört zunächst zu keiner Organisation.
 
-Stand: **Phase 1 umgesetzt** (App `organizations` in diesem Repository, siehe Abschnitt 8).
+Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 für Buzzinga umgesetzt** (Abschnitt 9); die Kickerliga folgt.
 
 ## 1. Ausgangslage im Code
 
@@ -227,3 +227,41 @@ App `organizations` (vorerst in diesem Repository; sie importiert nichts aus den
 
    Namen werden als Benutzername, sonst als eindeutiger Vorname gesucht; ist ein Name unbekannt oder mehrdeutig, wird nichts gespeichert. Ohne `--dry-run` wiederholen. `--rest` nimmt alle Konten, die zu keiner Organisation gehören, in noxt! auf, deshalb zuletzt.
 4. Kontrolle: `python manage.py org_members noxt` und `python manage.py org_members familie-schroekirschlueschwa`.
+
+## 9. Phase 2 für Buzzinga: umgesetzt
+
+Die App `organizations` kommt jetzt aus dem Paket **noxt-orgs** (`requirements.txt`); App-Name und Migrationen sind gleich geblieben.
+
+**Zuordnung**
+- Quiz-Gruppen (bis Phase 3 weiter `auth.Group`) gehören über „Quizgruppen der Organisationen“ (`gameFiles.QuizGroupOrganization`) zu einer Organisation. Ihre Ergebnisse zählen nur dort.
+- Saisons, Quiz-Pläne, Kopfgelder und Geistesblitze-Buchungen haben eine Organisation.
+- Rating, XP, Badges und Kronen werden pro Organisation berechnet; jede Person startet in jeder Organisation bei 1000.
+- Kontostand pro Organisation. Was jemand gekauft hat (Rahmen, Spruch, Namensfarbe, Outfit), gehört der Person, wie der gemeinsame Kleiderschrank.
+- Beiträge (öffentliche Elemente und Kategorien) gehören zu keiner Organisation und zählen in jeder, in der die Person Mitglied ist.
+- noxt!-Pass-Badges gibt es nur in Organisationen, die auch die Kickerliga haben.
+
+**Sichtbarkeit und Rechte**
+- Alle Quizliga-Seiten, die Rangliste und die Ergebnis-API brauchen einen Login und eine Organisation, für die Buzzinga freigeschaltet ist. Die Rangliste war bisher öffentlich.
+- Objekte einer anderen Organisation ergeben 404; Auswahllisten (Quizgruppe, Quizmaster, Spieler, Kopfgeld-Ziel, Benutzersuche) enthalten nur Mitglieder bzw. Gruppen der aktiven Organisation.
+- Der Menüpunkt „Quizliga“ erscheint, wenn Buzzinga für die aktive Organisation freigeschaltet ist (bisher: Berechtigung `can_view_noxt_menu`).
+- Schiedsrichter eines Quiz (bestätigen, ablehnen, bestätigte Ergebnisse ändern) sind der Quizmaster und die Admins der Organisation, nicht mehr alle Staff-Nutzer. Der Seiten-Admin (Superuser) darf es weiterhin überall.
+
+**Migration**
+- Jede benutzte Quiz-Gruppe geht an die Organisation, zu der die meisten ihrer Spieler, Quizmaster und Gruppenmitglieder gehören. Es zählen nur Personen, die genau einer Organisation angehören; ohne Stimmen oder bei Gleichstand mit noxt! geht die Gruppe an noxt!.
+- Saisons folgen ihrer Gruppe (Saisons für alle Gruppen: noxt!), Pläne und Kopfgelder ihren Spielern, Buchungen der Person (bei Steffen: noxt!).
+- Abgeleitete Daten (Rating, XP, Badges, Kronen) werden gelöscht und danach neu berechnet.
+
+Nebenbei behoben: Die Seite „Quizze“ stürzte ab, sobald es ein bestätigtes Ergebnis gab (fehlender Template-Filter `get_item`).
+
+### Einspielen auf dem Server
+
+Voraussetzung: Phase 1 ist eingespielt und die Mitglieder sind zugeordnet (`org_members`), denn die Migration ordnet die Quiz-Gruppen danach zu.
+
+```bash
+git pull origin master
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py quizliga_recompute
+```
+
+Danach im Django-Admin unter „Quizgruppen der Organisationen“ prüfen, ob jede Gruppe richtig zugeordnet ist, und neue Quiz-Gruppen dort zuordnen (Ratings, XP und Badges werden danach automatisch neu berechnet). Zum Schluss die Web-App neu laden.

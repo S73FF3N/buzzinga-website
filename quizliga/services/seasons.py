@@ -14,25 +14,26 @@ from django.utils import timezone
 from .rating import MU, SIGMA, display_rating, rate_quiz, rating_start
 
 
-def seasons_for_group(group):
-    """Seasons of a competition (and the ones for all competitions); all seasons without a group."""
+def seasons_for_group(org, group=None):
+    """Seasons of a competition of ``org`` (and the org's ones for all competitions); all seasons of
+    the org without a group."""
     from ..models import QuizSeason
 
-    qs = QuizSeason.objects.select_related("quiz_group")
+    qs = QuizSeason.objects.filter(organization=org).select_related("quiz_group")
     if group is not None:
         qs = qs.filter(Q(quiz_group=group) | Q(quiz_group__isnull=True))
     return list(qs)
 
 
-def running(group=None):
+def running(org, group=None):
     today = timezone.localdate()
-    return next((s for s in seasons_for_group(group) if s.start <= today <= s.end), None)
+    return next((s for s in seasons_for_group(org, group) if s.start <= today <= s.end), None)
 
 
 def results_of(season):
     from gameFiles.models import QuizGameResult
 
-    qs = (QuizGameResult.objects.confirmed()
+    qs = (QuizGameResult.objects.confirmed().of_org(season.organization)
           .filter(quiz_date__gte=max(season.start, rating_start()), quiz_date__lte=season.end)
           .prefetch_related("teams__members").select_related("quizmaster"))
     if season.quiz_group_id:
@@ -99,11 +100,11 @@ def awards(season, results=None):
     return out
 
 
-def titles_of(user):
-    """Finished seasons the user won: ``["Quizmeister Herbst 2027", …]``."""
+def titles_of(user, org):
+    """Finished seasons of ``org`` the user won: ``["Quizmeister Herbst 2027", …]``."""
     from ..models import XPEntry
 
-    seasons = (XPEntry.objects.filter(user=user, kind=XPEntry.SEASON, badges__icontains="season_champion")
+    seasons = (XPEntry.objects.filter(user=user, organization=org, kind=XPEntry.SEASON, badges__icontains="season_champion")
                .select_related("season").order_by("-season__end"))
     return [f"Quizmeister {e.season.name}" for e in seasons if e.season]
 

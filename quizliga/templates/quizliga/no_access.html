@@ -1,0 +1,14 @@
+{% extends "index.html" %}
+{% block content %}
+<div class="container py-5" style="max-width: 640px;">
+    <h1 class="h3 mb-3">Kein Zugang zur Quizliga</h1>
+    {% if org %}
+        <p>Für „{{ org.name }}“ ist die Quizliga nicht freigeschaltet.</p>
+        {% if my_orgs %}<p>Wechsle oben rechts in eine andere Organisation.</p>{% endif %}
+    {% else %}
+        <p>Die Quizliga gibt es nur innerhalb einer Organisation, und du gehörst noch zu keiner.
+           Bitte die Person, die eure Organisation verwaltet, dich einzuladen.</p>
+    {% endif %}
+    <a class="btn btn-outline-light" href="{% url 'home' %}">Zur Startseite</a>
+</div>
+{% endblock %}

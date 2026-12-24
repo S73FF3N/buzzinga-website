@@ -6,7 +6,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from gameFiles.models import QuizGroupOrganization
 from gameFiles.tests.helpers import QuizFixtures
+from organizations.models import Organization
 from quizliga import gamification as g
 from quizliga.models import PlayerBadge, QuizSeason, XPEntry
 from quizliga.services import seasons, wallet
@@ -15,8 +17,12 @@ from quizliga.services.recompute import recompute_all
 JAN = datetime.date(2026, 1, 1)
 
 
-def season(name="Winter", start=JAN, end=datetime.date(2026, 1, 31), group=None, min_quizzes=2):
-    s = QuizSeason(name=name, start=start, end=end, quiz_group=group, min_quizzes=min_quizzes)
+def season(name="Winter", start=JAN, end=datetime.date(2026, 1, 31), group=None, min_quizzes=2, org=None):
+    """A season in ``org`` (noxt! by default); a group not assigned yet joins that organisation."""
+    org = org or Organization.objects.get(slug="noxt")
+    if group is not None:
+        QuizGroupOrganization.objects.get_or_create(group=group, defaults={"organization": org})
+    s = QuizSeason(name=name, organization=org, start=start, end=end, quiz_group=group, min_quizzes=min_quizzes)
     s.full_clean()
     s.save()
     return s
@@ -84,7 +90,7 @@ class SeasonEndTests(QuizFixtures, TestCase):
         prize = [p for e in XPEntry.objects.filter(user=self.users["anna"], kind="season") for p in e.coin_breakdown
                  if p["label"].startswith("Platz 1")]
         self.assertEqual(prize[0]["coins"], g.SEASON_PRIZES[1])
-        self.assertEqual(seasons.titles_of(self.users["anna"]), ["Quizmeister Winter"])
+        self.assertEqual(seasons.titles_of(self.users["anna"], self.org), ["Quizmeister Winter"])
         self.assertIn("acc_hand:golden_buzzer", wallet.earned(self.users["anna"]))
         self.assertNotIn("acc_hand:golden_buzzer", wallet.earned(self.users["ben"]))
 
@@ -119,6 +125,7 @@ class LeaderboardSeasonTests(QuizFixtures, TestCase):
         result.quiz_date = today
         result.save()
         recompute_all()
+        self.client.force_login(self.users["carla"])
         response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=rating")
         self.assertEqual(response.context["season"], s)
         self.assertContains(response, "noch nicht platziert")

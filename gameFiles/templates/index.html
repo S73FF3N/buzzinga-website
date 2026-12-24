@@ -46,8 +46,8 @@
                     <li class="nav-item"><a class="nav-link{% if path == '/' %} active{% endif %}" href="{% url 'home' %}">Home</a></li>
                     <li class="nav-item"><a class="nav-link{% if '/gameFiles/' in path and '/quiz/' not in path and 'leaderboard' not in path and 'solution' not in path and 'instructions' not in path %} active{% endif %}" id="game-type-list" href="{% url 'gameFiles:game_type_list' %}">Spiele</a></li>
                     <li class="nav-item"><a class="nav-link{% if 'solution' in path %} active{% endif %}" id="solution-form" href="{% url 'gameFiles:solution_form' %}">Lösungen</a></li>
-                    {% if perms.gameFiles.can_view_noxt_menu %}
-                        <li class="nav-item"><a class="nav-link{% if '/quizliga/' in path or 'leaderboard' in path or '/gameFiles/quiz/' in path %} active{% endif %}" href="{% url 'gameFiles:leaderboard' %}?quiz_group=1">Quizliga</a></li>
+                    {% if "buzzinga" in org_apps %}
+                        <li class="nav-item"><a class="nav-link{% if '/quizliga/' in path or 'leaderboard' in path or '/gameFiles/quiz/' in path %} active{% endif %}" href="{% url 'gameFiles:leaderboard' %}">Quizliga</a></li>
                     {% endif %}
                     <li class="nav-item"><a class="nav-link{% if 'instructions' in path %} active{% endif %}" href="{% url 'gameFiles:instructions' %}">Anleitung</a></li>
                     <li class="nav-item">

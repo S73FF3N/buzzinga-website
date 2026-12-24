@@ -8,10 +8,12 @@ from .. import gamification as g
 from .progress import progress_start, xp_totals
 
 
-def catalog():
+def catalog(org=None):
+    """The badge catalogue; without the noxt!-Pass badges for an organisation without Kickerliga."""
     from gameFiles.models import GameType
+    from organizations.models import KICKER
 
-    return g.badges_by_key(GameType.objects.all())
+    return g.badges_by_key(GameType.objects.all(), with_kicker=org is None or org.has_app(KICKER))
 
 
 def visible_badge(badge, viewer_owns):
@@ -21,15 +23,16 @@ def visible_badge(badge, viewer_owns):
     return {"name": badge.name, "description": badge.description}
 
 
-def skills_for(user):
-    """Quiz points, wins and tier per game type, plus crowns. Only quizzes from the progress start."""
+def skills_for(user, org):
+    """Quiz points, wins and tier per game type in ``org``, plus crowns. Only quizzes from the progress start."""
     from gameFiles.models import GameType, QuizGameResult
     from gameFiles.services.leaderboard import quiz_points
 
     from ..models import Crown
 
     points, wins, played = Counter(), Counter(), Counter()
-    results = (QuizGameResult.objects.confirmed().filter(quiz_date__gte=progress_start(), teams__members=user)
+    results = (QuizGameResult.objects.confirmed().of_org(org)
+               .filter(quiz_date__gte=progress_start(), teams__members=user)
                .distinct().prefetch_related("teams__members"))
     for result in results:
         teams = list(result.teams.all())
@@ -41,7 +44,7 @@ def skills_for(user):
                 points[result.game_type_id] += normalized.get(team, 0)
                 if normalized and team.points == best:
                     wins[result.game_type_id] += 1
-    crowns = {c.game_type_id: c for c in Crown.objects.filter(user=user)}
+    crowns = {c.game_type_id: c for c in Crown.objects.filter(user=user, organization=org)}
     skills = []
     for gt in GameType.objects.filter(available=True).order_by("pk"):
         info = g.skill_info(round(points[gt.pk], 1))
@@ -50,14 +53,14 @@ def skills_for(user):
     return skills
 
 
-def badges_of(user, viewer):
-    """The user's badges grouped by category, hiding private ones from other viewers."""
+def badges_of(user, viewer, org):
+    """The user's badges in ``org`` grouped by category, hiding private ones from other viewers."""
     from ..models import PlayerBadge
 
-    badges = catalog()
+    badges = catalog(org)
     own = viewer.pk == user.pk
     rows = defaultdict(list)
-    for pb in PlayerBadge.objects.filter(user=user).order_by("-last_earned_on"):
+    for pb in PlayerBadge.objects.filter(user=user, organization=org).order_by("-last_earned_on"):
         badge = badges.get(pb.key)
         if badge is None or (badge.private and not own):
             continue
@@ -66,17 +69,18 @@ def badges_of(user, viewer):
     return [(label, rows[key]) for key, label in g.CATEGORIES if rows[key]]
 
 
-def badge_page(viewer):
-    """All badges by category with how many players have them and whether the viewer has them."""
+def badge_page(viewer, org):
+    """All badges by category with how many players of ``org`` have them and whether the viewer has them."""
     from ..models import PlayerBadge
 
-    badges = catalog()
-    holders = dict(PlayerBadge.objects.values_list("key").annotate(n=Count("user")).values_list("key", "n"))
+    badges = catalog(org)
+    in_org = PlayerBadge.objects.filter(organization=org)
+    holders = dict(in_org.values_list("key").annotate(n=Count("user")).values_list("key", "n"))
     top = {}
-    for key, uid, count in (PlayerBadge.objects.filter(count__gt=1).order_by("key", "-count", "unlocked_on")
+    for key, uid, count in (in_org.filter(count__gt=1).order_by("key", "-count", "unlocked_on")
                             .values_list("key", "user__username", "count")):
         top.setdefault(key, (uid, count))
-    mine = {pb.key: pb for pb in PlayerBadge.objects.filter(user=viewer)}
+    mine = {pb.key: pb for pb in in_org.filter(user=viewer)}
     groups = defaultdict(list)
     for badge in badges.values():
         owned = mine.get(badge.key)
@@ -94,7 +98,7 @@ def xp_for_result(result, viewer):
 
     Private badges are only listed for their owner.
     """
-    badges = catalog()
+    badges = catalog(org_of(result))
     per_user = {}
     for entry in result.xp_entries.filter(kind__in=["quiz", "host"]).select_related("user"):
         row = per_user.setdefault(entry.user_id, {"user": entry.user, "xp": 0, "coins": 0, "badges": [],
@@ -110,6 +114,12 @@ def xp_for_result(result, viewer):
     return per_user
 
 
-def levels_for(user_ids):
-    totals = xp_totals(user_ids)
+def org_of(result):
+    from organizations.models import Organization
+
+    return Organization.objects.filter(pk=result.organization_id).first()
+
+
+def levels_for(org, user_ids):
+    totals = xp_totals(org, user_ids)
     return {uid: g.level_for_xp(totals.get(uid, 0)) for uid in user_ids}

@@ -53,7 +53,7 @@ class ProgressTests(QuizFixtures, TestCase):
         self.assertNotIn("new_partner", self.badges("carla"))
         expected = g.XP_QUIZ + g.XP_WIN + sum(g.RARITY_XP[b.rarity] for b in g.STATIC_BADGES
                                               if b.key in self.badges("anna"))
-        self.assertEqual(xp_totals()[self.users["anna"].pk], expected)
+        self.assertEqual(xp_totals(self.org)[self.users["anna"].pk], expected)
 
     def test_nothing_before_the_start(self):
         result = self.quiz([(9, ["anna"]), (5, ["ben"])])
@@ -205,5 +205,6 @@ class PageTests(QuizFixtures, TestCase):
         self.assertNotIn("confetti", title)
 
     def test_leaderboard_shows_levels(self):
+        self.client.force_login(self.users["anna"])
         response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=klassisch")
         self.assertContains(response, "Lv ")

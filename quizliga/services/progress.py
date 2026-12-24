@@ -7,7 +7,8 @@ Events in chronological order (all from :func:`progress_start` on, nothing retro
 - contributed public elements and categories: community badges
 
 Like the ratings, everything is rebuilt by :func:`recompute_progress`, so corrections (a changed
-result, a withdrawn review) are reflected everywhere.
+result, a withdrawn review) are reflected everywhere. Each organisation has its own XP, badges and
+crowns; the noxt!-Pass badges only exist in organisations that use the Kickerliga too.
 
 Hosting counts (XP, host badges) once someone other than the quizmaster vouched for the quiz:
 somebody else entered the result, or at least one player reviewed it. A quizmaster cannot farm
@@ -406,8 +407,28 @@ def _contributions(start):
 
 @transaction.atomic
 def recompute_progress():
-    """Rebuild XP entries, badges and crowns. Returns the number of XP entries."""
+    """Rebuild XP entries, badges and crowns of every organisation. Returns the number of XP entries."""
+    from ..models import Crown, PlayerBadge, XPEntry
+    from .rating import quiz_organizations
+
+    XPEntry.objects.all().delete()
+    PlayerBadge.objects.all().delete()
+    Crown.objects.all().delete()
+    count = 0
+    for org in quiz_organizations():
+        count += _replay_progress(org)
+    return count
+
+
+def _replay_progress(org):
+    """XP, badges and crowns of one organisation: only its quizzes, seasons and stakes count.
+
+    Contributions (public elements and categories) belong to no organisation: they count in every
+    organisation their author is a member of.
+    """
+
     from gameFiles.models import Category, GameType, QuizGameResult
+    from organizations.models import KICKER, Membership
 
     from ..models import (Crown, PlayerBadge, QuizBet, QuizBounty, QuizReview, QuizSeason, RatingSnapshot,
                           XPEntry)
@@ -416,16 +437,20 @@ def recompute_progress():
 
     start = progress_start()
     game_types = list(GameType.objects.all())
-    results = list(QuizGameResult.objects.confirmed().filter(quiz_date__gte=start)
+    results = list(QuizGameResult.objects.confirmed().of_org(org).filter(quiz_date__gte=start)
                    .prefetch_related("teams__members"))
     players = {u.pk for r in results for t in r.teams.all() for u in t.members.all()} | {r.quizmaster_id for r in results}
-    replay = Replay(g.badges_by_key(game_types), {gt.pk for gt in game_types if gt.available},
-                    kicker_weeks=noxt_pass.kicker_weeks(players), kicker_levels=noxt_pass.kicker_levels(players),
+    with_kicker = org.has_app(KICKER)
+    catalog = g.badges_by_key(game_types, with_kicker)
+    replay = Replay(catalog, {gt.pk for gt in game_types if gt.available},
+                    kicker_weeks=noxt_pass.kicker_weeks(players) if with_kicker else frozenset(),
+                    kicker_levels=noxt_pass.kicker_levels(players) if with_kicker else {},
                     fair_results=_fair_results(results))
     result_ids = {r.pk for r in results}
     reviews = list(QuizReview.objects.filter(result_id__in=result_ids).select_related("result"))
     reviewed = {r.result_id for r in reviews}
-    snapshots = {(s.result_id, s.user_id): s for s in RatingSnapshot.objects.filter(result_id__in=result_ids)}
+    snapshots = {(s.result_id, s.user_id): s
+                 for s in RatingSnapshot.objects.filter(organization=org, result_id__in=result_ids)}
     category_owner = dict(Category.objects.filter(pk__in={r.category_ref_id for r in results if r.category_ref_id})
                           .values_list("pk", "created_by_id"))
 
@@ -438,17 +463,19 @@ def recompute_progress():
     from .seasons import standings
 
     today = timezone.localdate()
-    for season in QuizSeason.objects.filter(end__lt=today, end__gte=start):
+    for season in QuizSeason.objects.filter(organization=org, end__lt=today, end__gte=start):
         events.append(((season.end + datetime.timedelta(days=1), 3, season.end, season.pk), "season", season))
+
     def local_day(moment):
         return timezone.localtime(moment).date()
 
-    for bet in QuizBet.objects.filter(status__in=("won", "lost"), settled_at__date__gte=start):
+    for bet in QuizBet.objects.filter(plan__organization=org, status__in=("won", "lost"), settled_at__date__gte=start):
         events.append(((local_day(bet.settled_at), 4, bet.settled_at, bet.pk), "bet", bet))
-    for bounty in QuizBounty.objects.filter(status="claimed", settled_at__date__gte=start):
+    for bounty in QuizBounty.objects.filter(organization=org, status="claimed", settled_at__date__gte=start):
         events.append(((local_day(bounty.settled_at), 4, bounty.settled_at, bounty.pk), "bounty", bounty))
+    members = set(Membership.objects.current().filter(organization=org).values_list("user_id", flat=True))
     for index, (created_on, kind, uid) in enumerate(_contributions(start)):
-        if uid:
+        if uid in members:
             events.append(((timezone.localtime(created_on).date(), 2, created_on, index), kind, uid))
     events.sort(key=lambda e: e[0])
 
@@ -466,33 +493,30 @@ def recompute_progress():
         else:
             replay.contribution(obj, kind, day)
 
-    XPEntry.objects.all().delete()
-    PlayerBadge.objects.all().delete()
-    Crown.objects.all().delete()
-    XPEntry.objects.bulk_create([XPEntry(**e) for e in replay.entries])
+    XPEntry.objects.bulk_create([XPEntry(organization=org, **e) for e in replay.entries])
     PlayerBadge.objects.bulk_create([
-        PlayerBadge(user_id=uid, key=key, result_id=rec["result"], unlocked_on=rec["first"], count=rec["count"],
-                    last_earned_on=rec["last"])
+        PlayerBadge(user_id=uid, organization=org, key=key, result_id=rec["result"], unlocked_on=rec["first"],
+                    count=rec["count"], last_earned_on=rec["last"])
         for uid, p in replay.progress.items() for key, rec in p.badges.items()
     ])
     Crown.objects.bulk_create([
-        Crown(game_type_id=gt, user_id=uid, since=since, wins=replay.gt_wins[gt][uid])
+        Crown(game_type_id=gt, organization=org, user_id=uid, since=since, wins=replay.gt_wins[gt][uid])
         for gt, (uid, since) in replay.crowns.items()
     ])
     return len(replay.entries)
 
 
 # ------------------------------------------------------------------------------- reading
-def xp_totals(user_ids=None):
+def xp_totals(org, user_ids=None):
     from django.db.models import Sum
 
     from ..models import XPEntry
 
-    qs = XPEntry.objects.all()
+    qs = XPEntry.objects.filter(organization=org)
     if user_ids is not None:
         qs = qs.filter(user_id__in=user_ids)
     return dict(qs.values_list("user_id").annotate(total=Sum("xp")).values_list("user_id", "total"))
 
 
-def level_of(user):
-    return g.level_info(xp_totals([user.pk]).get(user.pk, 0))
+def level_of(user, org):
+    return g.level_info(xp_totals(org, [user.pk]).get(user.pk, 0))

@@ -114,7 +114,7 @@ class RecomputeTests(QuizFixtures, TestCase):
             self.quiz([(9, ["anna"]), (4, ["ben"])], day=day)
         self.quiz([(9, ["carla"]), (4, ["dirk"])], day=10)
         rating.recompute_ratings()
-        entries = rating.standings()
+        entries = rating.standings(self.org)
         self.assertEqual([e["user"].username for e in entries][:2], ["anna", "ben"])
         self.assertTrue(entries[-1]["provisional"])
         self.assertFalse(entries[0]["provisional"])
@@ -122,6 +122,7 @@ class RecomputeTests(QuizFixtures, TestCase):
     def test_leaderboard_rating_tab(self):
         self.quiz([(9, ["anna"]), (4, ["ben"])])
         rating.recompute_ratings()
+        self.client.force_login(self.users["carla"])
         response = self.client.get(reverse("gameFiles:leaderboard"))
         self.assertEqual(response.context["tab"], "rating")
         self.assertContains(response, "vorläufig")
