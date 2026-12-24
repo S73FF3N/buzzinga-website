@@ -3,11 +3,9 @@
 import datetime
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -15,6 +13,8 @@ from .forms import QuizGameResultForm, quiz_team_formset
 from .models import QuizGameResult
 from .services import quiz_results as rules
 from .services.leaderboard import quiz_points, ranked_teams
+from organizations.access import members_of
+from quizliga.access import quizliga_required, result_or_404
 from quizliga.forms import ReviewForm
 from quizliga import avatar as quiz_avatar
 from quizliga.models import QuizPlan
@@ -27,36 +27,37 @@ SURPRISE_BELOW = 0.3  # a winner with less than 30 % pre-quiz chance is a surpri
 MAX_TEAMS = 8
 
 
-def _prefilled_teams(query):
+def _prefilled_teams(query, org):
     """Teams passed by the team generator: ``team_1_name=…&team_1=<user id>&team_1=…``."""
     teams = []
     for number in range(1, MAX_TEAMS + 1):
         ids = [value for value in query.getlist(f'team_{number}') if value.isdigit()]
         if not ids:
             continue
-        members = list(User.objects.filter(pk__in=ids).values_list('pk', flat=True))
+        members = list(members_of(org).filter(pk__in=ids).values_list('pk', flat=True))
         if members:
             teams.append({'name': query.get(f'team_{number}_name', '')[:50], 'members': members})
     return teams
 
 
-def _open_plan(plan_id):
+def _open_plan(plan_id, org):
     from quizliga.models import QuizPlan
 
     if not (plan_id or '').isdigit():
         return None
-    plan = QuizPlan.objects.filter(pk=plan_id).first()
+    plan = QuizPlan.objects.filter(pk=plan_id, organization=org).first()
     return plan if plan and stakes.plan_open(plan) else None
 
 
 def _result_form_page(request, result=None):
+    org = request.quiz_org
     creating = result is None
     plan = None
     if creating:
         result = QuizGameResult(created_by=request.user)
-        plan = _open_plan(request.GET.get('plan'))
+        plan = _open_plan(request.GET.get('plan'), org)
         initial_teams = ([{'name': t['name'], 'members': t['members']} for t in plan.teams] if plan
-                         else _prefilled_teams(request.GET))
+                         else _prefilled_teams(request.GET, org))
         extra = max(NEW_RESULT_TEAMS, len(initial_teams))
     else:
         initial_teams = []
@@ -64,8 +65,8 @@ def _result_form_page(request, result=None):
     TeamFormSet = quiz_team_formset(extra)
 
     if request.method == 'POST':
-        form = QuizGameResultForm(request.POST, instance=result)
-        formset = TeamFormSet(request.POST, instance=result, prefix='teams')
+        form = QuizGameResultForm(request.POST, instance=result, org=org)
+        formset = TeamFormSet(request.POST, instance=result, prefix='teams', form_kwargs={'org': org})
         form_ok = form.is_valid()
         formset.quizmaster = form.cleaned_data.get('quizmaster') if form_ok else None
         if form_ok and formset.is_valid():
@@ -87,8 +88,8 @@ def _result_form_page(request, result=None):
             return redirect('gameFiles:quiz-result-detail', pk=result.pk)
     else:
         initial = {'quiz_date': timezone.localdate()} if creating else None
-        form = QuizGameResultForm(instance=result, initial=initial)
-        formset = TeamFormSet(instance=result, prefix='teams', initial=initial_teams or None)
+        form = QuizGameResultForm(instance=result, initial=initial, org=org)
+        formset = TeamFormSet(instance=result, prefix='teams', initial=initial_teams or None, form_kwargs={'org': org})
 
     return render(request, 'quiz_result_form.html', {
         'form': form,
@@ -99,22 +100,22 @@ def _result_form_page(request, result=None):
     })
 
 
-@login_required
+@quizliga_required
 def quiz_result_create(request):
     return _result_form_page(request)
 
 
-@login_required
+@quizliga_required
 def quiz_result_edit(request, pk):
-    result = get_object_or_404(QuizGameResult, pk=pk)
+    result = result_or_404(request, pk)
     if not rules.can_edit(request.user, result):
         raise PermissionDenied
     return _result_form_page(request, result)
 
 
-@login_required
+@quizliga_required
 def quiz_result_detail(request, pk):
-    result = get_object_or_404(QuizGameResult.objects.with_teams(), pk=pk)
+    result = result_or_404(request, pk, QuizGameResult.objects.with_teams())
     teams = result.team_list()
     points = quiz_points(teams) or {}
     snapshots = {snap.user_id: snap for snap in result.rating_snapshots.all()}
@@ -141,7 +142,7 @@ def quiz_result_detail(request, pk):
     return render(request, 'quiz_result_detail.html', {
         'result': result,
         'rows': rows,
-        'portraits': quiz_avatar.portraits(people),
+        'portraits': quiz_avatar.portraits(people, org=request.quiz_org),
         'all_level': bool(teams) and not points,
         'rated': bool(snapshots),
         'rating_start': rating.rating_start(),
@@ -162,10 +163,10 @@ def quiz_result_detail(request, pk):
     })
 
 
-@login_required
+@quizliga_required
 @require_POST
 def quiz_result_confirm(request, pk):
-    result = get_object_or_404(QuizGameResult, pk=pk)
+    result = result_or_404(request, pk)
     if not rules.can_confirm(request.user, result):
         raise PermissionDenied
     rules.confirm(result, request.user)
@@ -173,10 +174,10 @@ def quiz_result_confirm(request, pk):
     return redirect('gameFiles:quiz-result-detail', pk=pk)
 
 
-@login_required
+@quizliga_required
 @require_POST
 def quiz_result_reject(request, pk):
-    result = get_object_or_404(QuizGameResult, pk=pk)
+    result = result_or_404(request, pk)
     if not rules.can_confirm(request.user, result):
         raise PermissionDenied
     reason = request.POST.get('reason', '').strip()
@@ -188,9 +189,9 @@ def quiz_result_reject(request, pk):
     return redirect('gameFiles:quiz-result-detail', pk=pk)
 
 
-@login_required
+@quizliga_required
 def quiz_result_delete(request, pk):
-    result = get_object_or_404(QuizGameResult, pk=pk)
+    result = result_or_404(request, pk)
     if not rules.can_delete(request.user, result):
         raise PermissionDenied
     if request.method == 'POST':

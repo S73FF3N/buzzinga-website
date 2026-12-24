@@ -5,6 +5,7 @@ from django.urls import reverse
 from gameFiles.models import QuizGameResult
 
 from .helpers import QuizFixtures
+from organizations.models import Membership
 
 
 class ResultFormMixin:
@@ -65,6 +66,7 @@ class CreateResultTests(QuizFixtures, ResultFormMixin, TestCase):
 
     def test_quizmaster_without_login_confirms_right_away(self):
         ghost = User.objects.create_user('ghost')  # no usable password
+        Membership.objects.create(user=ghost, organization=self.org)
         self.client.force_login(self.users['anna'])
         self.client.post(self.url, self.post_data([(8, ['anna']), (5, ['ben'])], quizmaster=ghost))
         self.assertEqual(QuizGameResult.objects.get().status, QuizGameResult.CONFIRMED)
@@ -221,6 +223,7 @@ class ApiAndLeaderboardTests(QuizFixtures, TestCase):
     def test_api_lists_only_confirmed_results_with_team_names(self):
         confirmed = self.quiz([(8, ['anna']), (5, ['ben'])])
         self.quiz([(8, ['anna']), (5, ['ben'])], status=QuizGameResult.PENDING)
+        self.client.force_login(self.users['carla'])
         data = self.client.get(reverse('gameFiles:quiz_results_api')).json()['results']
         self.assertEqual([r['id'] for r in data], [confirmed.pk])
         self.assertEqual(data[0]['teams'][0], {'name': 'Team 1', 'users': ['anna'], 'points': 8})

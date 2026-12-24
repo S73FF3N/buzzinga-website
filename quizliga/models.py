@@ -16,6 +16,8 @@ class RatingSnapshot(models.Model):
     """A player's rating after one quiz (one row per player and rated quiz)."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_ratings")
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation")
     result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.CASCADE, related_name="rating_snapshots")
     team = models.ForeignKey("gameFiles.QuizTeam", on_delete=models.CASCADE, related_name="rating_snapshots")
     seq = models.PositiveIntegerField("Reihenfolge")
@@ -61,6 +63,8 @@ class PlayerBadge(models.Model):
     """An unlocked badge (one row per player and badge; ``count`` for repeats). Derived data."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_badges")
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation")
     key = models.CharField("Badge", max_length=40)
     result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.CASCADE, null=True, blank=True,
                                related_name="+", help_text="Quiz, in dem das Badge zuerst verdient wurde.")
@@ -70,7 +74,7 @@ class PlayerBadge(models.Model):
 
     class Meta:
         ordering = ["unlocked_on", "id"]
-        unique_together = ("user", "key")
+        unique_together = ("user", "organization", "key")
         verbose_name = "Badge"
         verbose_name_plural = "Badges"
 
@@ -88,6 +92,8 @@ class XPEntry(models.Model):
     QUIZ, HOST, REVIEW, CONTENT, SEASON = "quiz", "host", "review", "content", "season"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_xp")
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation")
     result = models.ForeignKey("gameFiles.QuizGameResult", on_delete=models.CASCADE, null=True, blank=True,
                                related_name="xp_entries")
     kind = models.CharField("Art", max_length=10)
@@ -114,12 +120,15 @@ class XPEntry(models.Model):
 class Crown(models.Model):
     """Who holds the crown of a game type (most wins, ties stay with the earlier holder). Derived data."""
 
-    game_type = models.OneToOneField("gameFiles.GameType", on_delete=models.CASCADE, related_name="quiz_crown")
+    game_type = models.ForeignKey("gameFiles.GameType", on_delete=models.CASCADE, related_name="quiz_crowns")
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_crowns")
     wins = models.PositiveIntegerField("Siege")
     since = models.DateField("Seit")
 
     class Meta:
+        unique_together = ("organization", "game_type")
         verbose_name = "Krone"
         verbose_name_plural = "Kronen"
 
@@ -140,6 +149,8 @@ class SparkTransaction(models.Model):
                     (BOUNTY, "Kopfgeld"), (WISH, "Themenwunsch")]
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="spark_transactions")
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation")
     amount = models.IntegerField("Geistesblitze", help_text="Negativ: ausgegeben, positiv: gutgeschrieben.")
     kind = models.CharField("Art", max_length=20, choices=KIND_CHOICES)
     item = models.CharField("Artikel", max_length=40, blank=True)
@@ -177,11 +188,14 @@ class QuizCosmetics(models.Model):
 class QuizSeason(models.Model):
     """A period with its own ranking, in which everyone starts at 1000 again.
 
-    A season belongs to one competition (``quiz_group``) or, without one, to all of them. Seasons
-    that could contain the same quiz must not overlap. The all-time rating, XP and badges run on.
+    A season belongs to an organisation and to one of its competitions (``quiz_group``) or, without
+    one, to all of them. Seasons of an organisation that could contain the same quiz must not overlap. The all-time rating, XP and badges run on.
     """
 
     name = models.CharField("Name", max_length=60)
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation",
+                                     help_text="Die Quizgruppe muss zu dieser Organisation gehören.")
     quiz_group = models.ForeignKey("auth.Group", on_delete=models.CASCADE, null=True, blank=True,
                                    related_name="quiz_seasons", verbose_name="Wettbewerb",
                                    help_text="Leer: gilt für alle Wettbewerbe.")
@@ -206,7 +220,13 @@ class QuizSeason(models.Model):
         if self.start and self.end:
             if self.end < self.start:
                 raise ValidationError("Der letzte Tag liegt vor dem ersten.")
-            clash = QuizSeason.objects.filter(start__lte=self.end, end__gte=self.start).exclude(pk=self.pk)
+            from gameFiles.models import QuizGroupOrganization
+
+            if self.quiz_group_id and self.organization_id and not QuizGroupOrganization.objects.filter(
+                    group=self.quiz_group_id, organization=self.organization_id).exists():
+                raise ValidationError("Die Quizgruppe gehört nicht zu dieser Organisation.")
+            clash = QuizSeason.objects.filter(start__lte=self.end, end__gte=self.start,
+                                              organization=self.organization_id).exclude(pk=self.pk)
             if self.quiz_group_id:
                 clash = clash.filter(Q(quiz_group=self.quiz_group_id) | Q(quiz_group__isnull=True))
             if clash.exists():
@@ -235,6 +255,8 @@ class QuizPlan(models.Model):
 
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation")
     fair = models.BooleanField("Faire Teams", default=False)
     teams = models.JSONField("Teams", default=list, help_text='[{"name": …, "members": [user ids], "chance": 0..1}]')
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=OPEN)
@@ -279,6 +301,8 @@ class QuizBounty(models.Model):
 
     placed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quiz_bounties")
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation")
     amount = models.PositiveIntegerField("Kopfgeld")
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=OPEN)
     created_at = models.DateTimeField(auto_now_add=True)

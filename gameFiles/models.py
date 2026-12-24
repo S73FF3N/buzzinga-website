@@ -279,9 +279,45 @@ def delete_file(sender, instance, *args, **kwargs):
 
 
 
+class QuizGroupOrganization(models.Model):
+    """The organisation a quiz group (competition) belongs to.
+
+    Its quizzes, seasons, ratings and badges count in that organisation only. Until competitions
+    get their own model (phase 3 in docs/ORGANISATIONEN_PLAN.md), the quiz groups stay
+    ``auth.Group`` rows and this table assigns them.
+    """
+    group = models.OneToOneField('auth.Group', on_delete=models.CASCADE, primary_key=True,
+                                 related_name='quiz_organization', verbose_name="Quizgruppe")
+    organization = models.ForeignKey('organizations.Organization', on_delete=models.CASCADE,
+                                     related_name='quiz_groups', verbose_name="Organisation")
+
+    class Meta:
+        ordering = ["organization__name", "group__name"]
+        verbose_name = "Quizgruppe einer Organisation"
+        verbose_name_plural = "Quizgruppen der Organisationen"
+
+    def __str__(self):
+        return f"{self.group} ({self.organization})"
+
+
+def quiz_groups(org):
+    """The quiz groups of an organisation."""
+    from django.contrib.auth.models import Group
+
+    if org is None:
+        return Group.objects.none()
+    return Group.objects.filter(quiz_organization__organization=org).order_by('name')
+
+
 class QuizGameResultQuerySet(models.QuerySet):
     def confirmed(self):
         return self.filter(status=QuizGameResult.CONFIRMED)
+
+    def of_org(self, org):
+        """Results of the organisation's quiz groups (none for ``None``)."""
+        if org is None:
+            return self.none()
+        return self.filter(quiz_group__quiz_organization__organization=org)
 
     def with_teams(self):
         return self.select_related("game_type", "category_ref", "quiz_group", "quizmaster").prefetch_related(
@@ -343,6 +379,13 @@ class QuizGameResult(models.Model):
 
     def players(self):
         return {user for team in self.teams.all() for user in team.members.all()}
+
+    @property
+    def organization_id(self):
+        """The organisation the result counts in (that of its quiz group), or ``None``."""
+        link = QuizGroupOrganization.objects.filter(group_id=self.quiz_group_id).values_list(
+            'organization_id', flat=True).first()
+        return link
 
 
 class QuizTeam(models.Model):

@@ -10,6 +10,9 @@ when the leaderboard or the stakes page is opened (to catch expiry).
   linked to the plan once it is confirmed; a plan without a result expires after 48 hours (refund).
 - **Bounty:** 10–200 ⚡ on a player. The first confirmed quiz afterwards in which their team does not
   win pays the bounty to the winning team(s), shared. Back to the one who placed it after 30 days.
+
+Plans and bounties belong to an organisation: stakes are paid from and to its Geistesblitze, and
+only its quizzes decide them.
 """
 
 import datetime
@@ -25,10 +28,10 @@ PLAN_HOURS = 48
 BOUNTY_MIN, BOUNTY_MAX, BOUNTY_DAYS = 10, 200, 30
 
 
-def _book(user_id, amount, kind, reason):
+def _book(user_id, org_id, amount, kind, reason):
     from ..models import SparkTransaction
 
-    SparkTransaction.objects.create(user_id=user_id, amount=amount, kind=kind, reason=reason)
+    SparkTransaction.objects.create(user_id=user_id, organization_id=org_id, amount=amount, kind=kind, reason=reason)
 
 
 def payout_for(stake, chance):
@@ -46,11 +49,12 @@ def _check_amount(amount, low, high):
 
 
 # ------------------------------------------------------------------------------------- plans and tips
-def create_plan(user, generated):
+def create_plan(user, org, generated):
     """A plan from the team generator's output (kept in the session, so the teams are the server's)."""
     from ..models import QuizPlan
 
-    return QuizPlan.objects.create(created_by=user, fair=generated["fair"], teams=generated["teams"])
+    return QuizPlan.objects.create(created_by=user, organization=org, fair=generated["fair"],
+                                   teams=generated["teams"])
 
 
 def plan_open(plan):
@@ -62,7 +66,7 @@ def plan_open(plan):
 
 def link_result(plan, result):
     """Link a saved result to its plan if exactly the planned teams played. Returns True if linked."""
-    if plan.result_id or not plan_open(plan):
+    if plan.result_id or not plan_open(plan) or result.organization_id != plan.organization_id:
         return False
     played = {frozenset(u.pk for u in team.members.all()) for team in result.teams.all()}
     if played != set(plan.member_sets()):
@@ -89,15 +93,22 @@ def place_bet(user, plan, team, stake):
     if own is not None and team != own:
         raise ShopError("Wer mitspielt, kann nur auf das eigene Team tippen.")
     stake = _check_amount(stake, BET_MIN, BET_MAX)
-    spend(user, stake, SparkTransaction.BET, f"Tipp auf {plan.teams[team]['name'] or f'Team {team + 1}'}")
+    spend(user, plan.organization, stake, SparkTransaction.BET, f"Tipp auf {plan.teams[team]['name'] or f'Team {team + 1}'}")
     return QuizBet.objects.create(plan=plan, user=user, team=team, stake=stake, chance=chance)
+
+
+def can_cancel(plan, user):
+    """Who made the plan, or an admin of its organisation."""
+    from organizations.access import can_manage
+
+    return user.pk == plan.created_by_id or can_manage(user, plan.organization)
 
 
 @transaction.atomic
 def cancel_plan(plan, user):
     from ..models import QuizPlan, SparkTransaction
 
-    if not (user.is_staff or user.pk == plan.created_by_id):
+    if not can_cancel(plan, user):
         raise ShopError("Nur wer die Teams festgelegt hat, kann sie absagen.")
     if plan.result_id or plan.status != QuizPlan.OPEN:
         raise ShopError("Dieser Plan ist schon entschieden.")
@@ -111,7 +122,7 @@ def _refund_bets(plan, reason):
 
     now = timezone.now()
     for bet in plan.bets.filter(status=QuizBet.OPEN):
-        _book(bet.user_id, bet.stake, SparkTransaction.BET, reason)
+        _book(bet.user_id, plan.organization_id, bet.stake, SparkTransaction.BET, reason)
         bet.status, bet.settled_at = QuizBet.REFUNDED, now
         bet.save(update_fields=["status", "settled_at"])
 
@@ -124,14 +135,18 @@ def _winning_sets(result):
 
 # ------------------------------------------------------------------------------------- bounties
 @transaction.atomic
-def place_bounty(user, target, amount):
+def place_bounty(user, org, target, amount):
+    from organizations.access import is_member
+
     from ..models import QuizBounty, SparkTransaction
 
     if target == user:
         raise ShopError("Auf dich selbst kannst du kein Kopfgeld aussetzen.")
+    if not is_member(target, org):
+        raise ShopError("Diesen Spieler gibt es hier nicht.")
     amount = _check_amount(amount, BOUNTY_MIN, BOUNTY_MAX)
-    spend(user, amount, SparkTransaction.BOUNTY, f"Kopfgeld auf {name_of(target)}")
-    return QuizBounty.objects.create(placed_by=user, target=target, amount=amount)
+    spend(user, org, amount, SparkTransaction.BOUNTY, f"Kopfgeld auf {name_of(target)}")
+    return QuizBounty.objects.create(placed_by=user, organization=org, target=target, amount=amount)
 
 
 # ------------------------------------------------------------------------------------- settling
@@ -153,7 +168,7 @@ def settle():
             if sets[bet.team] in winners:
                 bet.payout = payout_for(bet.stake, bet.chance)
                 bet.status = QuizBet.WON
-                _book(bet.user_id, bet.payout, SparkTransaction.BET, "Tipp gewonnen")
+                _book(bet.user_id, plan.organization_id, bet.payout, SparkTransaction.BET, "Tipp gewonnen")
             else:
                 bet.status = QuizBet.LOST
             bet.settled_at = now
@@ -169,8 +184,8 @@ def settle():
         _refund_bets(plan, "Tipp erstattet (kein Ergebnis eingetragen)")
         changed = True
 
-    for bounty in QuizBounty.objects.filter(status=QuizBounty.OPEN).select_related("target"):
-        results = (QuizGameResult.objects.confirmed()
+    for bounty in QuizBounty.objects.filter(status=QuizBounty.OPEN).select_related("target", "organization"):
+        results = (QuizGameResult.objects.confirmed().of_org(bounty.organization)
                    .filter(created_at__gt=bounty.created_at, quiz_date__gte=timezone.localtime(bounty.created_at).date(),
                            teams__members=bounty.target).distinct()
                    .prefetch_related("teams__members").order_by("quiz_date", "created_at"))
@@ -181,14 +196,14 @@ def settle():
             hunters = sorted({uid for team in winners for uid in team})
             share = bounty.amount // len(hunters)
             for uid in hunters:
-                _book(uid, share, SparkTransaction.BOUNTY, f"Kopfgeld auf {name_of(bounty.target)} kassiert")
+                _book(uid, bounty.organization_id, share, SparkTransaction.BOUNTY, f"Kopfgeld auf {name_of(bounty.target)} kassiert")
             bounty.status, bounty.result, bounty.winners, bounty.settled_at = QuizBounty.CLAIMED, result, hunters, now
             bounty.save(update_fields=["status", "result", "winners", "settled_at"])
             changed = True
             break
         else:
             if bounty.created_at < now - datetime.timedelta(days=BOUNTY_DAYS):
-                _book(bounty.placed_by_id, bounty.amount, SparkTransaction.BOUNTY,
+                _book(bounty.placed_by_id, bounty.organization_id, bounty.amount, SparkTransaction.BOUNTY,
                       f"Kopfgeld auf {name_of(bounty.target)} abgelaufen")
                 bounty.status, bounty.settled_at = QuizBounty.EXPIRED, now
                 bounty.save(update_fields=["status", "settled_at"])

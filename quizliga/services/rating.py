@@ -19,6 +19,8 @@ which all teams are level, and the quizmaster (who does not play).
 
 Ratings are derived: :func:`recompute_ratings` replays the whole history. With a few hundred
 quizzes a year that takes milliseconds and keeps corrections consistent.
+
+Every organisation has its own ratings: only its quizzes count, everyone starts there at 1000.
 """
 
 import datetime
@@ -71,10 +73,17 @@ def ranks(points):
     return [1 + sum(1 for other in points if other > p) for p in points]
 
 
-def rated_results():
+def quiz_organizations():
+    """Organisations with quiz groups: the ones whose ratings, XP and badges are computed."""
+    from organizations.models import Organization
+
+    return Organization.objects.filter(quiz_groups__isnull=False).distinct().order_by("pk")
+
+
+def rated_results(org):
     from gameFiles.models import QuizGameResult
 
-    return (QuizGameResult.objects.confirmed()
+    return (QuizGameResult.objects.confirmed().of_org(org)
             .filter(quiz_date__gte=rating_start())
             .prefetch_related("teams__members")
             .order_by("quiz_date", "created_at", "id"))
@@ -124,10 +133,20 @@ def recompute_ratings():
     from ..models import RatingSnapshot
 
     RatingSnapshot.objects.all().delete()
+    snapshots = []
+    for org in quiz_organizations():
+        snapshots += _replay_ratings(org)
+    RatingSnapshot.objects.bulk_create(snapshots)
+    return len(snapshots)
+
+
+def _replay_ratings(org):
+    from ..models import RatingSnapshot
+
     ratings = {}
     snapshots = []
     seq = 0
-    for result in rated_results():
+    for result in rated_results(org):
         teams = sorted(result.teams.all(), key=lambda t: t.slot)
         members = [[u.pk for u in team.members.all()] for team in teams]
         before = {uid: display_rating(*ratings.get(uid, (MU, SIGMA))) for ids in members for uid in ids}
@@ -141,22 +160,21 @@ def recompute_ratings():
                 mu, sigma = ratings[uid]
                 rating = display_rating(mu, sigma)
                 snapshots.append(RatingSnapshot(
-                    user_id=uid, result=result, team=team, seq=seq, played_on=result.quiz_date,
+                    user_id=uid, organization=org, result=result, team=team, seq=seq, played_on=result.quiz_date,
                     mu=mu, sigma=sigma, rating_before=before[uid], rating=rating,
                     delta=rating - before[uid], win_chance=chance, margin_factor=factor,
                 ))
-    RatingSnapshot.objects.bulk_create(snapshots)
-    return len(snapshots)
+    return snapshots
 
 
-def standings(user_ids=None):
-    """Current rating per player: list of dicts sorted by rating, provisional players last.
+def standings(org, user_ids=None):
+    """Current rating per player in ``org``: list of dicts sorted by rating, provisional players last.
 
     ``user_ids`` limits the list (e.g. to players of one competition).
     """
     from ..models import RatingSnapshot
 
-    qs = RatingSnapshot.objects.select_related("user").order_by("seq", "id")
+    qs = RatingSnapshot.objects.filter(organization=org).select_related("user").order_by("seq", "id")
     if user_ids is not None:
         qs = qs.filter(user_id__in=user_ids)
     trend_since = timezone.localdate() - datetime.timedelta(days=TREND_DAYS)
@@ -175,8 +193,8 @@ def standings(user_ids=None):
     return entries
 
 
-def current_rating(user):
+def current_rating(user, org):
     from ..models import RatingSnapshot
 
-    snap = RatingSnapshot.objects.filter(user=user).order_by("-seq").first()
+    snap = RatingSnapshot.objects.filter(user=user, organization=org).order_by("-seq").first()
     return snap.rating if snap else DEFAULT_RATING

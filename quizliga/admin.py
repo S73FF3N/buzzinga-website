@@ -14,8 +14,8 @@ class QuizReviewAdmin(admin.ModelAdmin):
 @admin.register(RatingSnapshot)
 class RatingSnapshotAdmin(admin.ModelAdmin):
     """Derived data: read only. Change the quiz results instead."""
-    list_display = ["played_on", "user", "rating", "delta", "result"]
-    list_filter = ["played_on"]
+    list_display = ["played_on", "user", "rating", "delta", "result", "organization"]
+    list_filter = ["organization", "played_on"]
 
     def has_add_permission(self, request):
         return False
@@ -36,28 +36,29 @@ class DerivedAdmin(admin.ModelAdmin):
 
 @admin.register(PlayerBadge)
 class PlayerBadgeAdmin(DerivedAdmin):
-    list_display = ["user", "key", "count", "unlocked_on", "last_earned_on"]
-    list_filter = ["key"]
+    list_display = ["user", "key", "count", "unlocked_on", "last_earned_on", "organization"]
+    list_filter = ["organization", "key"]
     search_fields = ["user__username", "key"]
 
 
 @admin.register(XPEntry)
 class XPEntryAdmin(DerivedAdmin):
-    list_display = ["earned_on", "user", "kind", "xp", "level_after", "result"]
-    list_filter = ["kind"]
+    list_display = ["earned_on", "user", "kind", "xp", "level_after", "result", "organization"]
+    list_filter = ["organization", "kind"]
     search_fields = ["user__username"]
 
 
 @admin.register(Crown)
 class CrownAdmin(DerivedAdmin):
-    list_display = ["game_type", "user", "wins", "since"]
+    list_display = ["game_type", "user", "wins", "since", "organization"]
+    list_filter = ["organization"]
 
 
 @admin.register(SparkTransaction)
 class SparkTransactionAdmin(admin.ModelAdmin):
     """Purchases and corrections. Staff can add a correction (kind "Korrektur")."""
-    list_display = ["created_at", "user", "amount", "kind", "reason"]
-    list_filter = ["kind"]
+    list_display = ["created_at", "user", "amount", "kind", "reason", "organization"]
+    list_filter = ["organization", "kind"]
     search_fields = ["user__username", "reason", "item"]
     raw_id_fields = ["user"]
 
@@ -71,8 +72,8 @@ class QuizCosmeticsAdmin(admin.ModelAdmin):
 
 @admin.register(QuizSeason)
 class QuizSeasonAdmin(admin.ModelAdmin):
-    list_display = ["name", "quiz_group", "start", "end", "min_quizzes", "closed"]
-    list_filter = ["quiz_group"]
+    list_display = ["name", "quiz_group", "start", "end", "min_quizzes", "closed", "organization"]
+    list_filter = ["organization", "quiz_group"]
 
     def save_model(self, request, obj, form, change):
         obj.closed = False  # a changed season is evaluated again after its end
@@ -88,15 +89,15 @@ class QuizBetInline(admin.TabularInline):
 @admin.register(QuizPlan)
 class QuizPlanAdmin(admin.ModelAdmin):
     """Use the plan page to cancel a plan (refunds the tips); here only for looking up."""
-    list_display = ["created_at", "created_by", "fair", "status", "result"]
-    list_filter = ["status", "fair"]
+    list_display = ["created_at", "created_by", "fair", "status", "result", "organization"]
+    list_filter = ["organization", "status", "fair"]
     raw_id_fields = ["created_by", "result"]
     inlines = [QuizBetInline]
 
 
 @admin.register(QuizBounty)
 class QuizBountyAdmin(admin.ModelAdmin):
-    list_display = ["created_at", "target", "amount", "placed_by", "status"]
-    list_filter = ["status"]
+    list_display = ["created_at", "target", "amount", "placed_by", "status", "organization"]
+    list_filter = ["organization", "status"]
     raw_id_fields = ["placed_by", "target", "result"]
 

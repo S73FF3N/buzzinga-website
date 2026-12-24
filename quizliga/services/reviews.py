@@ -5,8 +5,8 @@
   without a date, e.g. migrated ones, after the quiz date). Within that time a review can be
   changed or withdrawn.
 - 0 stars is a real review; "not reviewed" is no row at all.
-- Public: average and count. The quizmaster (and staff) also see the single reviews and comments,
-  without names and in random order.
+- Public: average and count. The quizmaster (and the admins of the organisation) also see the
+  single reviews and comments, without names and in random order.
 """
 
 import datetime
@@ -38,7 +38,9 @@ def can_review(user, result):
 
 
 def can_see_details(user, result):
-    return user.is_authenticated and (user.pk == result.quizmaster_id or user.is_staff)
+    from gameFiles.services.quiz_results import is_referee
+
+    return is_referee(user, result)
 
 
 def summary(result):
@@ -53,15 +55,15 @@ def anonymous_reviews(result):
     return reviews
 
 
-def unreviewed_for(user):
-    """Confirmed quizzes ``user`` played in, can still review and has not reviewed yet."""
+def unreviewed_for(user, org):
+    """Confirmed quizzes of ``org`` ``user`` played in, can still review and has not reviewed yet."""
     from gameFiles.models import QuizGameResult
 
-    if not user.is_authenticated:
+    if not user.is_authenticated or org is None:
         return []
     since = timezone.localdate() - datetime.timedelta(days=REVIEW_DAYS + 1)
     recent = Q(confirmed_at__date__gte=since) | Q(confirmed_at__isnull=True, quiz_date__gte=since)
-    candidates = (QuizGameResult.objects.confirmed()
+    candidates = (QuizGameResult.objects.confirmed().of_org(org)
                   .filter(recent, teams__members=user)
                   .exclude(quizmaster=user).exclude(reviews__user=user)
                   .select_related("game_type", "category_ref", "quizmaster").distinct()

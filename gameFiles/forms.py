@@ -288,8 +288,11 @@ def name_of(user):
 
 
 class QuizGameResultForm(forms.ModelForm):
-    """The quiz itself. Teams come from :func:`quiz_team_formset`."""
-    quiz_group = forms.ModelChoiceField(queryset=Group.objects.all(), label="Wettbewerb")
+    """The quiz itself. Teams come from :func:`quiz_team_formset`.
+
+    ``org``: only its quiz groups and members can be chosen.
+    """
+    quiz_group = forms.ModelChoiceField(queryset=Group.objects.none(), label="Wettbewerb")
     quizmaster = forms.ModelChoiceField(
         queryset=User.objects.all(),
         widget=autocomplete.ModelSelect2(
@@ -309,6 +312,15 @@ class QuizGameResultForm(forms.ModelForm):
         ),
         label="Kategorie",
     )
+
+    def __init__(self, *args, org=None, **kwargs):
+        from organizations.access import members_of
+
+        from .models import quiz_groups
+
+        super().__init__(*args, **kwargs)
+        self.fields['quiz_group'].queryset = quiz_groups(org)
+        self.fields['quizmaster'].queryset = members_of(org)
 
     class Meta:
         model = QuizGameResult
@@ -346,6 +358,12 @@ class QuizTeamForm(forms.ModelForm):
         ),
         label="Spieler",
     )
+
+    def __init__(self, *args, org=None, **kwargs):
+        from organizations.access import members_of
+
+        super().__init__(*args, **kwargs)
+        self.fields['members'].queryset = members_of(org)
 
     class Meta:
         model = QuizTeam
@@ -423,6 +441,13 @@ class RandomTeamAssignmentForm(forms.Form):
     mode = forms.ChoiceField(choices=[("fair", "Fair (nach Rating)"), ("random", "Zufall")], initial="fair",
                              label="Modus", widget=forms.RadioSelect, required=False)
 
+    def __init__(self, *args, org=None, **kwargs):
+        from organizations.access import members_of
+
+        super().__init__(*args, **kwargs)
+        self.org = org
+        self.fields['users'].queryset = members_of(org)
+
     FUNNY_TEAM_NAMES = [
         "Die Quizzraketen", "Die Besserwisser", "Die Ratefüchse", "Die Klugscheißer",
         "Die Denkmaschinen", "Die Wissensgiganten", "Die Antworthelden", "Die Gehirnakrobaten",
@@ -445,10 +470,10 @@ class RandomTeamAssignmentForm(forms.Form):
         team_names = random.sample(self.FUNNY_TEAM_NAMES, count)
         by_id = {u.pk: u for u in users}
         if (self.cleaned_data.get('mode') or 'fair') == 'fair' and len(users) >= 2:
-            split, chances = fair_split(list(by_id), count)
+            split, chances = fair_split(self.org, list(by_id), count)
         else:
             random.shuffle(users)
             split = [[u.pk for u in users[i::count]] for i in range(count)]
-            chances = win_chances(split, current_ratings(list(by_id)))
+            chances = win_chances(split, current_ratings(self.org, list(by_id)))
         teams = {team_names[i]: [by_id[uid] for uid in split[i]] for i in range(count)}
         return teams, dict(zip(team_names, chances))

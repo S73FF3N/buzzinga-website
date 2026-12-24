@@ -3,6 +3,9 @@
 Read-only and loosely coupled: the Kickerliga is looked up through the app registry and its public
 helpers. Without it everything here returns empty values and the noxt!-Pass badges are hidden.
 Kickerliga changes do not trigger a quiz recompute; the badges catch up with the next one.
+
+Everything is read in the scope of one organisation (``kicker.tenancy``): only the Kickerliga of
+the organisation the quiz belongs to counts.
 """
 
 from django.apps import apps
@@ -13,10 +16,21 @@ def kicker_available():
     return apps.is_installed("kicker")
 
 
-def kicker_weeks(user_ids):
-    """``{(user id, ISO year, ISO week)}`` of counted Kickerliga matches."""
+def _scope(org):
+    from kicker.tenancy import org_scope
+
+    return org_scope(org)
+
+
+def kicker_weeks(user_ids, org):
+    """``{(user id, ISO year, ISO week)}`` of counted Kickerliga matches in ``org``."""
     if not kicker_available():
         return set()
+    with _scope(org):
+        return _kicker_weeks(user_ids)
+
+
+def _kicker_weeks(user_ids):
     Match = apps.get_model("kicker", "Match")
     out = set()
     rows = (Match.objects.counted().exclude(ended_at=None)
@@ -28,10 +42,15 @@ def kicker_weeks(user_ids):
     return out
 
 
-def kicker_levels(user_ids):
-    """``user id -> Kickerliga level`` for users with a Kickerliga player."""
+def kicker_levels(user_ids, org):
+    """``user id -> Kickerliga level`` in ``org`` for users with a Kickerliga player there."""
     if not kicker_available():
         return {}
+    with _scope(org):
+        return _kicker_levels(user_ids)
+
+
+def _kicker_levels(user_ids):
     from kicker.gamification import level_for_xp
     from kicker.services.stats import player_xp
 
@@ -41,10 +60,15 @@ def kicker_levels(user_ids):
     return {uid: level_for_xp(xp.get(pid, 0)) for pid, uid in players.items()}
 
 
-def kicker_profile(user):
-    """Level, title and link of the user's Kickerliga profile, or None."""
+def kicker_profile(user, org):
+    """Level, title and link of the user's Kickerliga profile in ``org``, or None."""
     if not kicker_available():
         return None
+    with _scope(org):
+        return _kicker_profile(user)
+
+
+def _kicker_profile(user):
     from kicker.gamification import level_for_xp, title_for_level
     from kicker.services.stats import player_xp
 

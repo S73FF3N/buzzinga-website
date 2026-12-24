@@ -12,12 +12,12 @@ from .rating import MU, SIGMA, team_chances, team_rating
 RESTARTS = 4
 
 
-def current_ratings(user_ids):
-    """``user id -> (mu, sigma)`` after the latest rated quiz; new players get the defaults."""
+def current_ratings(org, user_ids):
+    """``user id -> (mu, sigma)`` in ``org`` after the latest rated quiz; new players get the defaults."""
     from ..models import RatingSnapshot
 
     ratings = {uid: (MU, SIGMA) for uid in user_ids}
-    for uid, mu, sigma in (RatingSnapshot.objects.filter(user_id__in=user_ids).order_by("seq")
+    for uid, mu, sigma in (RatingSnapshot.objects.filter(organization=org, user_id__in=user_ids).order_by("seq")
                            .values_list("user_id", "mu", "sigma")):
         ratings[uid] = (mu, sigma)
     return ratings
@@ -64,10 +64,10 @@ def _deal(order, count):
     return teams
 
 
-def fair_split(user_ids, count, rng=None):
-    """Split ``user_ids`` into ``count`` teams with chances as equal as possible."""
+def fair_split(org, user_ids, count, rng=None):
+    """Split ``user_ids`` into ``count`` teams with chances as equal as possible (ratings in ``org``)."""
     rng = rng or random.Random()
-    ratings = current_ratings(user_ids)
+    ratings = current_ratings(org, user_ids)
     count = max(2, min(count, len(user_ids)))
     by_strength = sorted(user_ids, key=lambda uid: -ratings[uid][0])
     best_teams, best_cost = None, None

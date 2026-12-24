@@ -13,9 +13,10 @@ LOOK_KEYS = services.LOOK_KEYS
 OUTFIT_KEYS = [k for k in services.OUTFIT_KEYS if k != "number"]
 
 
-def portraits(users, full=False):
+def portraits(users, full=False, org=None):
     """Per user id: ``svg`` (or "" without an avatar), ``classes`` (frame, background),
     ``name_class`` (name colour) and ``name`` (display name, else the username).
+    The crown pin shows for crowns in ``org`` (in any organisation without one).
     A handful of queries for any number of users."""
     from . import shop
     from .models import Crown, QuizCosmetics
@@ -24,7 +25,10 @@ def portraits(users, full=False):
     users = [u for u in users if u is not None and u.pk]
     ids = {u.pk for u in users}
     configs = services.configs(users, CONTEXT)
-    crowned = set(Crown.objects.filter(user_id__in=ids).values_list("user_id", flat=True))
+    crowns = Crown.objects.filter(user_id__in=ids)
+    if org is not None:
+        crowns = crowns.filter(organization=org)
+    crowned = set(crowns.values_list("user_id", flat=True))
     cosmetics = {c.user_id: c for c in QuizCosmetics.objects.filter(user_id__in=ids)}
     out = {}
     for user in users:

@@ -27,6 +27,7 @@ from quizliga.models import QuizBounty
 from quizliga.services.profile import levels_for
 from quizliga import names as quiz_names
 from quizliga import avatar as quiz_avatar
+from quizliga.access import quizliga_api_required, quizliga_required
 
 from dal import autocomplete
 from itertools import chain
@@ -701,11 +702,14 @@ def solution(request, game_type, category_element):
     return render(request, 'solution.html', {'solution': {"type": solution_type, "qs": solution}})
 
 
+@quizliga_api_required
 def quiz_results_api(request):
     offset = int(request.GET.get('offset', 0))
     limit = int(request.GET.get('limit', 3))
 
-    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams())
+    org = request.quiz_org
+    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams(),
+                                     org=org)
     results = filterset.qs.order_by('-quiz_date', '-created_at')[offset:offset+limit]
 
     results = list(results)
@@ -729,18 +733,21 @@ def quiz_results_api(request):
     return JsonResponse({'results': data})
 
 
+@quizliga_required
 def leaderboard_view(request):
-    """Rangliste: rating (season or all-time), average quiz points, quizmasters."""
+    """Rangliste of the current organisation: rating (season or all-time), average quiz points, quizmasters."""
+    org = request.quiz_org
     quiz_seasons.ensure_closed()
     quiz_stakes.settle_and_recompute()
-    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().with_teams())
+    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams(),
+                                     org=org)
     # Chronological order matters for the streaks.
     results = filterset.qs.order_by("quiz_date", "created_at", "id")
     leaderboard, summary = compute_leaderboard(results)
 
     tab = request.GET.get('tab')
     if tab not in LEADERBOARD_TABS:
-        tab = 'rating' if RatingSnapshot.objects.exists() else 'klassisch'
+        tab = 'rating' if RatingSnapshot.objects.filter(organization=org).exists() else 'klassisch'
     tab_urls = {}
     for key in LEADERBOARD_TABS:
         query = request.GET.copy()
@@ -751,18 +758,18 @@ def leaderboard_view(request):
     group = filterset.form.cleaned_data.get('quiz_group') if filterset.is_valid() else None
     rating_players = None
     if group:
-        rating_players = RatingSnapshot.objects.filter(result__quiz_group=group).values('user_id')
+        rating_players = RatingSnapshot.objects.filter(organization=org, result__quiz_group=group).values('user_id')
 
     # Season or all-time ranking ("saison": a season id or "ewig"; default: the running season).
-    season_list = quiz_seasons.seasons_for_group(group)
+    season_list = quiz_seasons.seasons_for_group(org, group)
     wanted = request.GET.get('saison')
     season = next((s for s in season_list if str(s.pk) == wanted), None)
     if season is None and wanted != 'ewig':
-        season = quiz_seasons.running(group)
+        season = quiz_seasons.running(org, group)
     if season:
         rating_entries = quiz_seasons.standings(season)
     else:
-        rating_entries = rating.standings(rating_players)
+        rating_entries = rating.standings(org, rating_players)
     season_urls = []
     for key, label in [('ewig', 'Ewige Tabelle')] + [(str(s.pk), str(s.name)) for s in season_list]:
         query = request.GET.copy()
@@ -770,7 +777,7 @@ def leaderboard_view(request):
         query['tab'] = 'rating'
         active = (season is None and key == 'ewig') or (season is not None and key == str(season.pk))
         season_urls.append({'label': label, 'url': f"?{query.urlencode()}", 'active': active})
-    levels = levels_for({e['user'].pk for e in leaderboard} | {e['user'].pk for e in rating_entries})
+    levels = levels_for(org, {e['user'].pk for e in leaderboard} | {e['user'].pk for e in rating_entries})
     for entry in chain(leaderboard, rating_entries):
         entry['level'] = levels[entry['user'].pk]
 
@@ -781,7 +788,7 @@ def leaderboard_view(request):
 
     return render(request, 'leaderboard.html', {
         'tab': tab,
-        'portraits': quiz_avatar.portraits(shown_users),
+        'portraits': quiz_avatar.portraits(shown_users, org=org),
         'tab_urls': tab_urls,
         'leaderboard': leaderboard,
         'rating_entries': rating_entries,
@@ -792,9 +799,10 @@ def leaderboard_view(request):
         'trend_days': rating.TREND_DAYS,
         'quizmaster_entries': quizmaster_entries,
         'min_reviewed_quizzes': reviews.MIN_REVIEWED_QUIZZES,
-        'unreviewed': reviews.unreviewed_for(request.user),
-        'bounty_targets': set(QuizBounty.objects.filter(status='open').values_list('target_id', flat=True)),
-        'open_results': open_results_for(request.user),
+        'unreviewed': reviews.unreviewed_for(request.user, org),
+        'bounty_targets': set(QuizBounty.objects.filter(organization=org, status='open')
+                              .values_list('target_id', flat=True)),
+        'open_results': open_results_for(request.user, org),
         'filterset': filterset,
         'filters_used': filters_used,
         **summary,
@@ -848,8 +856,14 @@ class CategoryElementAutocomplete(autocomplete.Select2QuerySetView):
 
 
 class UserAutocomplete(autocomplete.Select2QuerySetView):
+    """Active members of the current organisation (nobody without one)."""
     def get_queryset(self):
-        qs = User.objects.filter(is_active=True)
+        from organizations.access import members_of
+        from organizations.current import current_org
+
+        if not self.request.user.is_authenticated:
+            return User.objects.none()
+        qs = members_of(current_org(self.request)).filter(is_active=True)
         group_id = self.forwarded.get('quiz_group', None)
         if group_id:
             qs = qs.filter(groups__id=group_id)

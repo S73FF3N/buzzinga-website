@@ -1,13 +1,14 @@
 """Who may confirm, edit and delete a quiz result, and the status changes.
 
-The quizmaster is the referee of a quiz:
+The quizmaster is the referee of a quiz, and so are the admins of its organisation (and the site
+admin):
 
-- A result entered by the quizmaster or by staff counts right away.
-- A result entered by anyone else waits until the quizmaster (or staff) confirms it. If the
+- A result entered by a referee counts right away.
+- A result entered by anyone else waits until a referee confirms it. If the
   quizmaster has no usable login, nobody could confirm it, so it counts right away as well.
-- The quizmaster or staff can reject a waiting result with a reason. Whoever entered it can then
+- A referee can reject a waiting result with a reason. Whoever entered it can then
   correct it, which puts it back in the queue, or delete it.
-- Confirmed results can only be changed or deleted by the quizmaster or staff.
+- Confirmed results can only be changed or deleted by a referee.
 """
 
 from django.utils import timezone
@@ -16,8 +17,16 @@ from ..models import QuizGameResult
 
 
 def is_referee(user, result):
-    """Quizmaster of this quiz or staff."""
-    return user.is_authenticated and (user.is_staff or user.pk == result.quizmaster_id)
+    """Quizmaster of this quiz, admin of its organisation or site admin."""
+    from organizations.access import can_manage
+    from organizations.models import Organization
+
+    if not user.is_authenticated:
+        return False
+    if user.pk == result.quizmaster_id:
+        return True
+    org = Organization.objects.filter(pk=result.organization_id).first() if result.quiz_group_id else None
+    return can_manage(user, org) if org is not None else user.is_superuser
 
 
 def quizmaster_can_log_in(result):
@@ -71,13 +80,15 @@ def reject(result, user, reason):
     result.save(update_fields=["status", "confirmed_by", "confirmed_at", "rejection_reason", "updated_at"])
 
 
-def open_results_for(user):
-    """Results that wait for ``user``: to confirm as quizmaster/staff, or their own unconfirmed ones."""
-    if not user.is_authenticated:
+def open_results_for(user, org):
+    """Results of ``org`` that wait for ``user``: to confirm as referee, or their own unconfirmed ones."""
+    from organizations.access import can_manage
+
+    if not user.is_authenticated or org is None:
         return QuizGameResult.objects.none()
-    unconfirmed = QuizGameResult.objects.exclude(status=QuizGameResult.CONFIRMED)
+    unconfirmed = QuizGameResult.objects.of_org(org).exclude(status=QuizGameResult.CONFIRMED)
     to_confirm = unconfirmed.filter(status=QuizGameResult.PENDING)
-    if not user.is_staff:
+    if not can_manage(user, org):
         to_confirm = to_confirm.filter(quizmaster=user)
     own = unconfirmed.filter(created_by=user)
     return (to_confirm | own).distinct().with_teams().order_by("-quiz_date", "-created_at")

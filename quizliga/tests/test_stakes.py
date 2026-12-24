@@ -17,8 +17,8 @@ from quizliga.services.recompute import recompute_all
 class FairSplitTests(TestCase):
     def test_sizes_and_balance(self):
         ratings = {i: (25 + i, 3.0) for i in range(8)}
-        with mock.patch.object(teams, "current_ratings", lambda ids: {i: ratings[i] for i in ids}):
-            split, chances = teams.fair_split(list(range(8)), 2)
+        with mock.patch.object(teams, "current_ratings", lambda org, ids: {i: ratings[i] for i in ids}):
+            split, chances = teams.fair_split(None, list(range(8)), 2)
         self.assertEqual(sorted(len(t) for t in split), [4, 4])
         self.assertEqual(sorted(sum(t) for t in split), [14, 14])  # 0..7 split into equal sums
         self.assertAlmostEqual(chances[0], 0.5, places=2)
@@ -31,10 +31,11 @@ class FairSplitTests(TestCase):
 
 class Base(QuizFixtures, TestCase):
     def credit(self, name, amount=200):
-        SparkTransaction.objects.create(user=self.users[name], amount=amount, kind="correction", reason="Test")
+        SparkTransaction.objects.create(user=self.users[name], organization=self.org, amount=amount,
+                                        kind="correction", reason="Test")
 
     def plan(self, teams_=(["anna"], ["ben"]), fair=True, chances=(0.6, 0.4)):
-        return QuizPlan.objects.create(created_by=self.users["anna"], fair=fair, teams=[
+        return QuizPlan.objects.create(created_by=self.users["anna"], organization=self.org, fair=fair, teams=[
             {"name": f"T{i}", "members": [self.users[n].pk for n in names], "chance": c}
             for i, (names, c) in enumerate(zip(teams_, chances))])
 
@@ -87,7 +88,7 @@ class BetTests(Base):
     def test_bets_and_settling(self):
         stakes.place_bet(self.users["carla"], self.plan_, 0, 10)
         stakes.place_bet(self.users["dirk"], self.plan_, 1, 20)
-        self.assertEqual(wallet.balance(self.users["carla"]), 190)
+        self.assertEqual(wallet.balance(self.users["carla"], self.org), 190)
         with self.assertRaisesMessage(wallet.ShopError, "schon getippt"):
             stakes.place_bet(self.users["carla"], self.plan_, 1, 10)
         self.credit("anna")
@@ -104,8 +105,8 @@ class BetTests(Base):
         result.status = QuizGameResult.CONFIRMED
         result.save()
         self.assertTrue(stakes.settle())
-        self.assertEqual(wallet.balance(self.users["carla"]), 190 + stakes.payout_for(10, 0.6))
-        self.assertEqual(wallet.balance(self.users["dirk"]), 180)
+        self.assertEqual(wallet.balance(self.users["carla"], self.org), 190 + stakes.payout_for(10, 0.6))
+        self.assertEqual(wallet.balance(self.users["dirk"], self.org), 180)
         recompute_all()
         self.assertTrue(PlayerBadge.objects.filter(user=self.users["carla"], key="tip_first").exists())
 
@@ -121,12 +122,12 @@ class BetTests(Base):
         with self.assertRaises(wallet.ShopError):
             stakes.cancel_plan(self.plan_, self.users["carla"])  # not the creator
         stakes.cancel_plan(self.plan_, self.users["anna"])
-        self.assertEqual(wallet.balance(self.users["carla"]), 200)
+        self.assertEqual(wallet.balance(self.users["carla"], self.org), 200)
         other = self.plan()
         stakes.place_bet(self.users["dirk"], other, 0, 10)
         QuizPlan.objects.filter(pk=other.pk).update(created_at=timezone.now() - datetime.timedelta(hours=49))
         stakes.settle()
-        self.assertEqual(wallet.balance(self.users["dirk"]), 200)
+        self.assertEqual(wallet.balance(self.users["dirk"], self.org), 200)
         self.assertEqual(QuizBet.objects.get(user=self.users["dirk"]).status, QuizBet.REFUNDED)
 
     def test_plan_page(self):
@@ -150,9 +151,9 @@ class BountyTests(Base):
         return result
 
     def test_bounty_survived_then_claimed(self):
-        bounty = stakes.place_bounty(self.users["emil"], self.users["anna"], 30)
+        bounty = stakes.place_bounty(self.users["emil"], self.org, self.users["anna"], 30)
         with self.assertRaises(wallet.ShopError):
-            stakes.place_bounty(self.users["emil"], self.users["emil"], 30)
+            stakes.place_bounty(self.users["emil"], self.org, self.users["emil"], 30)
         self.quiz_now([(9, ["anna"]), (5, ["ben"])])
         stakes.settle()
         bounty.refresh_from_db()
@@ -161,15 +162,15 @@ class BountyTests(Base):
         stakes.settle()
         bounty.refresh_from_db()
         self.assertEqual(bounty.status, QuizBounty.CLAIMED)
-        self.assertEqual(wallet.balance(self.users["ben"]), 15)
+        self.assertEqual(wallet.balance(self.users["ben"], self.org), 15)
         recompute_all()
         self.assertTrue(PlayerBadge.objects.filter(user=self.users["carla"], key="bounty_hunter").exists())
 
     def test_bounty_expires(self):
-        bounty = stakes.place_bounty(self.users["emil"], self.users["anna"], 30)
+        bounty = stakes.place_bounty(self.users["emil"], self.org, self.users["anna"], 30)
         QuizBounty.objects.filter(pk=bounty.pk).update(created_at=timezone.now() - datetime.timedelta(days=31))
         stakes.settle()
-        self.assertEqual(wallet.balance(self.users["emil"]), 200)
+        self.assertEqual(wallet.balance(self.users["emil"], self.org), 200)
 
     def test_stakes_page(self):
         self.client.force_login(self.users["emil"])
@@ -198,8 +199,8 @@ class PrognosisAndPassTests(Base):
             self.assertNotIn("double_agent", {b.key for b in g.all_badges([])})
         with mock.patch.object(apps, "is_installed", lambda name: name == "kicker" or original(name)), \
                 mock.patch("quizliga.services.noxt_pass.kicker_weeks",
-                           lambda ids: {(self.users["anna"].pk, 2026, 1)}), \
-                mock.patch("quizliga.services.noxt_pass.kicker_levels", lambda ids: {self.users["anna"].pk: 12}):
+                           lambda ids, org: {(self.users["anna"].pk, 2026, 1)}), \
+                mock.patch("quizliga.services.noxt_pass.kicker_levels", lambda ids, org: {self.users["anna"].pk: 12}):
             self.quiz([(9, ["anna"]), (5, ["ben"])], day=2)  # 2.1.2026: ISO week 1
             recompute_all()
             self.assertTrue(PlayerBadge.objects.filter(user=self.users["anna"], key="double_agent").exists())

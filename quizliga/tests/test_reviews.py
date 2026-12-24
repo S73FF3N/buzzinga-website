@@ -104,6 +104,7 @@ class QuizmasterStandingsTests(QuizFixtures, TestCase):
     def test_leaderboard_tab(self):
         for day in (1, 2, 3):
             self.rated_quiz("dirk", [4, 5], day)
+        self.client.force_login(self.users["anna"])
         response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=quizmaster")
         self.assertEqual([e["user"].username for e in response.context["quizmaster_entries"]], ["dirk"])
         self.assertContains(response, "4,5")

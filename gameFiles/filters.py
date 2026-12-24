@@ -57,6 +57,16 @@ class QuizGameResultFilter(django_filters.FilterSet):
         field_name="quiz_date", lookup_expr="lte", label="Datum (bis)", widget=forms.DateInput(attrs={"type": "date", "class": "form-control"})
     )
 
+    def __init__(self, *args, org=None, **kwargs):
+        """Only the quiz groups and members of ``org`` to choose from."""
+        from organizations.access import members_of
+
+        from .models import quiz_groups
+
+        super().__init__(*args, **kwargs)
+        self.filters["quiz_group"].queryset = quiz_groups(org)
+        self.filters["quizmaster"].queryset = members_of(org)
+
     class Meta:
         model = QuizGameResult
         fields = ["game_type", "quiz_group", "quizmaster"]
