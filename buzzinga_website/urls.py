@@ -15,6 +15,7 @@ urlpatterns = [
     path('accounts/', include(('accounts.urls', 'accounts'), namespace='accounts')),
     path('gameFiles/', include(('gameFiles.urls', 'gameFiles'), namespace='gamefiles')),
     path('quizliga/', include('quizliga.urls')),
+    path('organisation/', include('organizations.urls')),
     # Apps from their own repositories, cloned next to this project and put on sys.path by
     # settings.py (see EXTERNAL_APP_DIRS there).
     path('mealplanner/', include('mealplanner.urls')),

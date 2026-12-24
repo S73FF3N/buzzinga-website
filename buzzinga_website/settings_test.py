@@ -77,3 +77,7 @@ LOGIN_URL = "accounts:login"
 from .auth_settings import configure  # noqa: E402
 
 configure(globals(), environ={"GOOGLE_CLIENT_ID": "test-client", "GOOGLE_CLIENT_SECRET": "test-secret"})
+
+from organizations.conf import configure as configure_orgs  # noqa: E402
+
+configure_orgs(globals())
