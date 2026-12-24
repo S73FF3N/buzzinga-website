@@ -10,7 +10,7 @@ Entschieden (24.12.2026):
 - Rating, XP, Badges und Münzen werden pro Organisation geführt.
 - Google-Registrierung ohne Einladung bleibt möglich; so ein Konto gehört zunächst zu keiner Organisation.
 
-Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 für Buzzinga umgesetzt** (Abschnitt 9); die Kickerliga folgt.
+Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 umgesetzt** für Buzzinga und Kickerliga (Abschnitte 9 und 10).
 
 ## 1. Ausgangslage im Code
 
@@ -253,15 +253,33 @@ Die App `organizations` kommt jetzt aus dem Paket **noxt-orgs** (`requirements.t
 
 Nebenbei behoben: Die Seite „Quizze“ stürzte ab, sobald es ein bestätigtes Ergebnis gab (fehlender Template-Filter `get_item`).
 
-### Einspielen auf dem Server
+## 10. Phase 2 für die Kickerliga: umgesetzt
+
+Repository `kicker`, Abschnitt „Organisationen“ im README.
+
+- Spieler, Spiele, Saisons, Spieltage, angesetzte Spiele, Spielplan-Läufe und Tischpflege haben eine Organisation; alles andere gehört über Spieler oder Spiel dazu.
+- Eine Person hat pro Organisation einen eigenen Spieler (`Player.user` ist kein 1:1 mehr). Rating, XP, Badges, Kronen und Kickcoins sind damit getrennt. Ein Spiel gehört zur Organisation seiner vier Spieler; Spieler zweier Organisationen können nicht zusammen spielen.
+- Zugang: Mitglied einer Organisation mit freigeschalteter Kickerliga (statt Berechtigung `kicker.use_kicker`).
+- Die Views laufen im Bereich der aktiven Organisation (`kicker/tenancy.py`): Die Standard-Manager liefern dann nur deren Objekte, neue Objekte bekommen sie, Auswahllisten zeigen nur ihre Spieler. Seiten zu fremden Spielern oder Spielen ergeben 404.
+- Neuberechnung, Abrechnung der Einsätze und der tägliche Spielplan laufen je Organisation, auch aus dem Django-Admin und den Befehlen.
+- Admin-Rechte in der App (Ergebnisse korrigieren oder löschen, Spieltage umstellen, für andere bestätigen) haben die Admins der Organisation und der Seiten-Admin, nicht mehr alle Staff-Nutzer.
+- Migration: Alle bestehenden Kicker-Daten gehören zu noxt!.
+- Der noxt!-Pass der Quizliga liest nur die Kickerliga derselben Organisation.
+
+## 11. Phase 2 einspielen (Buzzinga und Kickerliga zusammen)
 
 Voraussetzung: Phase 1 ist eingespielt und die Mitglieder sind zugeordnet (`org_members`), denn die Migration ordnet die Quiz-Gruppen danach zu.
 
 ```bash
-git pull origin master
+cd ~/buzzinga-website && git pull origin master
 pip install -r requirements.txt
-python manage.py migrate
+cd ~/buzzinga-website/kicker-app && git pull origin main
+cd ~/buzzinga-website && python manage.py migrate
 python manage.py quizliga_recompute
+python manage.py kicker_recompute
+python manage.py collectstatic --noinput
 ```
 
 Danach im Django-Admin unter „Quizgruppen der Organisationen“ prüfen, ob jede Gruppe richtig zugeordnet ist, und neue Quiz-Gruppen dort zuordnen (Ratings, XP und Badges werden danach automatisch neu berechnet). Zum Schluss die Web-App neu laden.
+
+Wer bisher nur über Staff-Rechte Ergebnisse bestätigen oder Spieltage umstellen durfte, braucht jetzt die Rolle „Admin der Organisation“ (`org_members <org> --add <name> --admin`).

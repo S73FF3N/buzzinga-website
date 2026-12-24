@@ -443,8 +443,8 @@ def _replay_progress(org):
     with_kicker = org.has_app(KICKER)
     catalog = g.badges_by_key(game_types, with_kicker)
     replay = Replay(catalog, {gt.pk for gt in game_types if gt.available},
-                    kicker_weeks=noxt_pass.kicker_weeks(players) if with_kicker else frozenset(),
-                    kicker_levels=noxt_pass.kicker_levels(players) if with_kicker else {},
+                    kicker_weeks=noxt_pass.kicker_weeks(players, org) if with_kicker else frozenset(),
+                    kicker_levels=noxt_pass.kicker_levels(players, org) if with_kicker else {},
                     fair_results=_fair_results(results))
     result_ids = {r.pk for r in results}
     reviews = list(QuizReview.objects.filter(result_id__in=result_ids).select_related("result"))

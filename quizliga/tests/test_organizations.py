@@ -185,3 +185,34 @@ class PageTests(OrgFixtures, TestCase):
         self.client.post(reverse("gameFiles:quiz-result-confirm", args=[pending.pk]))
         pending.refresh_from_db()
         self.assertEqual(pending.status, QuizGameResult.CONFIRMED)
+
+
+@override_settings(QUIZ_RATING_START="2026-01-01")
+class NoxtPassTests(OrgFixtures, TestCase):
+    """The noxt!-Pass reads the Kickerliga of the quiz's own organisation only (needs the kicker app)."""
+
+    def test_kicker_data_of_the_same_organisation(self):
+        from django.apps import apps
+
+        if not apps.is_installed("kicker"):
+            self.skipTest("Kickerliga not installed")
+        from kicker.models import Player
+        from kicker.services import matches as kicker_matches
+        from kicker.tenancy import org_scope
+        from django.utils import timezone
+
+        from quizliga.services import noxt_pass
+
+        OrgApp.objects.create(organization=self.family, app="kicker")
+        with org_scope(self.family):
+            family_players = [Player.objects.create(name=n) for n in ("Ilka", "Gregor", "Steffen", "Opa")]
+        family_players[2].user = self.users["steffen"]
+        family_players[2].save()
+        a, b, c, d = family_players
+        kicker_matches.create_manual_match(blue=[a, b], red=[c, d], score_blue=10, score_red=3,
+                                           played_at=timezone.now(), user=self.users["steffen"])
+        steffen = {self.users["steffen"].pk}
+        self.assertTrue(noxt_pass.kicker_weeks(steffen, self.family))
+        self.assertFalse(noxt_pass.kicker_weeks(steffen, self.org))
+        self.assertIsNone(noxt_pass.kicker_profile(self.users["steffen"], self.org))
+        self.assertIsNotNone(noxt_pass.kicker_profile(self.users["steffen"], self.family))

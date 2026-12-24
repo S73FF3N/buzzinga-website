@@ -199,8 +199,8 @@ class PrognosisAndPassTests(Base):
             self.assertNotIn("double_agent", {b.key for b in g.all_badges([])})
         with mock.patch.object(apps, "is_installed", lambda name: name == "kicker" or original(name)), \
                 mock.patch("quizliga.services.noxt_pass.kicker_weeks",
-                           lambda ids: {(self.users["anna"].pk, 2026, 1)}), \
-                mock.patch("quizliga.services.noxt_pass.kicker_levels", lambda ids: {self.users["anna"].pk: 12}):
+                           lambda ids, org: {(self.users["anna"].pk, 2026, 1)}), \
+                mock.patch("quizliga.services.noxt_pass.kicker_levels", lambda ids, org: {self.users["anna"].pk: 12}):
             self.quiz([(9, ["anna"]), (5, ["ben"])], day=2)  # 2.1.2026: ISO week 1
             recompute_all()
             self.assertTrue(PlayerBadge.objects.filter(user=self.users["anna"], key="double_agent").exists())

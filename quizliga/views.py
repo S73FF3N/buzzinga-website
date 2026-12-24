@@ -105,7 +105,7 @@ def profile(request, pk):
         "titles": seasons.titles_of(player, org),
         "display_name": portraits[player.pk]["name"],
         "name_limits": (quiz_names.MIN_LENGTH, quiz_names.MAX_LENGTH),
-        "kicker": noxt_pass.kicker_profile(player) if org.has_app(KICKER) else None,
+        "kicker": noxt_pass.kicker_profile(player, org) if org.has_app(KICKER) else None,
         "motto": QuizCosmetics.objects.filter(user=player).values_list("motto", flat=True).first() or "",
         "balance": wallet.balance(player, org) if player == request.user else None,
         "own": player == request.user,
