@@ -74,10 +74,10 @@ def ranks(points):
 
 
 def quiz_organizations():
-    """Organisations with quiz groups: the ones whose ratings, XP and badges are computed."""
-    from organizations.models import Organization
+    """Organisations with Buzzinga competitions: the ones whose ratings, XP and badges are computed."""
+    from organizations.models import BUZZINGA, Organization
 
-    return Organization.objects.filter(quiz_groups__isnull=False).distinct().order_by("pk")
+    return Organization.objects.filter(competitions__app=BUZZINGA).distinct().order_by("pk")
 
 
 def rated_results(org):

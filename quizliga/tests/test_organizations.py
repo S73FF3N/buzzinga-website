@@ -7,14 +7,15 @@ ilka, gregor and steffen; steffen also belongs to noxt!.
 import datetime
 from unittest import mock
 
-from django.contrib.auth.models import Group, User
+from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from gameFiles.models import QuizGameResult, QuizGroupOrganization, QuizTeam
+from gameFiles.models import QuizGameResult, QuizTeam
 from gameFiles.tests.helpers import QuizFixtures
 from organizations.current import SESSION_KEY
-from organizations.models import BUZZINGA, Membership, Organization, OrgApp
+from organizations.access import set_participants
+from organizations.models import BUZZINGA, Competition, Membership, Organization, OrgApp
 from quizliga.models import PlayerBadge, RatingSnapshot, SparkTransaction, XPEntry
 from quizliga.services import profile, rating, wallet
 from quizliga.services.recompute import recompute_all
@@ -26,18 +27,18 @@ class OrgFixtures(QuizFixtures):
         super().setUpTestData()
         cls.family = Organization.objects.create(name="Familie", slug="familie")
         OrgApp.objects.create(organization=cls.family, app=BUZZINGA)
-        cls.family_group = Group.objects.create(name="Familienquiz")
-        QuizGroupOrganization.objects.create(group=cls.family_group, organization=cls.family)
+        cls.family_group = Competition.objects.create(organization=cls.family, app=BUZZINGA, name="Familienquiz")
         for name in ["ilka", "gregor", "steffen"]:
             user = User.objects.create_user(name, password="pw")
             Membership.objects.create(user=user, organization=cls.family)
             cls.users[name] = user
         Membership.objects.create(user=cls.users["steffen"], organization=cls.org)
+        set_participants(cls.family_group, [cls.users[n] for n in ["ilka", "gregor", "steffen"]])
 
     def family_quiz(self, teams, day=1, quizmaster="gregor"):
         result = QuizGameResult.objects.create(
             game_type=self.game_type, category_ref=self.category, category=self.category.name_de,
-            quiz_date=datetime.date(2026, 1, day), quiz_group=self.family_group,
+            quiz_date=datetime.date(2026, 1, day), competition=self.family_group,
             quizmaster=self.users[quizmaster], status=QuizGameResult.CONFIRMED,
         )
         for slot, (points, names) in enumerate(teams, start=1):
@@ -135,9 +136,9 @@ class PageTests(OrgFixtures, TestCase):
         self.login("ilka")
         response = self.client.get(reverse("gameFiles:quiz-result-create"))
         form = response.context["form"]
-        self.assertEqual(list(form.fields["quiz_group"].queryset), [self.family_group])
+        self.assertEqual(list(form.fields["competition"].queryset), [self.family_group])
         response = self.client.post(reverse("gameFiles:quiz-result-create"), {
-            "game_type": self.game_type.pk, "category_ref": self.category.pk, "quiz_group": self.group.pk,
+            "game_type": self.game_type.pk, "category_ref": self.category.pk, "competition": self.group.pk,
             "quiz_date": "2026-01-05", "quizmaster": self.users["anna"].pk,
             "teams-TOTAL_FORMS": "2", "teams-INITIAL_FORMS": "0", "teams-MIN_NUM_FORMS": "0",
             "teams-MAX_NUM_FORMS": "8",

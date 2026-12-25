@@ -1,0 +1,28 @@
+{% extends "index.html" %}
+{% block title %}Saisons verwalten{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 900px;">
+  <p><a href="{% url 'organizations:manage' %}">← {{ current_org.name }} verwalten</a></p>
+  <div class="d-flex align-items-center justify-content-between">
+    <h1 class="h3">Saisons der Quizliga</h1>
+    <a class="btn btn-primary btn-sm" href="{% url 'quizliga:season-new' %}">Neue Saison</a>
+  </div>
+  <p class="text-muted">In jeder Saison starten alle Teilnehmer bei 1000. Saisons eines Wettbewerbs dürfen sich nicht überschneiden; eine Saison für alle Wettbewerbe überschneidet sich mit keiner anderen.</p>
+  <table class="table table-sm align-middle">
+    <thead><tr><th>Saison</th><th>Wettbewerb</th><th>Zeitraum</th><th>Quizze bis zur Wertung</th><th></th></tr></thead>
+    <tbody>
+    {% for season in seasons %}
+      <tr>
+        <td>{{ season.name }}</td>
+        <td>{{ season.competition.name|default:"alle" }}</td>
+        <td>{{ season.start|date:"d.m.Y" }} – {{ season.end|date:"d.m.Y" }}</td>
+        <td>{{ season.min_quizzes }}</td>
+        <td class="text-end"><a href="{% url 'quizliga:season-edit' season.pk %}">Bearbeiten</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="text-muted">Noch keine Saison.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

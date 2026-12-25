@@ -1,5 +1,5 @@
-"""Recompute ratings, XP and badges when a quiz result, its teams, its players, a review, a season or the
-organisation of a quiz group change.
+"""Recompute ratings, XP and badges when a quiz result, its teams, its players, a review or a season
+change.
 
 Contributed elements and categories are not watched (bulk uploads would recompute for every row);
 their badges catch up with the next recompute or ``manage.py quizliga_recompute``.
@@ -8,7 +8,7 @@ their badges catch up with the next recompute or ``manage.py quizliga_recompute`
 from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 
-from gameFiles.models import QuizGameResult, QuizGroupOrganization, QuizTeam
+from gameFiles.models import QuizGameResult, QuizTeam
 
 from .models import QuizReview, QuizSeason
 from .services.recompute import schedule_recompute
@@ -22,8 +22,6 @@ from .services.recompute import schedule_recompute
 @receiver(post_delete, sender=QuizReview)
 @receiver(post_save, sender=QuizSeason)
 @receiver(post_delete, sender=QuizSeason)
-@receiver(post_save, sender=QuizGroupOrganization)
-@receiver(post_delete, sender=QuizGroupOrganization)
 def source_changed(sender, **kwargs):
     schedule_recompute()
 

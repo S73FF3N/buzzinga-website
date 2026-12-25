@@ -61,7 +61,7 @@ class PlanTests(Base):
         url = reverse("gameFiles:quiz-result-create") + f"?plan={plan.pk}"
         self.assertContains(self.client.get(url), "Teams aus den festgelegten Teams")
         data = {"game_type": self.game_type.pk, "category_ref": self.category.pk, "category": "",
-                "quiz_group": self.group.pk, "quiz_date": "2026-03-01", "quizmaster": self.qm.pk,
+                "competition": self.group.pk, "quiz_date": "2026-03-01", "quizmaster": self.qm.pk,
                 "teams-TOTAL_FORMS": "2", "teams-INITIAL_FORMS": "0", "teams-MIN_NUM_FORMS": "0", "teams-MAX_NUM_FORMS": "8",
                 "teams-0-points": "9", "teams-0-name": "T0", "teams-0-members": [self.users["anna"].pk],
                 "teams-1-points": "5", "teams-1-name": "T1", "teams-1-members": [self.users["ben"].pk]}

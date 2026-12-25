@@ -1,22 +1,21 @@
 import datetime
 
-from django.contrib.auth.models import Group, User
+from django.contrib.auth.models import User
 
-from gameFiles.models import Category, GameType, QuizGameResult, QuizGroupOrganization, QuizTeam
-from organizations.models import Membership, Organization
+from gameFiles.models import Category, GameType, QuizGameResult, QuizTeam
+from organizations.models import BUZZINGA, Competition, CompetitionMember, Membership, Organization
 
 
 class QuizFixtures:
-    """Users, a group in noxt! and a game type; ``quiz()`` creates a result with teams.
+    """Users, a competition of noxt! (``group``) and a game type; ``quiz()`` creates a result with teams.
 
-    Everyone is a member of noxt!; ``admin`` is its organisation admin.
+    Everyone is a member of noxt! and takes part in the competition; ``admin`` is the organisation's admin.
     """
 
     @classmethod
     def setUpTestData(cls):
         cls.org = Organization.objects.get(slug="noxt")  # from the data migration, with both apps
-        cls.group = Group.objects.create(name="noxt!")
-        QuizGroupOrganization.objects.create(group=cls.group, organization=cls.org)
+        cls.group = Competition.objects.create(organization=cls.org, app=BUZZINGA, name="noxt!")
         cls.game_type = GameType.objects.create(pk=1, name_de="Bilder")  # pages map game types by id
         cls.admin = User.objects.create_user("admin", password="pw", is_staff=True)
         Membership.objects.create(user=cls.admin, organization=cls.org, role=Membership.ADMIN)
@@ -25,7 +24,7 @@ class QuizFixtures:
         cls.users = {}
         for name in ["anna", "ben", "carla", "dirk", "emil", "fritz", "quizmaster"]:
             user = User.objects.create_user(name, password="pw")
-            user.groups.add(cls.group)
+            CompetitionMember.objects.create(competition=cls.group, user=user)
             Membership.objects.create(user=user, organization=cls.org)
             cls.users[name] = user
         cls.qm = cls.users["quizmaster"]
@@ -34,7 +33,7 @@ class QuizFixtures:
         """``teams``: list of ``(points, [usernames])``."""
         result = QuizGameResult.objects.create(
             game_type=self.game_type, category_ref=self.category, category=self.category.name_de,
-            quiz_date=datetime.date(2026, 1, day), quiz_group=self.group,
+            quiz_date=datetime.date(2026, 1, day), competition=self.group,
             quizmaster=quizmaster or self.qm, status=status, created_by=created_by,
         )
         for slot, (points, names) in enumerate(teams, start=1):

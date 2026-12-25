@@ -14,6 +14,8 @@ from .models import QuizGameResult
 from .services import quiz_results as rules
 from .services.leaderboard import quiz_points, ranked_teams
 from organizations.access import members_of
+from organizations.current import current_competition
+from organizations.models import BUZZINGA
 from quizliga.access import quizliga_required, result_or_404
 from quizliga.forms import ReviewForm
 from quizliga import avatar as quiz_avatar
@@ -65,10 +67,11 @@ def _result_form_page(request, result=None):
     TeamFormSet = quiz_team_formset(extra)
 
     if request.method == 'POST':
-        form = QuizGameResultForm(request.POST, instance=result, org=org)
+        form = QuizGameResultForm(request.POST, instance=result, org=org, user=request.user)
         formset = TeamFormSet(request.POST, instance=result, prefix='teams', form_kwargs={'org': org})
         form_ok = form.is_valid()
         formset.quizmaster = form.cleaned_data.get('quizmaster') if form_ok else None
+        formset.competition = form.cleaned_data.get('competition')
         if form_ok and formset.is_valid():
             with transaction.atomic():
                 result = form.save(commit=False)
@@ -87,8 +90,11 @@ def _result_form_page(request, result=None):
                                        "es bestätigt hat.")
             return redirect('gameFiles:quiz-result-detail', pk=result.pk)
     else:
-        initial = {'quiz_date': timezone.localdate()} if creating else None
-        form = QuizGameResultForm(instance=result, initial=initial, org=org)
+        initial = None
+        if creating:
+            competition = current_competition(request, BUZZINGA)
+            initial = {'quiz_date': timezone.localdate(), 'competition': competition.pk if competition else None}
+        form = QuizGameResultForm(instance=result, initial=initial, org=org, user=request.user)
         formset = TeamFormSet(instance=result, prefix='teams', initial=initial_teams or None, form_kwargs={'org': org})
 
     return render(request, 'quiz_result_form.html', {

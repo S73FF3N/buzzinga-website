@@ -14,20 +14,20 @@ from django.utils import timezone
 from .rating import MU, SIGMA, display_rating, rate_quiz, rating_start
 
 
-def seasons_for_group(org, group=None):
+def seasons_for(org, competition=None):
     """Seasons of a competition of ``org`` (and the org's ones for all competitions); all seasons of
-    the org without a group."""
+    the org without a competition."""
     from ..models import QuizSeason
 
-    qs = QuizSeason.objects.filter(organization=org).select_related("quiz_group")
-    if group is not None:
-        qs = qs.filter(Q(quiz_group=group) | Q(quiz_group__isnull=True))
+    qs = QuizSeason.objects.filter(organization=org).select_related("competition")
+    if competition is not None:
+        qs = qs.filter(Q(competition=competition) | Q(competition__isnull=True))
     return list(qs)
 
 
-def running(org, group=None):
+def running(org, competition=None):
     today = timezone.localdate()
-    return next((s for s in seasons_for_group(org, group) if s.start <= today <= s.end), None)
+    return next((s for s in seasons_for(org, competition) if s.start <= today <= s.end), None)
 
 
 def results_of(season):
@@ -36,8 +36,8 @@ def results_of(season):
     qs = (QuizGameResult.objects.confirmed().of_org(season.organization)
           .filter(quiz_date__gte=max(season.start, rating_start()), quiz_date__lte=season.end)
           .prefetch_related("teams__members").select_related("quizmaster"))
-    if season.quiz_group_id:
-        qs = qs.filter(quiz_group=season.quiz_group_id)
+    if season.competition_id:
+        qs = qs.filter(competition=season.competition_id)
     return qs.order_by("quiz_date", "created_at", "id")
 
 

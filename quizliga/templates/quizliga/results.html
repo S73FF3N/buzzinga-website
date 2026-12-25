@@ -30,7 +30,7 @@
                 <tr>
                     <td class="text-nowrap">{{ row.result.quiz_date|date:"d.m.Y" }}</td>
                     <td><a href="{% url 'gameFiles:quiz-result-detail' row.result.pk %}">{{ row.result.game_type.name_de }} – {{ row.result.category_label }}</a>
-                        <div class="small text-muted">{{ row.teams }} Teams{% if row.result.quiz_group %} · {{ row.result.quiz_group.name }}{% endif %}</div></td>
+                        <div class="small text-muted">{{ row.teams }} Teams{% if row.result.competition %} · {{ row.result.competition.name }}{% endif %}</div></td>
                     <td>
                         {% for team in row.winners %}<div class="small text-muted">{{ team.label }} ({{ team.points }})</div>{% endfor %}
                         <div class="d-flex flex-wrap gap-1 mt-1">{% for u in row.members %}<span title="{% with entry=portraits|get_item:u.pk %}{{ entry.name }}{% endwith %}">{% avatar u portraits "ql-avatar-sm" %}</span>{% endfor %}</div>

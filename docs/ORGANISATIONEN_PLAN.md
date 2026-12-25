@@ -10,7 +10,7 @@ Entschieden (24.12.2026):
 - Rating, XP, Badges und Münzen werden pro Organisation geführt.
 - Google-Registrierung ohne Einladung bleibt möglich; so ein Konto gehört zunächst zu keiner Organisation.
 
-Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 umgesetzt** für Buzzinga und Kickerliga (Abschnitte 9 und 10).
+Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 umgesetzt** für Buzzinga und Kickerliga (Abschnitte 9 und 10), **Phase 3 umgesetzt** (Abschnitt 12).
 
 ## 1. Ausgangslage im Code
 
@@ -283,3 +283,38 @@ python manage.py collectstatic --noinput
 Danach im Django-Admin unter „Quizgruppen der Organisationen“ prüfen, ob jede Gruppe richtig zugeordnet ist, und neue Quiz-Gruppen dort zuordnen (Ratings, XP und Badges werden danach automatisch neu berechnet). Zum Schluss die Web-App neu laden.
 
 Wer bisher nur über Staff-Rechte Ergebnisse bestätigen oder Spieltage umstellen durfte, braucht jetzt die Rolle „Admin der Organisation“ (`org_members <org> --add <name> --admin`).
+
+## 12. Phase 3: Wettbewerbe (umgesetzt)
+
+Entschieden (24.12.2026): Teilnehmer sind in beiden Apps Konten (Gäste der Kickerliga ohne Login nehmen an keinem Wettbewerb teil); Kalender, Bereitschaft und Spielplan der Kickerliga gelten pro Wettbewerb; beim Eintragen sind nur Teilnehmer wählbar; die Verwaltungsseiten für Org-Admins kommen gleich mit.
+
+**noxt-orgs 0.3**
+- `Competition` (Organisation, App, Name, Beschreibung, archiviert) mit Teilnehmern (`CompetitionMember`, Austritt über `left_at`).
+- Der gewählte Wettbewerb pro App steht in der Session (`current_competition`); ohne Wahl der erste, an dem man teilnimmt.
+- `/organisation/verwaltung/` für Admins der Organisation (Menüpunkt „Verwaltung“): Wettbewerbe anlegen, bearbeiten, archivieren, Teilnehmer wählen; Links zu den Saisons der Apps.
+
+**Buzzinga**
+- Aus jeder Quiz-Gruppe wird ein Wettbewerb ihrer Organisation; Teilnehmer sind die Gruppenmitglieder und alle, die in ihren Quizzen gespielt oder moderiert haben. Ergebnisse und Saisons verweisen auf den Wettbewerb; `QuizGroupOrganization` und die Verwendung von `auth.Group` entfallen.
+- Beim Eintragen: Wettbewerbe, an denen man teilnimmt (Org-Admins: alle laufenden); Quizmaster und Spieler müssen teilnehmen.
+- Rangliste: die Teilnehmer des gewählten Wettbewerbs (zuletzt gewählter als Standard, „alle“ wählbar) nach ihrem Rating in der Organisation; Saisons des Wettbewerbs.
+- Saisons verwalten Org-Admins unter `/quizliga/saisons/verwalten/`.
+
+**Kickerliga**
+- Spiele, Saisons, Spieltage, Bereitschaften, angesetzte Spiele und Spielplan-Läufe gehören zu einem Wettbewerb. Die Migration legt pro Organisation mit Kicker-Daten den Wettbewerb „Kickerliga“ an (Teilnehmer: die Konten der Spieler) und verschiebt alles dorthin.
+- Die Seiten zeigen den gewählten Wettbewerb (Auswahl unter der Navigation): Rangliste und Auswahllisten nur mit Teilnehmern, Spielliste, Kalender und Spielplan des Wettbewerbs. Das Spielerprofil zeigt die ganze Organisation.
+- Neuberechnung und Abrechnung laufen immer für die ganze Organisation, der tägliche Spielplan pro Wettbewerb.
+- Saisons verwalten Org-Admins unter `/kicker/saisons/verwalten/` (für den gewählten Wettbewerb).
+
+### Einspielen
+
+```bash
+cd ~/buzzinga-website && git pull origin master
+pip install -r requirements.txt
+cd ~/buzzinga-website/kicker-app && git pull origin main
+cd ~/buzzinga-website && python manage.py migrate
+python manage.py quizliga_recompute
+python manage.py kicker_recompute
+python manage.py collectstatic --noinput
+```
+
+Danach die Web-App neu laden und unter „Verwaltung“ die Wettbewerbe und ihre Teilnehmer prüfen. Wer in der Kickerliga bisher nur als Gast (ohne Login) spielte, kann in neuen Spielen nicht mehr ausgewählt werden; seine bisherigen Spiele bleiben erhalten.

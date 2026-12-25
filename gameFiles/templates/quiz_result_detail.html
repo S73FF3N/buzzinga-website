@@ -12,7 +12,7 @@
             {% if result.category_ref and not result.category_ref.private %}<a href="{% url 'gameFiles:category_detail' result.game_type_id result.category_ref_id %}">{{ result.category_label }}</a>{% else %}{{ result.category_label }}{% endif %}
         </h1>
         <div class="text-muted">
-            {{ result.quiz_date|date:"d.m.Y" }} · {{ result.quiz_group.name }} · Quizmaster {% include "quizliga/_person.html" with person=result.quizmaster %}
+            {{ result.quiz_date|date:"d.m.Y" }} · {{ result.competition.name }} · Quizmaster {% include "quizliga/_person.html" with person=result.quizmaster %}
             · {% if result.status == 'confirmed' %}<span class="ql-chip">bestätigt</span>{% elif result.status == 'pending' %}<span class="ql-chip ql-chip-accent">wartet auf {{ result.quizmaster|qname }}</span>{% else %}<span class="ql-chip">abgelehnt</span>{% endif %}
         </div>
     </div>

@@ -28,6 +28,9 @@ from quizliga.services.profile import levels_for
 from quizliga import names as quiz_names
 from quizliga import avatar as quiz_avatar
 from quizliga.access import quizliga_api_required, quizliga_required
+from organizations.access import participants_of
+from organizations.current import current_competition, current_org, switch_competition
+from organizations.models import BUZZINGA
 
 from dal import autocomplete
 from itertools import chain
@@ -739,7 +742,11 @@ def leaderboard_view(request):
     org = request.quiz_org
     quiz_seasons.ensure_closed()
     quiz_stakes.settle_and_recompute()
-    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams(),
+    data = request.GET.copy()
+    if 'competition' not in data:  # the competition looked at last; "" shows all competitions
+        current = current_competition(request, BUZZINGA)
+        data['competition'] = current.pk if current else ''
+    filterset = QuizGameResultFilter(data, queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams(),
                                      org=org)
     # Chronological order matters for the streaks.
     results = filterset.qs.order_by("quiz_date", "created_at", "id")
@@ -754,18 +761,18 @@ def leaderboard_view(request):
         query['tab'] = key
         tab_urls[key] = f"?{query.urlencode()}"
 
-    # The rating is one per person; the competition filter only picks whose rating is shown.
-    group = filterset.form.cleaned_data.get('quiz_group') if filterset.is_valid() else None
+    # The rating is one per person and organisation; a competition only picks whose rating is shown:
+    # its participants (its own ranking).
+    competition = filterset.form.cleaned_data.get('competition') if filterset.is_valid() else None
     rating_players = None
-    if group:
-        rating_players = RatingSnapshot.objects.filter(organization=org, result__quiz_group=group).values('user_id')
-
-    # Season or all-time ranking ("saison": a season id or "ewig"; default: the running season).
-    season_list = quiz_seasons.seasons_for_group(org, group)
+    if competition:
+        switch_competition(request, competition)
+        rating_players = participants_of(competition).values('pk')
+    season_list = quiz_seasons.seasons_for(org, competition)
     wanted = request.GET.get('saison')
     season = next((s for s in season_list if str(s.pk) == wanted), None)
     if season is None and wanted != 'ewig':
-        season = quiz_seasons.running(org, group)
+        season = quiz_seasons.running(org, competition)
     if season:
         rating_entries = quiz_seasons.standings(season)
     else:
@@ -859,14 +866,17 @@ class UserAutocomplete(autocomplete.Select2QuerySetView):
     """Active members of the current organisation (nobody without one)."""
     def get_queryset(self):
         from organizations.access import members_of
-        from organizations.current import current_org
 
         if not self.request.user.is_authenticated:
             return User.objects.none()
         qs = members_of(current_org(self.request)).filter(is_active=True)
-        group_id = self.forwarded.get('quiz_group', None)
-        if group_id:
-            qs = qs.filter(groups__id=group_id)
+        competition_id = self.forwarded.get('competition', None)
+        if competition_id:
+            from organizations.models import Competition
+
+            competition = Competition.objects.filter(pk=competition_id,
+                                                     organization=current_org(self.request)).first()
+            qs = qs.filter(pk__in=participants_of(competition).values('pk'))
         if self.q:
             qs = quiz_names.search(qs, self.q)
         return qs.distinct().order_by('username')

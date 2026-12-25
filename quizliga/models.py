@@ -188,17 +188,17 @@ class QuizCosmetics(models.Model):
 class QuizSeason(models.Model):
     """A period with its own ranking, in which everyone starts at 1000 again.
 
-    A season belongs to an organisation and to one of its competitions (``quiz_group``) or, without
+    A season belongs to an organisation and to one of its competitions (``competition``) or, without
     one, to all of them. Seasons of an organisation that could contain the same quiz must not overlap. The all-time rating, XP and badges run on.
     """
 
     name = models.CharField("Name", max_length=60)
     organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
                                      verbose_name="Organisation",
-                                     help_text="Die Quizgruppe muss zu dieser Organisation gehören.")
-    quiz_group = models.ForeignKey("auth.Group", on_delete=models.CASCADE, null=True, blank=True,
-                                   related_name="quiz_seasons", verbose_name="Wettbewerb",
-                                   help_text="Leer: gilt für alle Wettbewerbe.")
+                                     help_text="Der Wettbewerb muss zu dieser Organisation gehören.")
+    competition = models.ForeignKey("organizations.Competition", on_delete=models.CASCADE, null=True, blank=True,
+                                    related_name="quiz_seasons", verbose_name="Wettbewerb",
+                                    help_text="Leer: gilt für alle Wettbewerbe der Organisation.")
     start = models.DateField("Erster Tag")
     end = models.DateField("Letzter Tag")
     min_quizzes = models.PositiveSmallIntegerField(
@@ -214,21 +214,19 @@ class QuizSeason(models.Model):
         verbose_name_plural = "Saisons"
 
     def __str__(self):
-        return f"{self.name} ({self.quiz_group})" if self.quiz_group_id else self.name
+        return f"{self.name} ({self.competition})" if self.competition_id else self.name
 
     def clean(self):
         if self.start and self.end:
             if self.end < self.start:
                 raise ValidationError("Der letzte Tag liegt vor dem ersten.")
-            from gameFiles.models import QuizGroupOrganization
-
-            if self.quiz_group_id and self.organization_id and not QuizGroupOrganization.objects.filter(
-                    group=self.quiz_group_id, organization=self.organization_id).exists():
-                raise ValidationError("Die Quizgruppe gehört nicht zu dieser Organisation.")
+            if (self.competition_id and self.organization_id
+                    and self.competition.organization_id != self.organization_id):
+                raise ValidationError("Der Wettbewerb gehört nicht zu dieser Organisation.")
             clash = QuizSeason.objects.filter(start__lte=self.end, end__gte=self.start,
                                               organization=self.organization_id).exclude(pk=self.pk)
-            if self.quiz_group_id:
-                clash = clash.filter(Q(quiz_group=self.quiz_group_id) | Q(quiz_group__isnull=True))
+            if self.competition_id:
+                clash = clash.filter(Q(competition=self.competition_id) | Q(competition__isnull=True))
             if clash.exists():
                 raise ValidationError(f"Überschneidet sich mit der Saison „{clash.first()}“.")
 
