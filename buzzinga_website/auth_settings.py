@@ -58,8 +58,8 @@ def configure(settings, environ=os.environ):
 
     settings.update(
         LOGIN_URL="account_login",
-        LOGIN_REDIRECT_URL="home",
-        ACCOUNT_LOGOUT_REDIRECT_URL="home",
+        LOGIN_REDIRECT_URL="start",  # the app selection at "/"
+        ACCOUNT_LOGOUT_REDIRECT_URL="start",
         ACCOUNT_LOGIN_METHODS={"username", "email"},
         ACCOUNT_SIGNUP_FIELDS=["email*", "username*", "password1*", "password2*"],
         ACCOUNT_EMAIL_VERIFICATION="none",

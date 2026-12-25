@@ -1,0 +1,63 @@
+"""The start page at "/": the apps the person can use, and the organisation management for its admins.
+
+Buzzinga lives under /buzzinga/ (content and Quizliga), the Kickerliga under /kicker/. The old
+addresses /gameFiles/… and /quizliga/… answer with a permanent redirect (308: method and body stay,
+so programs that post there keep working).
+"""
+
+from django.apps import apps
+from django.http import HttpResponsePermanentRedirect
+from django.shortcuts import render
+from django.urls import NoReverseMatch, reverse
+
+from organizations.access import can_manage, enabled_apps
+from organizations.current import current_org
+from organizations.models import BUZZINGA, KICKER
+
+
+def _url(name):
+    try:
+        return reverse(name)
+    except NoReverseMatch:
+        return ""
+
+
+def app_cards(request):
+    """The apps to show: Buzzinga always (its content is public), the Kickerliga where the current
+    organisation has it. ``locked`` with a hint if signing in or a membership is still missing."""
+    user = request.user
+    org = current_org(request) if user.is_authenticated else None
+    org_apps = enabled_apps(org)
+    cards = [{
+        "key": BUZZINGA, "name": "Buzzinga", "icon": "fa-solid fa-lightbulb", "url": _url("home"),
+        "text": "Quiz-Spiele, Kategorien und Lösungen"
+                + (" – und die Quizliga deiner Organisation." if BUZZINGA in org_apps else "."),
+    }]
+    if apps.is_installed("kicker") and _url("kicker:dashboard"):
+        if KICKER in org_apps:
+            cards.append({"key": KICKER, "name": "Kickerliga", "icon": "fa-solid fa-futbol",
+                          "url": _url("kicker:dashboard"), "text": "Tischkicker: Spiele, Rangliste, Turniere."})
+        elif not user.is_authenticated:
+            cards.append({"key": KICKER, "name": "Kickerliga", "icon": "fa-solid fa-futbol",
+                          "url": _url("kicker:dashboard"), "text": "Für Mitglieder einer Organisation: anmelden.",
+                          "locked": True})
+    return cards
+
+
+def start(request):
+    org = current_org(request) if request.user.is_authenticated else None
+    return render(request, "start.html", {
+        "cards": app_cards(request), "org": org,
+        "manage": org is not None and can_manage(request.user, org),
+    })
+
+
+def legacy_redirect(prefix):
+    """A view that sends /<old>/<rest> to ``prefix`` + <rest> (query string kept)."""
+    def view(request, rest=""):
+        query = request.META.get("QUERY_STRING", "")
+        response = HttpResponsePermanentRedirect(prefix + rest + (f"?{query}" if query else ""))
+        response.status_code = 308
+        return response
+
+    return view

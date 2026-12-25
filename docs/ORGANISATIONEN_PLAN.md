@@ -357,3 +357,19 @@ Betrifft vier Pakete/Repos: noxt-orgs 0.5, noxt-avatars 1.5, buzzinga-website, k
 Wie gewohnt: `git pull` (buzzinga-website und kicker-app), `pip install -r requirements.txt` (bringt noxt-orgs 0.5 und noxt-avatars 1.5), `migrate`, `collectstatic`, Web-App neu laden. Keine Neuberechnung nötig.
 
 Logos werden unter `MEDIA_ROOT/organizations/` gespeichert und unter `MEDIA_URL` ausgeliefert; auf PythonAnywhere muss `/media/` als statische Zuordnung eingerichtet sein (wie für die vorhandenen Uploads).
+
+## 15. Einstellungen der Kickerliga und Startseite (umgesetzt)
+
+**Kickerliga, pro Wettbewerb** (`/kicker/einstellungen/`, Leitung und Org-Admins; auch verlinkt unter „Verwaltung“):
+- *Spiele pro Spieltag* (Standard 2, 0–8): so viele Spiele berechnet der automatische Spielplan höchstens pro Spieltag; individuell angesetzte Spiele zählen mit, 0 schaltet die Automatik ab.
+- *Schussarten erfassen* (Standard an). Aus: Die Live-Erfassung fragt beim Tor nur „Tor“ oder „Eigentor“ (die Stange bleibt), andere Schussarten lehnt der Server ab. Auf den Seiten des Wettbewerbs entfallen die Skill-Kronen. Schuss-Skills und die Badge-Kategorie „Schüsse“ verschwinden aus Profil und Badge-Seite, sobald kein laufender Wettbewerb der Organisation mehr Schussarten erfasst (Rating, XP und Badges gelten für die ganze Organisation).
+
+**Website:**
+- `/` ist die Startseite: Apps der Organisation (Buzzinga immer, Kickerliga wenn freigeschaltet), „Wettbewerbe“ und für Org-Admins „Verwaltung“; Organisationswechsel oben rechts. Nach dem Anmelden und Abmelden geht es dorthin.
+- Buzzinga liegt unter `/buzzinga/` (Start), `/buzzinga/spiele/…` (bisher `/gameFiles/…`) und `/buzzinga/quizliga/…` (bisher `/quizliga/…`). Die alten Adressen leiten dauerhaft weiter (308, Methode und Daten bleiben).
+- In Buzzinga führt das Raster-Symbol oben rechts zurück zur Startseite, in der Kickerliga der Name der Organisation über der Navigation.
+- Mealplanner und Rechnungen bleiben unter ihren bisherigen Adressen und erscheinen nicht auf der Startseite (keine Apps der Organisationen).
+
+### Einspielen
+
+`git pull` (buzzinga-website und kicker-app), `migrate`, `collectstatic`, Web-App neu laden. Keine neuen Pakete, keine Neuberechnung.
