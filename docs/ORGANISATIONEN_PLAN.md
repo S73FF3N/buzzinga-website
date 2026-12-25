@@ -368,6 +368,7 @@ Logos werden unter `MEDIA_ROOT/organizations/` gespeichert und unter `MEDIA_URL`
 - `/` ist die Startseite: Apps der Organisation (Buzzinga immer, Kickerliga wenn freigeschaltet), „Wettbewerbe“ und für Org-Admins „Verwaltung“; Organisationswechsel oben rechts. Nach dem Anmelden und Abmelden geht es dorthin.
 - Buzzinga liegt unter `/buzzinga/` (Start), `/buzzinga/spiele/…` (bisher `/gameFiles/…`) und `/buzzinga/quizliga/…` (bisher `/quizliga/…`). Die alten Adressen leiten dauerhaft weiter (308, Methode und Daten bleiben).
 - In Buzzinga führt das Raster-Symbol oben rechts zurück zur Startseite, in der Kickerliga der Name der Organisation über der Navigation.
+- Startseite und alle Seiten der Organisation (Wettbewerbe, Verwaltung, Einladungen, Beitritt, Leitung, Darstellung, Protokoll) haben ein eigenes, neutrales Layout aus noxt-orgs (ab 0.6): Logo, Name und Farbe der Organisation, Wechsler, „Start“, „Wettbewerbe“, „Verwaltung“, Abmelden – keine Buzzinga-Navigation. Die Saison-Verwaltung der Apps bleibt im Layout der jeweiligen App.
 - Mealplanner und Rechnungen bleiben unter ihren bisherigen Adressen und erscheinen nicht auf der Startseite (keine Apps der Organisationen).
 
 ### Einspielen
