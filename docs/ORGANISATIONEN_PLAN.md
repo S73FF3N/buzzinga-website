@@ -10,7 +10,7 @@ Entschieden (24.12.2026):
 - Rating, XP, Badges und Münzen werden pro Organisation geführt.
 - Google-Registrierung ohne Einladung bleibt möglich; so ein Konto gehört zunächst zu keiner Organisation.
 
-Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 umgesetzt** für Buzzinga und Kickerliga (Abschnitte 9 und 10), **Phase 3 umgesetzt** (Abschnitt 12).
+Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 umgesetzt** für Buzzinga und Kickerliga (Abschnitte 9 und 10), **Phase 3 umgesetzt** (Abschnitt 12), **Phase 4 umgesetzt** (Abschnitt 13).
 
 ## 1. Ausgangslage im Code
 
@@ -318,3 +318,24 @@ python manage.py collectstatic --noinput
 ```
 
 Danach die Web-App neu laden und unter „Verwaltung“ die Wettbewerbe und ihre Teilnehmer prüfen. Wer in der Kickerliga bisher nur als Gast (ohne Login) spielte, kann in neuen Spielen nicht mehr ausgewählt werden; seine bisherigen Spiele bleiben erhalten.
+
+## 13. Phase 4: Mitglieder und Einladungen (umgesetzt)
+
+**noxt-orgs 0.4**
+- Unter „Verwaltung“ sehen Admins der Organisation die Mitglieder (Name, Rolle, dabei seit) und können Mitglieder entfernen; die Mitgliedschaft endet (`left_at`), Ergebnisse und Historie bleiben. Admins der Organisation ernennt und entfernt weiter nur der Seiten-Admin, sich selbst kann man nicht entfernen.
+- „Einladen“: eine oder mehrere E-Mail-Adressen (höchstens 20), optional gleich in Wettbewerbe. Jede Adresse bekommt eine Mail mit persönlichem Link; die Ergebnisseite zeigt die Links einmal zum Weitergeben, falls eine Mail nicht ankommt. Adressen, die schon zu einem Mitglied gehören, werden übersprungen.
+- Der Link ist 7 Tage gültig und nur einmal nutzbar; gespeichert wird nur ein Hash. Eine neue Einladung an dieselbe Adresse ersetzt die offene. Offene und abgelaufene Einladungen lassen sich neu verschicken (neuer Link) oder widerrufen.
+- Hinter dem Link: anmelden oder Konto anlegen, danach ausdrücklich annehmen oder ablehnen. Annehmen macht die Person zum Mitglied (auch wieder, nach einem Austritt) und zum Teilnehmer der Wettbewerbe und wechselt in die Organisation.
+- Django-Admin: „Einladungen“ für den Seiten-Admin.
+
+**Buzzinga**
+- Die Registrierung mit Benutzername und Passwort öffnet sich nur, wenn in der Session eine gültige Einladung geöffnet wurde; Google-Anmeldung bleibt wie bisher offen.
+
+**Kickerliga**
+- „Das bin ich“ und „Profil bearbeiten“ laufen für die ganze Organisation: Neue Mitglieder können wieder einen Gast-Spieler übernehmen, auch wenn ein Wettbewerb gewählt ist (seit Phase 3 fehlten Gäste dort).
+
+### Einspielen
+
+Wie Phase 3 (Abschnitt 12): `git pull` in beiden Repositories, `pip install -r requirements.txt`, `migrate`, `collectstatic`, Web-App neu laden. Eine Neuberechnung ist nicht nötig.
+
+Für den Mailversand müssen in `settings.py` `EMAIL_BACKEND` (bzw. `EMAIL_HOST` …) und `DEFAULT_FROM_EMAIL` gesetzt sein, wie schon für „Passwort vergessen“. Optional `ORGANIZATIONS_SITE_NAME = "Buzzinga"` für den Betreff (sonst der Hostname).
