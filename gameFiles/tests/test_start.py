@@ -55,3 +55,17 @@ class StartPageTests(TestCase):
     def test_login_leads_to_the_start_page(self):
         response = self.client.post(reverse("account_login"), {"login": "ilka", "password": "pw"})
         self.assertRedirects(response, "/", fetch_redirect_response=False)
+
+    def test_neutral_layout_without_buzzinga(self):
+        """Start page and organisation pages use the neutral layout, not Buzzinga's navigation."""
+        self.client.force_login(self.boss)
+        for url in ["/", reverse("organizations:home"), reverse("organizations:manage"),
+                    reverse("organizations:invite"), reverse("organizations:audit")]:
+            page = self.client.get(url).content.decode()
+            self.assertIn('class="org-header"', page, url)
+            self.assertNotIn("buzzing-logo.png", page, url)
+            self.assertNotIn('id="game-type-list"', page, url)
+            self.assertIn(reverse("account_logout"), page, url)  # sign-out found without a setting
+            self.assertIn(reverse("privacy"), page, url)
+        page = self.client.get(reverse("home")).content.decode()
+        self.assertIn("buzzing-logo.png", page)  # Buzzinga keeps its own layout
