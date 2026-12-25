@@ -16,8 +16,11 @@ OTHER_ACCOUNT = "Dieses Google-Konto ist als Anmelde-Adresse eines anderen Konto
 
 class AccountAdapter(DefaultAccountAdapter):
     def is_open_for_signup(self, request):
-        """No sign-up form: new accounts come from Google (or the admin)."""
-        return False
+        """No public sign-up form: new accounts come from Google, the admin, or an invitation into an
+        organisation (the link opened in this session, see ``organizations.invitations``)."""
+        from organizations.invitations import pending
+
+        return pending(request) is not None
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):

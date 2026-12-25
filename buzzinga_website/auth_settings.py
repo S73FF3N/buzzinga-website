@@ -13,7 +13,8 @@ and sets the allauth options. Client ID and secret come from the environment (``
 ``GOOGLE_CLIENT_SECRET``); without them the Google button is simply not shown.
 
 Rules (docs/GOOGLE_LOGIN_PLAN.md):
-- Anyone may create an account by signing in with Google; there is no sign-up form.
+- Anyone may create an account by signing in with Google; the sign-up form only opens for people
+  who opened an invitation into an organisation.
 - A Google address that is stored as a confirmed sign-in address of an existing account
   (admin, or ``manage.py login_emails --add``) signs in to that account, never into a new one.
 - An address that only appears unconfirmed at an account is refused with a hint instead of
