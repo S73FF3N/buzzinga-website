@@ -141,7 +141,7 @@ class PageTests(TestCase):
     def test_password_login_and_old_urls(self):
         User.objects.create_user("anna", email="anna@firma.de", password="geheim")
         response = self.client.post(reverse("account_login"), {"login": "anna", "password": "geheim"})
-        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse("start"), fetch_redirect_response=False)
         self.client.logout()
         response = self.client.post(reverse("account_login"), {"login": "anna@firma.de", "password": "geheim"})
         self.assertEqual(response.status_code, 302)

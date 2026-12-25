@@ -5,14 +5,22 @@ from django.urls import include, path
 
 from gameFiles import views
 
+from . import start
+
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', views.home, name="home"),
+    path('', start.start, name="start"),
+    path('buzzinga/', views.home, name="home"),
     path('datenschutz/', views.privacy, name="privacy"),
     # allauth (no namespace, its views reverse their own names) before our accounts URLs
     path('accounts/', include('allauth.urls')),
     path('accounts/', include(('accounts.urls', 'accounts'), namespace='accounts')),
-    path('gameFiles/', include(('gameFiles.urls', 'gameFiles'), namespace='gamefiles')),
-    path('quizliga/', include('quizliga.urls')),
+    path('buzzinga/spiele/', include(('gameFiles.urls', 'gameFiles'), namespace='gamefiles')),
+    path('buzzinga/quizliga/', include('quizliga.urls')),
+    # Old addresses (bookmarks, links in mails, the installer): permanent redirects.
+    path('gameFiles/', start.legacy_redirect('/buzzinga/spiele/')),
+    path('gameFiles/<path:rest>', start.legacy_redirect('/buzzinga/spiele/')),
+    path('quizliga/', start.legacy_redirect('/buzzinga/quizliga/')),
+    path('quizliga/<path:rest>', start.legacy_redirect('/buzzinga/quizliga/')),
     path('organisation/', include('organizations.urls')),
 ]

@@ -31,6 +31,7 @@
 
 <body>
     {% with path=request.path %}
+    {% block navbar %}
     <nav class="navbar navbar-expand-md navbar-custom fixed-top">
         <div class="container">
             <a class="navbar-brand" href="{% url 'home' %}">
@@ -49,11 +50,11 @@
 
             <div class="collapse navbar-collapse" id="navbarResponsive">
                 <ul class="navbar-nav me-auto">
-                    <li class="nav-item"><a class="nav-link{% if path == '/' %} active{% endif %}" href="{% url 'home' %}">Home</a></li>
-                    <li class="nav-item"><a class="nav-link{% if '/gameFiles/' in path and '/quiz/' not in path and 'leaderboard' not in path and 'solution' not in path and 'instructions' not in path %} active{% endif %}" id="game-type-list" href="{% url 'gameFiles:game_type_list' %}">Spiele</a></li>
+                    <li class="nav-item"><a class="nav-link{% if path == '/buzzinga/' %} active{% endif %}" href="{% url 'home' %}">Home</a></li>
+                    <li class="nav-item"><a class="nav-link{% if '/buzzinga/spiele/' in path and '/quiz/' not in path and 'leaderboard' not in path and 'solution' not in path and 'instructions' not in path %} active{% endif %}" id="game-type-list" href="{% url 'gameFiles:game_type_list' %}">Spiele</a></li>
                     <li class="nav-item"><a class="nav-link{% if 'solution' in path %} active{% endif %}" id="solution-form" href="{% url 'gameFiles:solution_form' %}">Lösungen</a></li>
                     {% if "buzzinga" in org_apps %}
-                        <li class="nav-item"><a class="nav-link{% if '/quizliga/' in path or 'leaderboard' in path or '/gameFiles/quiz/' in path %} active{% endif %}" href="{% url 'gameFiles:leaderboard' %}">Quizliga</a></li>
+                        <li class="nav-item"><a class="nav-link{% if '/quizliga/' in path or 'leaderboard' in path or '/spiele/quiz/' in path %} active{% endif %}" href="{% url 'gameFiles:leaderboard' %}">Quizliga</a></li>
                     {% endif %}
                     <li class="nav-item"><a class="nav-link{% if 'instructions' in path %} active{% endif %}" href="{% url 'gameFiles:instructions' %}">Anleitung</a></li>
                     <li class="nav-item">
@@ -64,6 +65,11 @@
                 </ul>
 
                 <ul class="navbar-nav ms-auto gap-2">
+                    <li class="nav-item">
+                        <a class="btn btn-outline-light btn-sm" href="{% url 'start' %}" title="Alle Apps" aria-label="Alle Apps" id="all-apps">
+                            <i class="fas fa-th"></i>
+                        </a>
+                    </li>
                     {% if request.user.is_authenticated %}
                         {% if my_orgs %}{% include "organizations/_switcher.html" %}{% endif %}
                         {% if org_member and not can_manage_org %}
@@ -103,6 +109,7 @@
             </div>
         </div>
     </nav>
+    {% endblock %}
     {% endwith %}
 
     <main class="container py-4" id="content">

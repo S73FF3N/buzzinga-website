@@ -9,11 +9,11 @@ class LogoutTests(TestCase):
         self.client.force_login(self.user)
 
     def test_navbar_logs_out_with_a_form(self):
-        page = self.client.get(reverse("home")).content.decode()
+        page = self.client.get(reverse("start")).content.decode()
         self.assertIn(f'<form method="post" action="{reverse("accounts:logout")}"', page)
         self.assertNotIn(f'href="{reverse("accounts:logout")}"', page)
 
     def test_logout_returns_home(self):
         response = self.client.post(reverse("accounts:logout"))
-        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse("start"), fetch_redirect_response=False)
         self.assertNotIn("_auth_user_id", self.client.session)

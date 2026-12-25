@@ -1,0 +1,61 @@
+{% extends "index.html" %}
+{% comment %}The start page at "/": the apps the person can use and the organisation management.{% endcomment %}
+{% block title %}{% if org %}{{ org.name }}{% else %}Start{% endif %}{% endblock %}
+{% block navbar %}
+<nav class="navbar navbar-custom fixed-top">
+    <div class="container">
+        {% if org %}
+            <a class="org-brand" href="{% url 'start' %}"{% if org.primary_color %} style="--org-color: {{ org.primary_color }};"{% endif %}>
+                {% if org.logo %}<img src="{{ org.logo.url }}" alt="">{% endif %}<span>{{ org.name }}</span>
+            </a>
+        {% else %}
+            <a class="org-brand" href="{% url 'start' %}"><span>Start</span></a>
+        {% endif %}
+        <ul class="navbar-nav ms-auto flex-row gap-2">
+            {% if request.user.is_authenticated %}
+                {% if my_orgs %}{% include "organizations/_switcher.html" %}{% endif %}
+                <li class="nav-item">
+                    <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-light btn-sm" title="Abmelden" aria-label="Abmelden"><i class="fas fa-sign-out-alt me-1"></i>{{ request.user.username }}</button>
+                    </form>
+                </li>
+            {% else %}
+                <li class="nav-item"><a class="btn btn-primary btn-sm" href="{% url 'accounts:login' %}"><i class="fas fa-sign-in-alt me-1"></i>Anmelden</a></li>
+            {% endif %}
+        </ul>
+    </div>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="container py-5 start-page" style="max-width: 900px;">
+    <h1 class="h3 mb-4">{% if org %}Willkommen bei {{ org.name }}{% else %}Willkommen{% endif %}</h1>
+    <div class="app-grid">
+        {% for card in cards %}
+        <a class="app-card{% if card.locked %} is-locked{% endif %}" href="{{ card.url }}" id="app-{{ card.key }}">
+            <i class="{{ card.icon }} app-card-icon" aria-hidden="true"></i>
+            <span class="app-card-name">{{ card.name }}</span>
+            <span class="app-card-text">{{ card.text }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% if org %}
+    <div class="app-grid mt-3">
+        <a class="app-card app-card-small" href="{% url 'organizations:home' %}" id="app-competitions">
+            <i class="fas fa-users app-card-icon" aria-hidden="true"></i>
+            <span class="app-card-name">Wettbewerbe</span>
+            <span class="app-card-text">Beitreten, anfragen, austreten.</span>
+        </a>
+        {% if manage %}
+        <a class="app-card app-card-small" href="{% url 'organizations:manage' %}" id="app-manage">
+            <i class="fas fa-users-cog app-card-icon" aria-hidden="true"></i>
+            <span class="app-card-name">Verwaltung</span>
+            <span class="app-card-text">Mitglieder, Einladungen, Wettbewerbe, Darstellung, Protokoll.</span>
+        </a>
+        {% endif %}
+    </div>
+    {% elif request.user.is_authenticated %}
+    <p class="text-muted mt-4">Du gehörst noch zu keiner Organisation. Die Quizliga und die Kickerliga gibt es für Mitglieder; bitte die Person, die eure Organisation verwaltet, um eine Einladung.</p>
+    {% endif %}
+</div>
+{% endblock %}
