@@ -106,6 +106,15 @@ def _result_form_page(request, result=None):
     })
 
 
+def _log(request, result, action, what):
+    """Referee actions go to the organisation's log."""
+    from organizations.audit import log, name
+
+    log(request.quiz_org, request.user, action,
+        f"{name(request.user)} hat das Quiz-Ergebnis vom {result.quiz_date:%d.%m.%Y} "
+        f"({result.game_type.name_de}, {result.competition}) {what}")
+
+
 @quizliga_required
 def quiz_result_create(request):
     return _result_form_page(request)
@@ -176,6 +185,7 @@ def quiz_result_confirm(request, pk):
     if not rules.can_confirm(request.user, result):
         raise PermissionDenied
     rules.confirm(result, request.user)
+    _log(request, result, "result.confirmed", "bestätigt")
     messages.success(request, "Ergebnis bestätigt. Es zählt jetzt für die Rangliste.")
     return redirect('gameFiles:quiz-result-detail', pk=pk)
 
@@ -191,6 +201,7 @@ def quiz_result_reject(request, pk):
         messages.error(request, "Bitte gib einen Grund an, damit das Ergebnis korrigiert werden kann.")
         return redirect('gameFiles:quiz-result-detail', pk=pk)
     rules.reject(result, request.user, reason)
+    _log(request, result, "result.rejected", f"abgelehnt ({reason[:80]})")
     messages.info(request, "Ergebnis abgelehnt.")
     return redirect('gameFiles:quiz-result-detail', pk=pk)
 
@@ -201,6 +212,7 @@ def quiz_result_delete(request, pk):
     if not rules.can_delete(request.user, result):
         raise PermissionDenied
     if request.method == 'POST':
+        _log(request, result, "result.deleted", "gelöscht")
         result.delete()
         messages.success(request, "Ergebnis gelöscht.")
         return redirect('gameFiles:leaderboard')

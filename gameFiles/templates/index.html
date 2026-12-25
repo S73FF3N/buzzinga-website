@@ -36,6 +36,12 @@
             <a class="navbar-brand" href="{% url 'home' %}">
                 <img src="{% static 'buzzing-logo.png' %}" alt="Buzzinga">
             </a>
+            {% if current_org %}
+            <a class="org-brand" href="{% url 'organizations:home' %}" title="{{ current_org.name }}"{% if current_org.primary_color %} style="--org-color: {{ current_org.primary_color }};"{% endif %}>
+                {% if current_org.logo %}<img src="{{ current_org.logo.url }}" alt="">{% endif %}
+                <span>{{ current_org.short_name|default:current_org.name }}</span>
+            </a>
+            {% endif %}
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarResponsive"
                     aria-controls="navbarResponsive" aria-expanded="false" aria-label="Navigation">
                 <span class="navbar-toggler-icon"></span>
@@ -60,6 +66,13 @@
                 <ul class="navbar-nav ms-auto gap-2">
                     {% if request.user.is_authenticated %}
                         {% if my_orgs %}{% include "organizations/_switcher.html" %}{% endif %}
+                        {% if org_member and not can_manage_org %}
+                        <li class="nav-item">
+                            <a class="btn btn-outline-light btn-sm" href="{% url 'organizations:home' %}" id="org-home">
+                                <i class="fas fa-users me-1"></i>Wettbewerbe
+                            </a>
+                        </li>
+                        {% endif %}
                         {% if can_manage_org %}
                         <li class="nav-item">
                             <a class="btn btn-outline-light btn-sm" href="{% url 'organizations:manage' %}" title="{{ current_org.name }} verwalten" id="org-manage">

@@ -161,8 +161,8 @@ def avatar_edit(request):
     return render(request, "quizliga/avatar_edit.html", {
         "form": form,
         "has_avatar": current is not None,
-        "portrait": drawing.render(config),
-        "figure": drawing.render(config, full=True),
+        "portrait": drawing.render(drawing.with_brand(config, request.quiz_org)),
+        "figure": drawing.render(drawing.with_brand(config, request.quiz_org), full=True),
         "wardrobe_size": len(owned),
         "shares_look": shared.shares_look(request.user, avatar.CONTEXT),
     })
@@ -183,7 +183,8 @@ def avatar_preview(request):
     from .services.wallet import wearable_codes
 
     config = shared.wearable(config, wearable_codes(request.user))
-    return HttpResponse(drawing.render(config, full=request.GET.get("view") == "full"), content_type="image/svg+xml")
+    svg = drawing.render(drawing.with_brand(config, request.quiz_org), full=request.GET.get("view") == "full")
+    return HttpResponse(svg, content_type="image/svg+xml")
 
 
 @quizliga_required
@@ -222,7 +223,7 @@ def shop_view(request):
 
     def outfit_rows(items):
         return [{"item": i, "owned": i.code in wearable, "worn": has_avatar and config[i.slot] == i.key,
-                 "figure": drawing.render({**config, i.slot: i.key}, full=True)} for i in items]
+                 "figure": drawing.render({**drawing.with_brand(config, request.quiz_org), i.slot: i.key}, full=True)} for i in items]
 
     def cosmetic_rows(items):
         worn = getattr(cos, items[0].slot)
@@ -234,12 +235,12 @@ def shop_view(request):
     return render(request, "quizliga/shop.html", {
         "balance": wallet.balance(user, org),
         "has_avatar": has_avatar,
-        "portrait": drawing.render(config),
+        "portrait": drawing.render(drawing.with_brand(config, request.quiz_org)),
         "outfit": [{"slot": slot, "label": label, "rows": outfit_rows(shop.OUTFIT[slot])}
                    for slot, label in shop.OUTFIT_SLOTS.items()],
         "earned": [{**e, "unlocked": f"{e['slot']}:{e['key']}" in earned_now,
                     "worn": has_avatar and config[e["slot"]] == e["key"],
-                    "figure": drawing.render({**config, e["slot"]: e["key"]}, full=True)} for e in shop.EARNED_ITEMS],
+                    "figure": drawing.render({**drawing.with_brand(config, request.quiz_org), e["slot"]: e["key"]}, full=True)} for e in shop.EARNED_ITEMS],
         "frames": cosmetic_rows(shop.FRAMES),
         "backgrounds": cosmetic_rows(shop.BACKGROUNDS),
         "cosmetics": cos,
@@ -474,18 +475,31 @@ def set_name(request):
 
 
 def _season_admin(view):
-    """Admins of the organisation only (404 for everyone else)."""
+    """Admins of the organisation and competition leads (404 for everyone else).
+    ``request.season_scope``: the seasons they may manage."""
     from functools import wraps
 
+    from django.db.models import Q
     from django.http import Http404
 
     from organizations.access import can_manage
+    from organizations.joining import led_competitions
+    from organizations.models import BUZZINGA
+
+    from .models import QuizSeason
 
     @quizliga_required
     @wraps(view)
     def wrapper(request, *args, **kwargs):
-        if not can_manage(request.user, request.quiz_org):
+        org = request.quiz_org
+        request.led = led_competitions(request.user, org, BUZZINGA)
+        request.is_org_admin = can_manage(request.user, org)
+        if not request.is_org_admin and not request.led.exists():
             raise Http404
+        seasons_ = QuizSeason.objects.filter(organization=org)
+        if not request.is_org_admin:  # leads: only the seasons of their competitions
+            seasons_ = seasons_.filter(Q(competition__in=request.led))
+        request.season_scope = seasons_
         return view(request, *args, **kwargs)
 
     return wrapper
@@ -493,9 +507,7 @@ def _season_admin(view):
 
 @_season_admin
 def season_admin(request):
-    from .models import QuizSeason
-
-    seasons_ = QuizSeason.objects.filter(organization=request.quiz_org).select_related("competition")
+    seasons_ = request.season_scope.select_related("competition")
     return render(request, "quizliga/season_admin.html", {"seasons": seasons_})
 
 
@@ -504,14 +516,20 @@ def season_edit(request, pk=None):
     from .forms import SeasonForm
     from .models import QuizSeason
 
-    season = get_object_or_404(QuizSeason, pk=pk, organization=request.quiz_org) if pk else None
+    from organizations.audit import log, name
+
+    season = get_object_or_404(request.season_scope, pk=pk) if pk else None
     if request.method == "POST" and request.POST.get("delete") and season is not None:
         season.delete()
+        log(request.quiz_org, request.user, "season.deleted", f"{name(request.user)} hat die Quiz-Saison „{season.name}“ gelöscht")
         messages.success(request, f"Saison „{season.name}“ gelöscht.")
         return redirect("quizliga:season-admin")
-    form = SeasonForm(request.POST or None, instance=season, org=request.quiz_org)
+    form = SeasonForm(request.POST or None, instance=season, org=request.quiz_org,
+                      competitions=None if request.is_org_admin else request.led)
     if request.method == "POST" and form.is_valid():
         season = form.save()
+        log(request.quiz_org, request.user, "season.saved", f"{name(request.user)} hat die Quiz-Saison „{season.name}“ "
+                                                            f"({season.competition or 'alle Wettbewerbe'}) gespeichert")
         messages.success(request, f"Saison „{season.name}“ gespeichert.")
         return redirect("quizliga:season-admin")
     return render(request, "quizliga/season_form.html", {"form": form, "season": season})

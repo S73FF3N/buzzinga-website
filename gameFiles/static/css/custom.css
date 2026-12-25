@@ -306,3 +306,10 @@ form.ql-inline { display: inline; margin: 0; }
 /* ------------------------------------------------------------------ legal pages */
 .bq-legal { max-width: 46rem; }
 .bq-legal h2 { font-size: 1.15rem; margin-top: 1.75rem; }
+
+/* Organisation next to the Buzzinga logo (logo, short name, its colour as an underline) */
+.org-brand { display: inline-flex; align-items: center; gap: .4rem; margin-right: 1rem; padding: .15rem .5rem;
+  border-radius: .5rem; color: #f8fafc; text-decoration: none; font-weight: 600; font-size: .9rem;
+  border-bottom: 3px solid var(--org-color, transparent); }
+.org-brand:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+.org-brand img { height: 26px; width: auto; max-width: 80px; object-fit: contain; }

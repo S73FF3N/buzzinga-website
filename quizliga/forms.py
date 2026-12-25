@@ -24,12 +24,17 @@ class SeasonForm(forms.ModelForm):
         widgets = {"start": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
                    "end": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
-    def __init__(self, *args, org, **kwargs):
+    def __init__(self, *args, org, competitions=None, **kwargs):
+        """``competitions``: the ones a competition lead may choose (no season for all of them)."""
         from gameFiles.models import quiz_competitions
 
         super().__init__(*args, **kwargs)
         self.instance.organization = org
-        self.fields["competition"].queryset = quiz_competitions(org, include_archived=True)
-        self.fields["competition"].empty_label = "Alle Wettbewerbe"
+        if competitions is None:
+            self.fields["competition"].queryset = quiz_competitions(org, include_archived=True)
+            self.fields["competition"].empty_label = "Alle Wettbewerbe"
+        else:
+            self.fields["competition"].queryset = competitions
+            self.fields["competition"].required = True
         for name, field in self.fields.items():
             field.widget.attrs.setdefault("class", "form-select" if name == "competition" else "form-control")
