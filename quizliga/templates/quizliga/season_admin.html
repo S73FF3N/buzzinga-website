@@ -2,7 +2,8 @@
 {% block title %}Saisons verwalten{% endblock %}
 {% block content %}
 <div class="container py-4" style="max-width: 900px;">
-  <p><a href="{% url 'organizations:manage' %}">← {{ current_org.name }} verwalten</a></p>
+  <p>{% if can_manage_org %}<a href="{% url 'organizations:manage' %}">← {{ current_org.name }} verwalten</a>
+     {% else %}<a href="{% url 'organizations:home' %}">← Wettbewerbe</a>{% endif %}</p>
   <div class="d-flex align-items-center justify-content-between">
     <h1 class="h3">Saisons der Quizliga</h1>
     <a class="btn btn-primary btn-sm" href="{% url 'quizliga:season-new' %}">Neue Saison</a>

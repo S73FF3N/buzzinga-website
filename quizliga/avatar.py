@@ -16,7 +16,8 @@ OUTFIT_KEYS = [k for k in services.OUTFIT_KEYS if k != "number"]
 def portraits(users, full=False, org=None):
     """Per user id: ``svg`` (or "" without an avatar), ``classes`` (frame, background),
     ``name_class`` (name colour) and ``name`` (display name, else the username).
-    The crown pin shows for crowns in ``org`` (in any organisation without one).
+    The crown pin shows for crowns in ``org`` (in any organisation without one); the standard shirt
+    wears the colour and short name of ``org``.
     A handful of queries for any number of users."""
     from . import shop
     from .models import Crown, QuizCosmetics
@@ -36,7 +37,7 @@ def portraits(users, full=False, org=None):
         config = configs.get(uid)
         own = cosmetics.get(uid)
         out[uid] = {
-            "svg": drawing.render(shown(config, uid in crowned), full=full) if config else "",
+            "svg": drawing.render(drawing.with_brand(shown(config, uid in crowned), org), full=full) if config else "",
             "classes": shop.avatar_classes(own),
             "name_class": shop.name_class(own),
             "name": (own.display_name if own and own.display_name else "") or user.username,

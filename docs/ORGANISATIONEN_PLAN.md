@@ -10,7 +10,7 @@ Entschieden (24.12.2026):
 - Rating, XP, Badges und Münzen werden pro Organisation geführt.
 - Google-Registrierung ohne Einladung bleibt möglich; so ein Konto gehört zunächst zu keiner Organisation.
 
-Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 umgesetzt** für Buzzinga und Kickerliga (Abschnitte 9 und 10), **Phase 3 umgesetzt** (Abschnitt 12), **Phase 4 umgesetzt** (Abschnitt 13).
+Stand: **Phase 1 umgesetzt** (Abschnitt 8), **Phase 2 umgesetzt** für Buzzinga und Kickerliga (Abschnitte 9 und 10), **Phase 3 umgesetzt** (Abschnitt 12), **Phase 4 umgesetzt** (Abschnitt 13), **Ergänzungen 1–7 aus Abschnitt 6 umgesetzt** (Abschnitt 14).
 
 ## 1. Ausgangslage im Code
 
@@ -339,3 +339,21 @@ Danach die Web-App neu laden und unter „Verwaltung“ die Wettbewerbe und ihre
 Wie Phase 3 (Abschnitt 12): `git pull` in beiden Repositories, `pip install -r requirements.txt`, `migrate`, `collectstatic`, Web-App neu laden. Eine Neuberechnung ist nicht nötig.
 
 Für den Mailversand müssen in `settings.py` `EMAIL_BACKEND` (bzw. `EMAIL_HOST` …) und `DEFAULT_FROM_EMAIL` gesetzt sein, wie schon für „Passwort vergessen“. Optional `ORGANIZATIONS_SITE_NAME = "Buzzinga"` für den Betreff (sonst der Hostname).
+
+## 14. Ergänzungen 1–7 (umgesetzt)
+
+Betrifft vier Pakete/Repos: noxt-orgs 0.5, noxt-avatars 1.5, buzzinga-website, kicker.
+
+1. **Einladungslink zum Teilen:** Unter „Verwaltung“ → „Einladungslinks zum Teilen“: Gültigkeit in Tagen, optionale Höchstzahl, optional gleich Wettbewerbe. Der Link (`/organisation/beitreten/<token>/`) bleibt dort zum Kopieren stehen, bis er abläuft, ausgeschöpft ist oder widerrufen wird. Wer ihn öffnet, meldet sich an oder legt ein Konto an (die Registrierung öffnet sich wie bei einer Einladung) und tritt bei. Nur neue Mitglieder zählen gegen die Höchstzahl.
+2. **Beitritt per E-Mail-Domain:** Im Django-Admin bei der Organisation (nur Seiten-Admin): Domains (z. B. `noxt.de`) und „Sofort Mitglied“ oder „Beitrittsanfrage an die Admins“. Geprüft wird bei jeder Anmeldung, und zwar nur mit *bestätigten* Adressen (Google-Anmeldung, im Admin bestätigte Anmelde-Adressen). Wer ausgetreten ist oder entfernt wurde, kommt so nicht zurück, nur per Einladung. Anfragen entscheiden die Admins unter „Verwaltung“.
+3. **Beitritt zu Wettbewerben:** Jeder Wettbewerb hat eine Teilnahmeregel: „Nur durch die Leitung“ (wie bisher), „Auf Anfrage“ oder „Offen für alle Mitglieder“. Mitglieder sehen unter „Wettbewerbe“ (`/organisation/`) alle Wettbewerbe ihrer Organisation, treten offenen bei, fragen an oder treten aus.
+4. **Wettbewerbsleitung:** Im Wettbewerbsformular wählt der Org-Admin Teilnehmer als Leitung. Die Leitung verwaltet Teilnehmer und Anfragen ihres Wettbewerbs (`/organisation/wettbewerb/<id>/leitung/`), seine Saisons (Quizliga und Kickerliga) und sein Turnier; in der Quizliga ist sie zudem Schiedsrichter seiner Quizze. Org-Admins können weiterhin alles.
+5. **Darstellung:** Unter „Verwaltung“ → „Darstellung“: Kurzname, Logo (höchstens 1 MB), Haupt- und Akzentfarbe. Logo und Kurzname stehen in der Navigationsleiste der Website (mit der Hauptfarbe unterstrichen) und über der Navigation der Kickerliga. Das Standard-Shirt der Avatare trägt in beiden Apps die Hauptfarbe und den Kurznamen statt des neongrünen noxt!-Shirts (die Standard-Hose bleibt).
+6. **Protokoll:** „Verwaltung“ → „Protokoll“ (zuletzt 10 Einträge auch auf der Übersicht): Einladungen, Links, Beitritte, entfernte Mitglieder, Wettbewerbe und Teilnehmer, Anfragen, Rollenwechsel (aus dem Django-Admin), Darstellung; aus den Apps bestätigte/abgelehnte/gelöschte Quiz-Ergebnisse, gelöschte Kicker-Spiele, von Admins bestätigte abgelehnte Kicker-Ergebnisse, Spieltage, Saisons und Auslosungen.
+7. **Wettbewerbsarten:** Liga mit Saisons (wie bisher) oder Turnier, nur in der Kickerliga (Quizze mit vielen Teams passen nicht in einen Turnierbaum). Turnier: feste Zweierteams, K.-o.-System oder Gruppenphase und danach K.-o.; gesetzt nach Rating, Freilose für die Besten. Gespielt wird mit normalen Spielen des Wettbewerbs, die zählen wie immer für Rating, XP und Badges; die Zuordnung zur Partie passiert automatisch.
+
+### Einspielen
+
+Wie gewohnt: `git pull` (buzzinga-website und kicker-app), `pip install -r requirements.txt` (bringt noxt-orgs 0.5 und noxt-avatars 1.5), `migrate`, `collectstatic`, Web-App neu laden. Keine Neuberechnung nötig.
+
+Logos werden unter `MEDIA_ROOT/organizations/` gespeichert und unter `MEDIA_URL` ausgeliefert; auf PythonAnywhere muss `/media/` als statische Zuordnung eingerichtet sein (wie für die vorhandenen Uploads).
