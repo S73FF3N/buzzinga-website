@@ -1,0 +1,198 @@
+# Plan: Neue Informationsarchitektur für Buzzinga
+
+Stand: 26.12.2026 · betrifft `buzzinga-website` (Apps `gameFiles`, `quizliga`, `accounts`)
+
+## 0. Ziel
+
+Buzzinga bekommt vier Bereiche, in dieser Reihenfolge der Priorität:
+
+| # | Bereich (Arbeitstitel) | Kurz | Heute |
+|---|---|---|---|
+| 1 | **Spielen** | Quizze direkt im Browser spielen, allein (Single Player) | gibt es nicht |
+| 2 | **Quizliga** | Organisationen planen Quizabende, tragen Ergebnisse ein, sehen Ranglisten; später online Multiplayer | vorhanden, verteilt auf `/spiele/` und `/quizliga/` |
+| 3 | **Erstellen** | eigene Quizze anlegen, verwalten, veröffentlichen | vorhanden, versteckt hinter dem Benutzernamen („Meine Inhalte“) |
+| 4 | **Offline** | Windows-Spiel mit Buzzern: Installation, Anleitung, Downloads, Lösungen | vorhanden, verteilt auf „Spiele“, „Lösungen“, „Anleitung“, „Installer“ |
+
+Die Priorität soll man der Seite ansehen: Reihenfolge in der Navigation, Größe der Einstiege auf der Startseite, und was ein Besucher ohne Anmeldung als Erstes tun kann.
+
+## 1. Ausgangslage
+
+### Navigation heute (`gameFiles/templates/index.html`)
+
+```
+Home · Spiele · Lösungen · Quizliga* · Anleitung · Installer      [Apps] [Org] [Wettbewerbe/Verwaltung] [<user>] [Abmelden]
+                                                                   * nur wenn die Organisation Buzzinga freigeschaltet hat
+```
+
+Probleme:
+
+- Die Navigation ist nach **Seiten** gebaut, nicht nach **Aufgaben**. Drei der sechs Punkte (Spiele, Lösungen, Installer) und die Anleitung gehören alle zum Offline-Spiel.
+- „Spiele“ ist heute ein **Download-Katalog**. Nach dem Umbau wird „Spielen“ aber online spielen bedeuten. Das Wort muss frei werden.
+- Erstellen ist der einzige Ort für eigene Inhalte, aber nur über den Benutzernamen erreichbar („Meine Inhalte“, `accounts:profile`). Ein Gast erfährt davon nur über einen Satz auf der Startseite.
+- Die Quizliga ist über zwei URL-Bäume verteilt: Rangliste und Quiz-Ergebnisse unter `/buzzinga/spiele/` (`gameFiles:leaderboard`, `gameFiles:quiz-result-*`), alles andere unter `/buzzinga/quizliga/`. Die Aktiv-Markierung im Menü braucht deshalb Sonderregeln (`'/spiele/quiz/' in path`).
+- Die Startseite `/buzzinga/` erklärt das Offline-Spiel („buzz! Controller“), nicht das, was künftig Priorität 1 ist.
+
+### Was es schon gibt und wiederverwendet wird
+
+- **Inhalte:** `GameType` (Spielart) → `Category` (aus Nutzersicht: *ein Quiz*) → `CategoryElement` (Frage, Bild, Sound, 10 Hinweise, Wer weiß mehr?, Sortieren). Sichtbarkeit über `Category.private` und `CategoryElement.private_new`, Schwierigkeit, `explicit`. Bilder tragen Urheber und Lizenz.
+- **Bewertungen** je Quiz (`quizliga/services/reviews.py`, auf der Detailseite schon angezeigt).
+- **Quizliga:** Saisons, Quizplan (`plan/neu/`), Ergebnisse mit Bestätigung, Teams & Tipps, Rating, Badges, Shop, Profil; alles pro Organisation.
+- **Offline-Schnittstelle:** `gameFiles:quiz_results_api` und die Download-Views `*-download`. Das Windows-Programm und der Installer kennen diese Adressen; sie müssen stabil bleiben (oder per 308 umgeleitet werden, wie schon bei `/gameFiles/` → `/buzzinga/spiele/`).
+
+## 2. Zielbild
+
+### 2.1 Begriffe (einheitlich in der ganzen Oberfläche)
+
+| Intern | In der Oberfläche |
+|---|---|
+| `Category` | **Quiz** |
+| `CategoryElement` | **Frage** (bei Bildern/Sounds/Hinweisen ebenfalls „Frage“; nur im Editor spezifisch) |
+| `GameType` | **Spielart** |
+| `private=False` | **veröffentlicht** (statt „nicht privat“) |
+| `QuizGameResult` | **Quizabend** bzw. **Ergebnis** (Quizliga) |
+
+Heute steht „Kategorie“, „Quiz“ und „Spiel“ für dasselbe. Für die neue Navigation ist ein klares Wort wichtiger als jede andere Einzelmaßnahme.
+
+### 2.2 Hauptnavigation
+
+```
+[Logo]  Spielen · Quizliga · Erstellen · Offline                 [Org ▾] [Avatar ▾ : Profil, Meine Quizze, Quizliga-Konto, Verwaltung, Abmelden]
+```
+
+- Vier Punkte statt sechs, in der Reihenfolge der Priorität.
+- **Quizliga** ist **immer** sichtbar. Ohne Organisation mit Buzzinga führt sie auf eine Vorstellungsseite („Für Vereine, Firmen, Freundeskreise … Organisation anlegen“). Seit jeder Angemeldete eine Organisation gründen kann (Commit `aba9fe6`), ist das der natürliche Weg dorthin. Heute ist der Bereich für Gäste unsichtbar.
+- Der Installer wandert aus der Hauptnavigation in den Bereich Offline.
+- Rechts wird zusammengefasst: Organisation (Switcher wie heute) und ein **Benutzermenü** statt mehrerer einzelner Buttons (Wettbewerbe, Verwaltung, Benutzername, Abmelden).
+- Mobil: unten eine feste Leiste mit den vier Bereichen (Spielen ist auf dem Handy der Hauptfall).
+
+### 2.3 URL-Struktur
+
+| Bereich | Neue Adresse | Inhalt | Alte Adresse (308) |
+|---|---|---|---|
+| Start | `/buzzinga/` | Einstieg, Spielen im Vordergrund | — |
+| 1 Spielen | `/buzzinga/spielen/` | Katalog (alle veröffentlichten Quizze, Filter Spielart/Schwierigkeit/Bewertung) | `/buzzinga/spiele/`, `/buzzinga/spiele/categories/<gt>/` |
+| | `/buzzinga/spielen/<quiz>/` | Quiz-Seite: **Spielen** (primär), Bestenliste, Bewertung, *Offline herunterladen* (sekundär) | `/buzzinga/spiele/<gt>/<id>/` |
+| | `/buzzinga/spielen/<quiz>/runde/<id>/` | das Spiel selbst | neu |
+| 2 Quizliga | `/buzzinga/quizliga/` | Übersicht der Organisation (nächster Quizabend, Rangliste-Ausschnitt, offene Bestätigungen) | — |
+| | `/buzzinga/quizliga/rangliste/` | Rangliste | `/buzzinga/spiele/leaderboard/` |
+| | `/buzzinga/quizliga/ergebnisse/…` | Ergebnisse eintragen, bestätigen | `/buzzinga/spiele/quiz/…` |
+| | übrige `/buzzinga/quizliga/…` | wie heute (Plan, Saisons, Teams, Badges, Shop, Ich) | — |
+| 3 Erstellen | `/buzzinga/erstellen/` | Meine Quizze (Entwürfe, veröffentlicht), „Neues Quiz“ | `accounts:profile` (Inhaltsteil) |
+| | `/buzzinga/erstellen/<quiz>/` | Quiz-Editor: Fragen, Einstellungen, Probespiel, Veröffentlichen | `/buzzinga/spiele/*-create`, `*-edit/<pk>` |
+| 4 Offline | `/buzzinga/offline/` | Was ist das, was brauche ich, Download Installer | — |
+| | `/buzzinga/offline/anleitung/` | heutige Anleitung | `/buzzinga/spiele/instructions/` |
+| | `/buzzinga/offline/loesungen/` | Lösungen nachschlagen | `/buzzinga/spiele/solution-form/`, `solution/…` |
+| Technik | `/buzzinga/spiele/api/…`, `*-download/…` | **unverändert lassen** (Windows-Programm) | — |
+
+Begründung für den Katalog unter „Spielen“: Es gibt nur **einen** Katalog. Ein Quiz ist dasselbe, ob man es online spielt oder für das Offline-Spiel herunterlädt; die Quiz-Seite bietet beides an, online zuerst. Ein zweiter Katalog unter „Offline“ würde Pflege und Bewertungen aufspalten. Der Offline-Bereich verlinkt auf den Katalog mit dem Filter „herunterladbar“.
+
+### 2.4 Startseite `/buzzinga/`
+
+Von oben nach unten:
+
+1. **Hero „Jetzt spielen“**: ein empfohlenes Quiz (oder „Quiz des Tages“) mit großem Spielen-Button, darunter 4–6 Karten aus dem Katalog (neu, beliebt, am besten bewertet). Kein Login nötig.
+2. **Quizliga**: für Mitglieder der nächste geplante Quizabend und die eigene Platzierung; für alle anderen ein Teaser mit „Organisation anlegen“.
+3. **Erstellen**: „Eigenes Quiz bauen“ mit den Spielarten als Icons; für Angemeldete „Weiter bearbeiten: <letzter Entwurf>“.
+4. **Offline**: kleine Karte „Quizabend mit Buzzern? Windows-Spiel herunterladen“.
+5. Die YouTube-Videos rutschen ans Ende oder in den Offline-Bereich.
+
+Die App-Übersicht unter `/` (`start.html`) bleibt; nur der Kartentext für Buzzinga ändert sich (z. B. „Quizze online spielen, eigene erstellen – und die Quizliga deiner Organisation“).
+
+## 3. Die Bereiche im Einzelnen
+
+### 3.1 Bereich 1: Spielen (Single Player, neu)
+
+**Leitidee:** Aus den vorhandenen Inhalten ohne Zusatzaufwand für Autoren spielbare Runden machen.
+
+Eignung der Spielarten für Single Player:
+
+| Spielart | Online-Mechanik | Aufwand | Vorschlag MVP |
+|---|---|---|---|
+| Multiple Choice (`Question`) | 4 Antworten, Timer | gering | **ja** |
+| Bilderquiz (`Image`) | Bild zeigen, 4 Antwortoptionen aus Lösungen *anderer* Fragen desselben Quiz | gering | **ja** |
+| Wer weiß mehr? (`WhoKnowsMore`) | Freitext gegen die Antwortliste, Zeitlimit, „x von y gefunden“ | mittel (Tippfehler-Toleranz) | **ja**, passt ideal zu Single Player |
+| Audioquiz (`Sound`) | wie Bilderquiz, mit Audio-Player | gering, aber Rechtefrage (s. u.) | später |
+| 10 Hinweise (`Hints`) | Hinweise nacheinander aufdecken, weniger Hinweise = mehr Punkte; Freitext oder Auswahl | mittel | Phase 3 |
+| Sortieren (`Sort`) | Drag & Drop, Punkte nach Abstand zur richtigen Reihenfolge | mittel | Phase 3 |
+
+Antwortoptionen für Bild- und Audioquiz entstehen automatisch aus den Lösungen der anderen Fragen desselben Quiz (bei Bedarf derselben Schwierigkeit). So braucht kein Autor zusätzliche Daten.
+
+**Ablauf einer Runde:** Quiz wählen → Länge (10 / 20 / alle) und Schwierigkeit → Fragen nacheinander → Ergebnis mit Punkten, richtigen Lösungen, „Nochmal“ / „Anderes Quiz“ / „Bewerten“ / „Teilen“.
+
+**Gäste und Angemeldete:** Spielen geht ohne Konto. Angemeldete bekommen gespeicherte Ergebnisse, persönliche Bestleistung und einen Platz in der Bestenliste des Quiz. Nach der ersten Gastrunde ein dezenter Hinweis „Anmelden, um dein Ergebnis zu speichern“.
+
+**Technik (Empfehlung):**
+- Neue App `play` mit den Modellen `PlayRound` (Quiz, Nutzer oder anonymer Schlüssel, Einstellungen, Start, Ende, Punkte) und `PlayAnswer` (Runde, Frage, Antwort, richtig, Zeit).
+- **Der Server prüft die Antworten.** Der Client bekommt je Frage nur, was er anzeigen muss (Bild, Optionen), nicht die Lösung. Sonst sind Bestenlisten wertlos.
+- Ablauf als kleine Zustandsmaschine auf dem Server (Runde → nächste Frage → Antwort → …). Dieselbe Maschine trägt später das Online-Multiplayer der Quizliga (3.2); dafür muss sie von Anfang an „mehrere Teilnehmer je Runde“ zulassen, auch wenn das MVP nur einen hat.
+- Oberfläche: eine Seite mit wenig JavaScript (fetch auf eine JSON-API), mobil zuerst.
+- Bestenliste je Quiz und gespielte Runden zählen als Beliebtheit für den Katalog.
+
+**Abgrenzung zur Quizliga:** Single-Player-Runden zählen **nicht** ins Quiz-Rating der Organisation; das bleibt den echten Quizabenden vorbehalten. Ob es dafür XP oder Geistesblitze gibt, ist eine offene Frage (Abschnitt 6).
+
+### 3.2 Bereich 2: Quizliga
+
+Inhaltlich weitgehend fertig; der Umbau betrifft Struktur und Einstieg:
+
+- Alle Quizliga-Seiten unter `/buzzinga/quizliga/`; Rangliste und Ergebnisse aus `gameFiles` dorthin verschieben (Views können bleiben, nur Routen und Namen wandern; alte Namen per Redirect).
+- Neue **Übersichtsseite** als Einstieg: nächster geplanter Quizabend, offene Bestätigungen („2 Ergebnisse warten auf dich“), Top 5 der Rangliste, laufende Saison.
+- Unternavigation (`quizliga_tags.NAV`) nach Aufgaben gruppieren: **Übersicht · Quizabende** (Plan + Ergebnisse) **· Rangliste · Saisons · Teams & Tipps · Ich** (Profil, Badges, Shop). Heute sind es sieben gleichrangige Punkte.
+- „Ergebnis eintragen“ als klar sichtbarer Button auf der Übersicht.
+- Vorstellungsseite für Nicht-Mitglieder (siehe 2.2).
+- **Später: online Multiplayer.** Ein geplanter Quizabend bekommt „Online durchführen“: Quizmaster startet, Spieler treten mit Code/Link bei, Ergebnis wird am Ende automatisch als `QuizGameResult` eingetragen (Status bestätigt, da vom System gemessen). Technisch: Zustandsmaschine aus 3.1 plus Echtzeitkanal (Django Channels über das schon vorhandene `asgi.py`, oder für den Anfang Polling).
+
+### 3.3 Bereich 3: Erstellen
+
+- Eigene Seite **„Meine Quizze“** statt der Tabelle im Profil: Karten je Quiz mit Status (Entwurf / veröffentlicht), Anzahl Fragen, Bewertung, Anzahl Online-Runden.
+- **Quiz-Editor** als eine Seite je Quiz: oben Name, Spielart, Beschreibung; darunter die Fragen als Liste mit „Frage hinzufügen“. Heute gibt es je Spielart eigene Create-/Edit-Views mit eigener Seite; die bleiben technisch, werden aber aus dem Editor heraus (Modal oder Unterseite mit Rücksprung) aufgerufen.
+- **Veröffentlichen** als bewusster Schritt mit Prüfung: Mindestzahl Fragen (z. B. 10), Lizenzangaben bei Bildern vollständig, Beschreibung vorhanden. Der heutige Haken „Privat“ an Quiz und einzelner Frage wird zu: Quiz = Entwurf/veröffentlicht; einzelne Frage = „ausgeblendet“ (selten gebraucht, daher nur im Detail).
+- **Probespielen**: Button im Editor startet eine Runde aus 3.1 im Vorschau-Modus (auch für Entwürfe, nur für den Autor). Das verbindet Bereich 3 direkt mit Bereich 1.
+- Später: Sichtbarkeit „nur meine Organisation“ (für Quizabende der Liga), Kopieren eines fremden Quiz als Vorlage.
+
+### 3.4 Bereich 4: Offline
+
+Eine Landingpage, die alles zum Windows-Spiel bündelt:
+
+1. Was ist das? (Quizmaster + bis zu vier Spieler/Teams mit Buzzern, Video)
+2. Was brauche ich? (Windows, Buzz!-Controller)
+3. **Installer herunterladen** (der eine große Button)
+4. Quizze besorgen → Link in den Katalog mit Filter, Erklärung der Ordnerstruktur
+5. Anleitung (bisherige Accordion-Seite)
+6. **Lösungen nachschlagen** (bisherige Seite „Lösungen“, die das Offline-Spiel referenziert)
+7. Ergebnisse in die Quizliga eintragen → Link in Bereich 2
+
+## 4. Umsetzung in Phasen
+
+Jede Phase ist für sich auslieferbar; die Seite ist nach jeder Phase konsistent.
+
+| Phase | Inhalt | Ergebnis für Nutzer |
+|---|---|---|
+| **1 Struktur** | Neue Navigation (4 Bereiche + Benutzermenü), neue URLs mit 308-Redirects, Offline-Landingpage (Anleitung, Installer, Lösungen umgezogen), Quizliga-Routen konsolidiert + Übersichtsseite, „Meine Quizze“ als eigene Seite, Begriffe vereinheitlicht. „Spielen“ zeigt den Katalog (vorerst mit Download als einziger Aktion und Hinweis „Online spielen: bald“). | aufgeräumte Seite, noch keine neue Funktion |
+| **2 Spielen-MVP** | App `play`, Multiple Choice + Bilderquiz + Wer weiß mehr?, Gäste erlaubt, Ergebnisseite, Speichern für Angemeldete. Startseite mit Hero „Jetzt spielen“. | Priorität 1 ist live |
+| **3 Spielen ausbauen** | Bestenlisten je Quiz, 10 Hinweise, Sortieren, ggf. Audioquiz, Quiz des Tages, Teilen-Link, Katalog nach Beliebtheit | Wiederkehr-Gründe |
+| **4 Erstellen ausbauen** | Quiz-Editor auf einer Seite, Veröffentlichen mit Prüfung, Probespielen | mehr und bessere Inhalte für Bereich 1 |
+| **5 Online-Multiplayer** | Quizabend der Quizliga online durchführen, Ergebnis automatisch eintragen | Bereich 2 vollständig |
+
+Phase 1 vor Phase 2, weil das MVP einen Ort in der Navigation braucht und das Wort „Spiele“ heute belegt ist. Phase 1 ist überwiegend Templates, URLs und Redirects, also klein und risikoarm.
+
+## 5. Risiken
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Windows-Programm/Installer ruft alte Adressen auf (`api/quiz-results`, Downloads, `/media/installer/…`) | Diese Routen nicht verschieben; alle anderen alten Adressen per 308 umleiten (Muster `start.legacy_redirect`), Test je alter URL |
+| **Rechte an Bildern und Audios**: Herunterladen für den privaten Quizabend ist etwas anderes als öffentliches Abspielen auf der Website. Songausschnitte und Promi-Fotos sind kritisch. | Online nur Inhalte mit freier Lizenz bzw. eigene Fotos; Urheber und Lizenz in der Runde anzeigen; Audioquiz online erst nach Klärung; im Editor Lizenzfeld Pflicht für Veröffentlichung |
+| Lösungen im Browser einsehbar → Bestenlisten manipulierbar | Server prüft Antworten (3.1) |
+| Explizite Inhalte (`explicit`) für Gäste | standardmäßig ausgeblendet, Filter nur für Angemeldete |
+| Bestehende Tests referenzieren URL-Namen (`gameFiles:leaderboard` u. a.) | Namen beim Umzug als Alias behalten oder Tests in derselben Änderung anpassen |
+| Begriffsumstellung „Kategorie“ → „Quiz“ halb erledigt | in Phase 1 alle Templates in einem Durchgang |
+
+## 6. Offene Fragen (mit Empfehlung)
+
+1. **Namen der Bereiche** – „Spielen · Quizliga · Erstellen · Offline“? Alternativen: „Quizze“, „Studio“, „Quizabend (offline)“. *Empfehlung:* Verben für Aktionen (Spielen, Erstellen), Eigennamen für Produkte (Quizliga), „Offline“ als klarer Gegensatz zu online.
+2. **Gäste im Single Player** – ohne Konto spielen? *Empfehlung:* ja, Speichern nur mit Konto.
+3. **Belohnung im Single Player** – XP/Geistesblitze für Online-Runden? Die Quizliga rechnet pro Organisation, Single Player ist organisationslos. *Empfehlung:* zunächst nein; eigene, globale Erfolge/Bestleistungen. Später ggf. ein kleiner Bonus in der aktiven Organisation.
+4. **Zählen Single-Player-Runden ins Quiz-Rating?** *Empfehlung:* nein.
+5. **Welche Spielarten im MVP?** *Empfehlung:* Multiple Choice, Bilderquiz, Wer weiß mehr?
+6. **Freitext oder Auswahl** bei Bilder-/Hinweisquiz? *Empfehlung:* Auswahl (4 Optionen) im MVP, Freitext mit Tippfehler-Toleranz als Option später.
+7. **Bleibt `/buzzinga/` die Startseite des Spielen-Bereichs**, oder wird `/buzzinga/spielen/` direkt der Einstieg? *Empfehlung:* eigene Startseite wie in 2.4, weil sie auch Quizliga und Erstellen anteasern soll.
+8. **Quizze nur für die eigene Organisation** (Sichtbarkeit zwischen privat und öffentlich) – jetzt oder später? *Empfehlung:* später (Phase 4/5), Datenmodell aber in Phase 4 schon vorsehen.
