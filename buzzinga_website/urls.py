@@ -7,6 +7,7 @@ from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from gameFiles import views
 
 from . import start
+from .new_organization import new_organization
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -23,6 +24,7 @@ urlpatterns = [
     path('gameFiles/<path:rest>', start.legacy_redirect('/buzzinga/spiele/')),
     path('quizliga/', start.legacy_redirect('/buzzinga/quizliga/')),
     path('quizliga/<path:rest>', start.legacy_redirect('/buzzinga/quizliga/')),
+    path('organisation/neu/', new_organization, name="organization-new"),
     path('organisation/', include('organizations.urls')),
     # Apps from their own repositories, cloned next to this project and put on sys.path by
     # settings.py (see EXTERNAL_APP_DIRS there).

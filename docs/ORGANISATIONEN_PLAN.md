@@ -60,6 +60,7 @@ Bestehende Modelle bekommen:
 
 | Rolle | darf |
 |---|---|
+| Jeder angemeldete Nutzer | eigene Organisationen anlegen (und wird deren Org-Admin) |
 | Seiten-Admin (`is_superuser`) | Organisationen anlegen, archivieren; Apps freischalten; Org-Admins ernennen und absetzen; alles sehen (Django-Admin) |
 | Org-Admin (`Membership.role = admin`) | Nutzer einladen und entfernen, Rollen innerhalb der Org (nur `member`/`admin`, wenn der Seiten-Admin das erlaubt, siehe Frage 6), Wettbewerbe und Saisons verwalten, Spieltage, Ergebnisse bestätigen, Avatar-Standards der Org |
 | Wettbewerbsleitung (optional, `CompetitionMember.rolle = leitung`) | Saisons und Ergebnisse dieses einen Wettbewerbs |
@@ -87,7 +88,7 @@ Eine zentrale Funktion in `organizations.access`, dazu Dekoratoren `org_app_requ
 ## 3. Fachliche Regeln
 
 ### Organisationen
-- Nur der Seiten-Admin legt sie an und ernennt den ersten Org-Admin (vorhandener Nutzer oder per Einladung).
+- Jeder angemeldete Nutzer kann unter `/organisation/neu/` eine Organisation anlegen und wird automatisch ihr Admin (`buzzinga_website/new_organization.py`, höchstens 5 pro Person, `ORGANIZATIONS_PER_PERSON`). Die Apps wählt er dabei selbst. Weitere Org-Admins ernennt der Seiten-Admin.
 - Ein Nutzer kann mehreren Organisationen angehören (Modell erlaubt es von Anfang an, auch wenn es zunächst selten ist).
 - Austritt / Entfernen: Spiele bleiben erhalten, die Person erscheint als „ehemaliges Mitglied“ (Name bleibt in alten Spielen, aber nicht in aktuellen Ranglisten).
 
