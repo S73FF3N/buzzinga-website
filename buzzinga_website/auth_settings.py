@@ -32,6 +32,7 @@ AUTH_APPS = [
     "allauth.socialaccount.providers.google",
 ]
 AUTH_MIDDLEWARE = "allauth.account.middleware.AccountMiddleware"
+LIMIT_MIDDLEWARE = "accounts.app_limit.AppLimitMiddleware"  # people with only one app
 AUTH_GATE = "accounts.confirmation.UnconfirmedAccountsGate"
 AUTH_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
@@ -51,8 +52,7 @@ def configure(settings, environ=os.environ):
     apps = [app for app in settings.get("INSTALLED_APPS", []) if app not in AUTH_APPS]
     settings["INSTALLED_APPS"] = apps + AUTH_APPS
     middleware = list(settings.get("MIDDLEWARE", []))
-    if AUTH_MIDDLEWARE not in middleware:
-        middleware.append(AUTH_MIDDLEWARE)
+    middleware += [m for m in (LIMIT_MIDDLEWARE, AUTH_MIDDLEWARE) if m not in middleware]
     settings["MIDDLEWARE"] = middleware
     backends = list(settings.get("AUTHENTICATION_BACKENDS", []))
     backends += [b for b in AUTH_BACKENDS if b not in backends]

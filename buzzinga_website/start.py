@@ -10,9 +10,10 @@ from django.http import HttpResponsePermanentRedirect
 from django.shortcuts import render
 from django.urls import NoReverseMatch, reverse
 
+from accounts.app_limit import visible_app
 from organizations.access import can_manage, enabled_apps
 from organizations.current import current_org
-from organizations.models import BUZZINGA, KICKER
+from organizations.models import BUZZINGA, KICKER, Organization
 
 from .new_organization import may_create
 
@@ -25,7 +26,13 @@ def _url(name):
 
 
 def app_cards(request):
-    """The apps to show: Buzzinga always (its content is public), the Kickerliga where the current
+    """The apps to show, only one for people limited to it (``accounts.app_limit``)."""
+    only = visible_app(request)
+    return [card for card in _all_cards(request, only) if only in (None, card["key"])]
+
+
+def _all_cards(request, only):
+    """Buzzinga always (its content is public), the Kickerliga where the current
     organisation has it. ``locked`` with a hint if signing in or a membership is still missing."""
     user = request.user
     org = current_org(request) if user.is_authenticated else None
@@ -43,6 +50,10 @@ def app_cards(request):
             cards.append({"key": KICKER, "name": "Kickerliga", "icon": "fa-solid fa-futbol",
                           "url": _url("kicker:dashboard"), "text": "Für Mitglieder einer Organisation: anmelden.",
                           "locked": True})
+        elif only == KICKER:
+            cards.append({"key": KICKER, "name": "Kickerliga", "icon": "fa-solid fa-futbol",
+                          "url": _url("organizations:home"), "locked": True,
+                          "text": "Für Mitglieder einer Organisation."})
     return cards
 
 
@@ -51,6 +62,8 @@ def start(request):
     return render(request, "start.html", {
         "cards": app_cards(request), "org": org,
         "manage": org is not None and can_manage(request.user, org),
+        "without_apps": (Organization.objects.filter(active=True).exclude(apps__enabled=True)
+                         if request.user.is_superuser else []),
         "may_create": request.user.is_authenticated and may_create(request.user),
     })
 

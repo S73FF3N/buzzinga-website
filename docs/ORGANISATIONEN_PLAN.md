@@ -88,7 +88,10 @@ Eine zentrale Funktion in `organizations.access`, dazu Dekoratoren `org_app_requ
 ## 3. Fachliche Regeln
 
 ### Organisationen
-- Jeder angemeldete Nutzer kann unter `/organisation/neu/` eine Organisation anlegen und wird automatisch ihr Admin (`buzzinga_website/new_organization.py`, höchstens 5 pro Person, `ORGANIZATIONS_PER_PERSON`). Die Apps wählt er dabei selbst. Weitere Org-Admins ernennt der Seiten-Admin.
+- Jeder angemeldete Nutzer kann unter `/organisation/neu/` eine Organisation anlegen und wird automatisch ihr Admin (`buzzinga_website/new_organization.py`, höchstens 5 pro Person, `ORGANIZATIONS_PER_PERSON`).
+  - **Apps schaltet nur der Seiten-Admin frei.** Eine neue Organisation hat zunächst keine; die Startseite zeigt ihm, welche noch warten.
+  - **App-Links** (`accounts/app_limit.py`): Der Seiten-Admin legt im Django-Admin unter „App-Links“ einen Link mit Zufallscode an (`/s/<code>/`). Wer darüber ein Konto anlegt oder sich ohne Organisation anmeldet, hat dauerhaft nur diese eine App; seine neuen Organisationen sind genau dafür freigeschaltet. Aufheben oder ändern: „Beschränkungen auf eine App“.
+- Weitere Org-Admins ernennt der Seiten-Admin.
 - Ein Nutzer kann mehreren Organisationen angehören (Modell erlaubt es von Anfang an, auch wenn es zunächst selten ist).
 - Austritt / Entfernen: Spiele bleiben erhalten, die Person erscheint als „ehemaliges Mitglied“ (Name bleibt in alten Spielen, aber nicht in aktuellen Ranglisten).
 

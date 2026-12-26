@@ -30,7 +30,11 @@ neutral layout of the organisation pages (not in Buzzinga's).{% endcomment %}
         {% endif %}
     </div>
     {% elif request.user.is_authenticated %}
-    <p class="text-muted mt-4">Du gehörst noch zu keiner Organisation. Die Quizliga und die Kickerliga gibt es für Mitglieder; lass dich in eine Organisation einladen{% if may_create %} oder lege selbst eine an{% endif %}.</p>
+    <p class="text-muted mt-4">Du gehörst noch zu keiner Organisation. Ligen gibt es nur für Mitglieder; lass dich in eine Organisation einladen{% if may_create %} oder lege selbst eine an{% endif %}.</p>
+    {% endif %}
+    {% if without_apps %}
+    <div class="alert alert-warning mt-4" id="without-apps">Noch ohne freigeschaltete App:
+        {% for o in without_apps %}<a href="{% url 'admin:organizations_organization_change' o.pk %}">{{ o.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
     {% endif %}
     {% if may_create %}
     <p class="mt-3"><a class="btn btn-outline-light btn-sm" href="{% url 'organization-new' %}" id="organization-new"><i class="fas fa-plus me-1" aria-hidden="true"></i>{% if org %}Weitere Organisation anlegen{% else %}Organisation anlegen{% endif %}</a></p>

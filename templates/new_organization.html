@@ -12,7 +12,7 @@
             {{ form.name }}
             {% for error in form.name.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
         </div>
-        <fieldset class="mb-3">
+        {% if form.apps %}<fieldset class="mb-3">
             <legend class="fs-6">Apps</legend>
             {% for box in form.apps %}
             <div class="form-check">
@@ -21,7 +21,7 @@
             </div>
             {% endfor %}
             {% for error in form.apps.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
-        </fieldset>
+        </fieldset>{% endif %}
         <button type="submit" class="btn btn-primary">Organisation anlegen</button>
         <a class="btn btn-outline-light" href="{% url 'start' %}">Abbrechen</a>
     </form>
