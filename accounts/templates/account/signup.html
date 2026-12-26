@@ -1,0 +1,52 @@
+{% extends "account/base_entrance.html" %}
+{% load socialaccount %}
+{% block head_title %}Konto anlegen{% endblock head_title %}
+{% block content %}
+    <h1>Konto anlegen</h1>
+    {% get_providers as providers %}
+    {% for provider in providers %}{% if provider.id == "google" %}
+        <form method="post" action="{% provider_login_url provider process='login' %}" class="mb-2">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-light w-100 bq-google"><i class="fa-brands fa-google me-2" aria-hidden="true"></i>Mit Google registrieren</button>
+        </form>
+        <div class="bq-or"><span>oder mit E-Mail-Adresse</span></div>
+    {% endif %}{% endfor %}
+    <form method="post" action="{% url 'account_signup' %}">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="mb-3">
+            <label class="form-label" for="{{ form.email.id_for_label }}">E-Mail</label>
+            <input class="form-control" type="email" name="{{ form.email.html_name }}" id="{{ form.email.id_for_label }}"
+                   value="{{ form.email.value|default:'' }}" autocomplete="email" required autofocus>
+            {{ form.email.errors }}
+            <div class="form-text text-muted">Jede Adresse geht. Wir schicken dir einen Code zur Bestätigung.</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="{{ form.username.id_for_label }}">Benutzername</label>
+            <input class="form-control" type="text" name="{{ form.username.html_name }}" id="{{ form.username.id_for_label }}"
+                   value="{{ form.username.value|default:'' }}" maxlength="150" autocomplete="username" autocapitalize="none" required>
+            {{ form.username.errors }}
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="{{ form.password1.id_for_label }}">Passwort</label>
+            <input class="form-control" type="password" name="{{ form.password1.html_name }}" id="{{ form.password1.id_for_label }}"
+                   autocomplete="new-password" required>
+            {{ form.password1.errors }}
+            <div class="form-text text-muted">{{ form.password1.help_text|safe }}</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="{{ form.password2.id_for_label }}">Passwort wiederholen</label>
+            <input class="form-control" type="password" name="{{ form.password2.html_name }}" id="{{ form.password2.id_for_label }}"
+                   autocomplete="new-password" required>
+            {{ form.password2.errors }}
+        </div>
+        <div style="position: absolute; left: -10000px;" aria-hidden="true">
+            <label for="id_homepage_url">Bitte frei lassen</label>
+            <input type="text" name="homepage_url" id="id_homepage_url" tabindex="-1" autocomplete="off">
+        </div>
+        {{ redirect_field }}
+        <button type="submit" class="btn btn-primary w-100">Konto anlegen</button>
+    </form>
+    <p class="mt-3 small">Schon ein Konto? <a href="{{ login_url }}">Anmelden</a></p>
+    <p class="small text-muted mb-0">Was mit deinen Daten passiert, steht in der <a href="{% url 'privacy' %}">Datenschutzerklärung</a>.</p>
+{% endblock content %}

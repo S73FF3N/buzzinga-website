@@ -329,7 +329,7 @@ Danach die Web-App neu laden und unter „Verwaltung“ die Wettbewerbe und ihre
 - Django-Admin: „Einladungen“ für den Seiten-Admin.
 
 **Buzzinga**
-- Die Registrierung mit Benutzername und Passwort öffnet sich nur, wenn in der Session eine gültige Einladung geöffnet wurde; Google-Anmeldung bleibt wie bisher offen.
+- Die Registrierung mit Benutzername und Passwort öffnete sich zunächst nur mit einer gültigen Einladung. Inzwischen ist sie für alle offen, mit Bestätigung der Adresse per Code (siehe `GOOGLE_LOGIN_PLAN.md`).
 
 **Kickerliga**
 - „Das bin ich“ und „Profil bearbeiten“ laufen für die ganze Organisation: Neue Mitglieder können wieder einen Gast-Spieler übernehmen, auch wenn ein Wettbewerb gewählt ist (seit Phase 3 fehlten Gäste dort).

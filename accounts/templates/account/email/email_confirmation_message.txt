@@ -1,0 +1,14 @@
+{% autoescape off %}Hallo,
+
+mit dieser E-Mail-Adresse wird auf {{ request.get_host }} gerade ein Konto angelegt (Benutzername: {{ user.get_username }}).
+
+{% if code %}Dein Code zur Bestätigung:
+
+{{ code }}
+
+Gib ihn im geöffneten Browserfenster ein. Er ist 15 Minuten gültig.{% else %}Bestätige die Adresse mit diesem Link:
+
+{{ activate_url }}{% endif %}
+
+Du warst das nicht? Dann ignoriere diese Mail; ohne die Bestätigung kann niemand das neue Konto benutzen.
+{% endautoescape %}

@@ -13,8 +13,9 @@ and sets the allauth options. Client ID and secret come from the environment (``
 ``GOOGLE_CLIENT_SECRET``); without them the Google button is simply not shown.
 
 Rules (docs/GOOGLE_LOGIN_PLAN.md):
-- Anyone may create an account by signing in with Google; the sign-up form only opens for people
-  who opened an invitation into an organisation.
+- Anyone may create an account, by signing in with Google or with any email address, a username and
+  a password. The address is confirmed by a code sent by mail before the first sign-in
+  (accounts/confirmation.py), so the server must be able to send mail. Older accounts are not asked.
 - A Google address that is stored as a confirmed sign-in address of an existing account
   (admin, or ``manage.py login_emails --add``) signs in to that account, never into a new one.
 - An address that only appears unconfirmed at an account is refused with a hint instead of
@@ -31,6 +32,7 @@ AUTH_APPS = [
     "allauth.socialaccount.providers.google",
 ]
 AUTH_MIDDLEWARE = "allauth.account.middleware.AccountMiddleware"
+AUTH_GATE = "accounts.confirmation.UnconfirmedAccountsGate"
 AUTH_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
@@ -53,7 +55,8 @@ def configure(settings, environ=os.environ):
         middleware.append(AUTH_MIDDLEWARE)
     settings["MIDDLEWARE"] = middleware
     backends = list(settings.get("AUTHENTICATION_BACKENDS", []))
-    settings["AUTHENTICATION_BACKENDS"] = backends + [b for b in AUTH_BACKENDS if b not in backends]
+    backends += [b for b in AUTH_BACKENDS if b not in backends]
+    settings["AUTHENTICATION_BACKENDS"] = [AUTH_GATE] + [b for b in backends if b != AUTH_GATE]
     settings.setdefault("SITE_ID", 1)
 
     settings.update(
@@ -62,7 +65,12 @@ def configure(settings, environ=os.environ):
         ACCOUNT_LOGOUT_REDIRECT_URL="start",
         ACCOUNT_LOGIN_METHODS={"username", "email"},
         ACCOUNT_SIGNUP_FIELDS=["email*", "username*", "password1*", "password2*"],
-        ACCOUNT_EMAIL_VERIFICATION="none",
+        ACCOUNT_EMAIL_VERIFICATION="mandatory",  # for sign-ups only, see accounts/confirmation.py
+        ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED=True,
+        ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_RESEND=True,
+        ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_CHANGE=True,  # mistyped address
+        ACCOUNT_SIGNUP_FORM_HONEYPOT_FIELD="homepage_url",  # hidden; only bots fill it in
+        ACCOUNT_RATE_LIMITS={"signup": "5/m/ip,30/h/ip"},
         ACCOUNT_UNIQUE_EMAIL=True,
         ACCOUNT_ADAPTER="accounts.adapters.AccountAdapter",
         ACCOUNT_DEFAULT_HTTP_PROTOCOL="https",

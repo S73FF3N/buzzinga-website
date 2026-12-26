@@ -6,7 +6,9 @@ from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.contrib import messages
 from django.shortcuts import redirect
 
-from . import login_emails
+from . import confirmation, login_emails
+
+EMAIL_STAGE = "allauth.account.stages.EmailVerificationStage"
 
 TAKEN = ("Zu dieser Google-Adresse gibt es schon ein Konto, sie ist dort aber noch nicht als "
          "Anmelde-Adresse hinterlegt. Melde dich mit Benutzername und Passwort an und verknüpfe "
@@ -15,12 +17,15 @@ OTHER_ACCOUNT = "Dieses Google-Konto ist als Anmelde-Adresse eines anderen Konto
 
 
 class AccountAdapter(DefaultAccountAdapter):
-    def is_open_for_signup(self, request):
-        """No public sign-up form: new accounts come from Google, the admin, or an invitation into an
-        organisation (the link opened in this session, see ``organizations.invitations``)."""
-        from organizations.invitations import pending
+    """Anyone may sign up with any address; the address is confirmed by a code (``confirmation``)."""
 
-        return pending(request) is not None
+    def get_login_stages(self):
+        return ["accounts.confirmation.ConfirmNewAccountsStage" if stage == EMAIL_STAGE else stage
+                for stage in super().get_login_stages()]
+
+    def authenticate(self, request, **credentials):
+        request.asks_for_confirmation = True  # see confirmation.UnconfirmedAccountsGate
+        return super().authenticate(request, **credentials)
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
@@ -41,6 +46,10 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             return
         if sociallogin.account.pk or not sociallogin.user.pk:
             return  # Google account already linked, or a new account
+        if confirmation.is_unconfirmed(sociallogin.user):
+            # Someone signed up with this address but never confirmed it. Google proves whose it is.
+            confirmation.hand_over(sociallogin.user, emails)
+            return
         if sociallogin.user.pk not in owners:
             self._refuse(request, TAKEN, "account_login")
 

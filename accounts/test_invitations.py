@@ -5,6 +5,7 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from accounts.test_signup import code
 from organizations import access, invitations
 from organizations.models import BUZZINGA, Competition, Membership, Organization
 
@@ -18,8 +19,7 @@ class InvitationSignupTests(TestCase):
         Membership.objects.create(user=cls.boss, organization=cls.noxt, role=Membership.ADMIN)
         cls.quiz = Competition.objects.create(organization=cls.noxt, app=BUZZINGA, name="Mittagsquiz")
 
-    def test_signup_only_with_an_invitation(self):
-        self.assertNotContains(self.client.get(reverse("account_signup")), 'name="password1"')
+    def test_signup_with_an_invitation(self):
         invitation, token = invitations.invite(self.noxt, "neu@example.org", self.boss, [self.quiz])
         page = reverse("organizations:invitation", args=[token])
         self.assertContains(self.client.get(page), reverse("account_signup"))
@@ -28,6 +28,8 @@ class InvitationSignupTests(TestCase):
         response = self.client.post(reverse("account_signup") + f"?next={page}", {
             "email": "neu@example.org", "username": "neu", "password1": "ein-sicheres-Passwort-42",
             "password2": "ein-sicheres-Passwort-42", "next": page})
+        self.assertRedirects(response, reverse("account_email_verification_sent"))
+        response = self.client.post(reverse("account_email_verification_sent"), {"code": code()})
         self.assertRedirects(response, page, fetch_redirect_response=False)
         user = User.objects.get(username="neu")
         self.assertFalse(access.is_member(user, self.noxt))  # accepting is a separate, explicit step
@@ -35,8 +37,6 @@ class InvitationSignupTests(TestCase):
         self.client.post(page, {"action": "accept"})
         self.assertTrue(access.is_member(user, self.noxt))
         self.assertTrue(access.is_participant(user, self.quiz))
-        self.client.logout()
-        self.assertNotContains(self.client.get(reverse("account_signup")), 'name="password1"')  # closed again
 
     def test_admin_invites_from_the_website(self):
         self.client.force_login(self.boss)

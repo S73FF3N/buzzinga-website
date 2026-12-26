@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from gameFiles.models import QuizGameResult
 from gameFiles.tests.helpers import QuizFixtures
+from accounts.test_signup import code
 from organizations import access, invitations, joining
 from organizations.models import AuditEntry, Membership, Organization
 from quizliga.models import QuizSeason
@@ -77,6 +78,7 @@ class JoiningTests(TestCase):
         self.client.post(reverse("account_signup") + f"?next={page}", {
             "email": "neu@example.org", "username": "neu", "password1": "ein-sicheres-Passwort-42",
             "password2": "ein-sicheres-Passwort-42", "next": page})
+        self.client.post(reverse("account_email_verification_sent"), {"code": code()})
         self.client.post(page)
         self.assertTrue(access.is_member(User.objects.get(username="neu"), self.noxt))
 

@@ -1,0 +1,52 @@
+{% extends "account/base_entrance.html" %}
+{% block head_title %}E-Mail-Adresse bestätigen{% endblock head_title %}
+{% block content %}
+    {% url 'account_email_verification_sent' as action_url %}
+    <h1>E-Mail-Adresse bestätigen</h1>
+    <p>Wir haben eine Mail mit einem Code an <strong>{{ email }}</strong> geschickt. Gib ihn hier innerhalb von 15 Minuten ein. Nichts angekommen? Schau auch im Spam-Ordner nach.</p>
+    <form method="post" action="{{ action_url }}">
+        {% csrf_token %}
+        {% if verify_form.non_field_errors %}<div class="alert alert-danger py-2">{{ verify_form.non_field_errors|join:" " }}</div>{% endif %}
+        <div class="mb-3">
+            <label class="form-label" for="{{ verify_form.code.id_for_label }}">Code</label>
+            <input class="form-control" type="text" name="{{ verify_form.code.html_name }}" id="{{ verify_form.code.id_for_label }}"
+                   autocomplete="one-time-code" autocapitalize="characters" required autofocus>
+            {{ verify_form.code.errors }}
+        </div>
+        {{ redirect_field }}
+        <button type="submit" class="btn btn-primary w-100">Bestätigen</button>
+    </form>
+    <div class="d-flex gap-2 mt-3">
+        {% if can_resend %}
+            <form method="post" action="{{ action_url }}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="resend">
+                {{ redirect_field }}
+                <button type="submit" class="btn btn-outline-light btn-sm">Neuen Code schicken</button>
+            </form>
+        {% endif %}
+        {% if cancel_url %}
+            <a class="btn btn-outline-light btn-sm" href="{{ cancel_url }}">Abbrechen</a>
+        {% else %}
+            <form method="post" action="{% url 'account_logout' %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'account_login' %}">
+                <button type="submit" class="btn btn-outline-light btn-sm">Abbrechen</button>
+            </form>
+        {% endif %}
+    </div>
+    {% if can_change %}
+        <details class="mt-4"{% if change_form.errors %} open{% endif %}>
+            <summary>Andere E-Mail-Adresse</summary>
+            <form method="post" action="{{ action_url }}" class="mt-2">
+                {% csrf_token %}
+                <label class="form-label" for="change_email">E-Mail</label>
+                <input class="form-control" type="email" name="{{ change_form.email.html_name }}" id="change_email"
+                       value="{{ change_form.email.value|default:'' }}" autocomplete="email" required>
+                {{ change_form.email.errors }}
+                {{ redirect_field }}
+                <button type="submit" name="action" value="change" class="btn btn-primary btn-sm mt-2">Adresse ändern und Code schicken</button>
+            </form>
+        </details>
+    {% endif %}
+{% endblock content %}
