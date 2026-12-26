@@ -7,7 +7,8 @@
         {% if my_orgs %}<p>Wechsle oben rechts in eine andere Organisation.</p>{% endif %}
     {% else %}
         <p>Die Quizliga gibt es nur innerhalb einer Organisation, und du gehörst noch zu keiner.
-           Bitte die Person, die eure Organisation verwaltet, dich einzuladen.</p>
+           Lass dich in eine einladen, oder lege selbst eine an.</p>
+        <a class="btn btn-primary" href="{% url 'organization-new' %}">Organisation anlegen</a>
     {% endif %}
     <a class="btn btn-outline-light" href="{% url 'home' %}">Zur Startseite</a>
 </div>

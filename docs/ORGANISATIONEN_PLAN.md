@@ -60,6 +60,7 @@ Bestehende Modelle bekommen:
 
 | Rolle | darf |
 |---|---|
+| Jeder angemeldete Nutzer | eigene Organisationen anlegen (und wird deren Org-Admin) |
 | Seiten-Admin (`is_superuser`) | Organisationen anlegen, archivieren; Apps freischalten; Org-Admins ernennen und absetzen; alles sehen (Django-Admin) |
 | Org-Admin (`Membership.role = admin`) | Nutzer einladen und entfernen, Rollen innerhalb der Org (nur `member`/`admin`, wenn der Seiten-Admin das erlaubt, siehe Frage 6), Wettbewerbe und Saisons verwalten, Spieltage, Ergebnisse bestätigen, Avatar-Standards der Org |
 | Wettbewerbsleitung (optional, `CompetitionMember.rolle = leitung`) | Saisons und Ergebnisse dieses einen Wettbewerbs |
@@ -87,7 +88,10 @@ Eine zentrale Funktion in `organizations.access`, dazu Dekoratoren `org_app_requ
 ## 3. Fachliche Regeln
 
 ### Organisationen
-- Nur der Seiten-Admin legt sie an und ernennt den ersten Org-Admin (vorhandener Nutzer oder per Einladung).
+- Jeder angemeldete Nutzer kann unter `/organisation/neu/` eine Organisation anlegen und wird automatisch ihr Admin (`buzzinga_website/new_organization.py`, höchstens 5 pro Person, `ORGANIZATIONS_PER_PERSON`).
+  - **Apps schaltet nur der Seiten-Admin frei.** Eine neue Organisation hat zunächst keine; die Startseite zeigt ihm, welche noch warten.
+  - **App-Links** (`accounts/app_limit.py`): Der Seiten-Admin legt im Django-Admin unter „App-Links“ einen Link mit Zufallscode an (`/s/<code>/`). Wer darüber ein Konto anlegt oder sich ohne Organisation anmeldet, hat dauerhaft nur diese eine App; seine neuen Organisationen sind genau dafür freigeschaltet. Aufheben oder ändern: „Beschränkungen auf eine App“.
+- Weitere Org-Admins ernennt der Seiten-Admin.
 - Ein Nutzer kann mehreren Organisationen angehören (Modell erlaubt es von Anfang an, auch wenn es zunächst selten ist).
 - Austritt / Entfernen: Spiele bleiben erhalten, die Person erscheint als „ehemaliges Mitglied“ (Name bleibt in alten Spielen, aber nicht in aktuellen Ranglisten).
 
@@ -329,7 +333,7 @@ Danach die Web-App neu laden und unter „Verwaltung“ die Wettbewerbe und ihre
 - Django-Admin: „Einladungen“ für den Seiten-Admin.
 
 **Buzzinga**
-- Die Registrierung mit Benutzername und Passwort öffnet sich nur, wenn in der Session eine gültige Einladung geöffnet wurde; Google-Anmeldung bleibt wie bisher offen.
+- Die Registrierung mit Benutzername und Passwort öffnete sich zunächst nur mit einer gültigen Einladung. Inzwischen ist sie für alle offen, mit Bestätigung der Adresse per Code (siehe `GOOGLE_LOGIN_PLAN.md`).
 
 **Kickerliga**
 - „Das bin ich“ und „Profil bearbeiten“ laufen für die ganze Organisation: Neue Mitglieder können wieder einen Gast-Spieler übernehmen, auch wenn ein Wettbewerb gewählt ist (seit Phase 3 fehlten Gäste dort).

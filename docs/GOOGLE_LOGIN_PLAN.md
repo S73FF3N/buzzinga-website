@@ -6,7 +6,10 @@ Man kann sich mit Benutzername oder E-Mail und Passwort anmelden oder mit einem 
 
 | Frage | Entscheidung |
 |---|---|
-| Wer darf sich per Google registrieren? | **Jeder.** Ein unbekanntes Google-Konto legt automatisch ein neues Konto an (Benutzername aus dem Namen, E-Mail bestätigt). Ein Registrierungsformular mit Passwort gibt es nicht. |
+| Wer darf sich per Google registrieren? | **Jeder.** Ein unbekanntes Google-Konto legt automatisch ein neues Konto an (Benutzername aus dem Namen, E-Mail bestätigt). |
+| Und ohne Google? | **Jeder**, mit beliebiger E-Mail-Adresse, Benutzername und Passwort (`/accounts/signup/`). Vor der ersten Anmeldung muss ein Code aus der Bestätigungsmail eingegeben werden (15 Minuten gültig). Wer abbricht, bekommt beim nächsten Anmelden einen neuen. Bestehende Konten werden nicht gefragt. |
+| Adresse schon vergeben? | Es entsteht kein zweites Konto. Die Seite sagt das nicht, die Adresse bekommt aber eine Mail mit dem Link „Passwort vergessen“. |
+| Jemand registriert eine fremde Adresse? | Ohne Code kommt er nicht hinein, auch nicht über die Anmeldeseite der Kickerliga. Meldet sich die Person später mit Google an, bekommt sie das Konto, und das Passwort von der Registrierung wird ungültig. |
 | Wie kommen bestehende Konten zu Google? | Der Admin **hinterlegt** die Google-Adresse (z. B. `…@gmail.com`) als bestätigte **Anmelde-Adresse** des Kontos. Wer sich mit dieser Adresse bei Google anmeldet, landet im vorhandenen Konto, und Google ist ab dann fest verknüpft. Alternativ verknüpft die Person Google selbst unter „Meine Inhalte“ → „Anmeldung“. |
 | Was passiert mit einer Adresse, die nur im E-Mail-Feld eines Kontos steht, aber nicht hinterlegt ist? | Die Anmeldung wird **abgelehnt**, mit dem Hinweis, sich mit Passwort anzumelden und Google zu verknüpfen oder den Admin zu fragen. Es entsteht kein zweites Konto. allauth würde in diesem Fall sonst das Passwort des Kontos unbrauchbar machen (Schutz gegen gekaperte Adressen); auch das verhindert die Ablehnung. |
 | Und wenn mehrere Konten dieselbe Adresse nutzen? | Dann ist die Adresse nicht eindeutig. Die Anmeldung wird abgelehnt, bis der Admin aufgeräumt hat. |
@@ -19,8 +22,10 @@ Man kann sich mit Benutzername oder E-Mail und Passwort anmelden oder mit einem 
   - `configure_auth(globals())` (Import unter eigenem Namen, siehe Abschnitt 4) stellt die allauth-Apps ans Ende, ergänzt fehlende Apps (`django.contrib.sites`, allauth, Google), Middleware und Backends und setzt die allauth-Optionen.
   - Client-ID und Secret kommen aus `GOOGLE_CLIENT_ID` und `GOOGLE_CLIENT_SECRET`. Fehlen sie, wird der Google-Knopf nicht gezeigt.
 - **`accounts/adapters.py`**:
-  - Registrierungsformular zu, Registrierung per Google offen.
+  - Registrierung offen, per Google und per Formular.
   - `pre_social_login` lässt einen Treffer über die E-Mail nur durch, wenn die Adresse eine vertrauenswürdige Anmelde-Adresse genau dieses Kontos ist. Beim Verknüpfen im Profil wird eine Adresse abgelehnt, die einem anderen Konto gehört.
+- **`accounts/confirmation.py`**: Bestätigung neuer Konten per Code. „Unbestätigt“ ist ein Konto, das noch nie angemeldet war und nur unbestätigte Adressen hat. Gegen Spam: verstecktes Feld im Formular und höchstens 5 Registrierungen pro Minute und 30 pro Stunde je IP-Adresse.
+  - Voraussetzung ist der Mailversand in `settings.py` (`EMAIL_HOST` …, `DEFAULT_FROM_EMAIL`), wie für „Passwort vergessen“.
 - **`accounts/login_emails.py`**: „Vertrauenswürdig“ heißt: bestätigte allauth-`EmailAddress`, die genau einem Konto gehört und von keinem anderen Konto benutzt wird, weder als Adresse noch im E-Mail-Feld.
 - **Admin**: Auf der Benutzerseite gibt es den Abschnitt „Anmelde-Adressen“. Dort die Google-Adresse eintragen, „bestätigt“ ist vorausgewählt. Eine Adresse, die schon einem anderen Konto gehört, wird abgelehnt.
 - **Kommando** `python manage.py login_emails`:

@@ -1,0 +1,15 @@
+{% extends "organizations/base.html" %}
+{% comment %}Replaces the page of noxt-orgs: here people may also found an organisation themselves.{% endcomment %}
+{% block title %}Keine Organisation{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width: 640px;">
+  <h1 class="h3">Noch keine Organisation</h1>
+  {% if requests %}
+    <p>Deine Beitrittsanfrage{{ requests|length|pluralize:"n" }} liegt bei den Admins:
+      {% for r in requests %}„{{ r.organization.name }}“{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+  {% else %}
+    <p>Du gehörst noch zu keiner Organisation. Lass dich von einer bestehenden einladen, oder lege selbst eine an.</p>
+  {% endif %}
+  <a class="btn btn-primary" href="{% url 'organization-new' %}">Organisation anlegen</a>
+</div>
+{% endblock %}

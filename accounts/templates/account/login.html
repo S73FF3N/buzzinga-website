@@ -35,4 +35,5 @@
         <button type="submit" class="btn btn-primary w-100">Anmelden</button>
     </form>
     <p class="mt-3 small"><a href="{% url 'account_reset_password' %}">Passwort vergessen?</a></p>
+    <p class="small">Noch kein Konto? <a href="{{ signup_url }}">Konto anlegen</a></p>
 {% endblock content %}

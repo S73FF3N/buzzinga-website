@@ -1,0 +1,9 @@
+{% extends "index.html" %}
+{% block title %}Zu viele Versuche – Buzzinga{% endblock %}
+{% block page %}
+    <div class="bq-auth">
+        <h1>Zu viele Versuche</h1>
+        <p>Das waren gerade zu viele Anfragen hintereinander. Warte bitte einen Moment und versuch es dann noch einmal.</p>
+        <p><a href="{% url 'account_login' %}">Zur Anmeldung</a></p>
+    </div>
+{% endblock %}

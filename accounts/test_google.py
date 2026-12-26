@@ -148,10 +148,6 @@ class PageTests(TestCase):
         response = self.client.get(reverse("accounts:password_reset"))
         self.assertRedirects(response, reverse("account_reset_password"), fetch_redirect_response=False)
 
-    def test_no_signup_form(self):
-        self.assertContains(self.client.get(reverse("account_signup")), "", status_code=200)
-        self.assertNotContains(self.client.get(reverse("account_signup")), 'name="password1"')
-
     def test_profile_shows_sign_in_section(self):
         user = User.objects.create_user("anna", password="geheim")
         self.client.force_login(user)
@@ -181,6 +177,7 @@ class SettingsTests(TestCase):
         settings = {"INSTALLED_APPS": ["django.contrib.sites", "accounts"], "MIDDLEWARE": ["x"]}
         configure(settings, environ={})
         self.assertEqual(settings["INSTALLED_APPS"].count("django.contrib.sites"), 1)
+        self.assertEqual(settings["AUTHENTICATION_BACKENDS"][0], "accounts.confirmation.UnconfirmedAccountsGate")
         settings = {"INSTALLED_APPS": ["allauth", "allauth.account", "accounts"], "MIDDLEWARE": []}
         configure(settings, environ={})
         apps = settings["INSTALLED_APPS"]

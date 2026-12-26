@@ -5,11 +5,15 @@ from django.urls import include, path
 
 from gameFiles import views
 
+from accounts.app_limit import open_link
+
 from . import start
+from .new_organization import new_organization
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', start.start, name="start"),
+    path('s/<str:code>/', open_link, name="app-link"),
     path('buzzinga/', views.home, name="home"),
     path('datenschutz/', views.privacy, name="privacy"),
     # allauth (no namespace, its views reverse their own names) before our accounts URLs
@@ -22,5 +26,6 @@ urlpatterns = [
     path('gameFiles/<path:rest>', start.legacy_redirect('/buzzinga/spiele/')),
     path('quizliga/', start.legacy_redirect('/buzzinga/quizliga/')),
     path('quizliga/<path:rest>', start.legacy_redirect('/buzzinga/quizliga/')),
+    path('organisation/neu/', new_organization, name="organization-new"),
     path('organisation/', include('organizations.urls')),
 ]

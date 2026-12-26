@@ -899,4 +899,4 @@ def privacy(request):
     return render(request, "privacy.html", {"operator": operator, "updated": PRIVACY_UPDATED})
 
 
-PRIVACY_UPDATED = datetime.date(2026, 12, 23)
+PRIVACY_UPDATED = datetime.date(2026, 12, 26)
