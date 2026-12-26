@@ -2,7 +2,20 @@
 
 Stand: 26.12.2026 · betrifft `buzzinga-website` (Apps `gameFiles`, `quizliga`, `accounts`)
 
-## 0. Ziel
+## 0. Entscheidungen und Stand
+
+Entschieden (26.12.2026), alle Empfehlungen aus Abschnitt 6 angenommen:
+- Bereiche heißen **Spielen · Quizliga · Erstellen · Offline**.
+- Spielen geht **ohne Konto**; Ergebnisse speichern nur mit Konto.
+- Single-Player-Runden bringen **keine XP/Geistesblitze** und zählen **nicht** ins Quiz-Rating; stattdessen globale Bestleistungen je Quiz.
+- **Single-Player-MVP: Multiple Choice, Bilderquiz, Wer weiß mehr?, Sortieren** (Sortieren abweichend von der ursprünglichen Empfehlung schon im MVP).
+- Bilderquiz mit **4 Antwortoptionen** statt Freitext; Freitext später.
+- `/buzzinga/` bleibt eigene Startseite (2.4).
+- Sichtbarkeit „nur meine Organisation“ später (Phase 4/5).
+
+Stand: Plan abgestimmt, Umsetzung noch nicht begonnen.
+
+## 0a. Ziel
 
 Buzzinga bekommt vier Bereiche, in dieser Reihenfolge der Priorität:
 
@@ -112,10 +125,14 @@ Eignung der Spielarten für Single Player:
 | Bilderquiz (`Image`) | Bild zeigen, 4 Antwortoptionen aus Lösungen *anderer* Fragen desselben Quiz | gering | **ja** |
 | Wer weiß mehr? (`WhoKnowsMore`) | Freitext gegen die Antwortliste, Zeitlimit, „x von y gefunden“ | mittel (Tippfehler-Toleranz) | **ja**, passt ideal zu Single Player |
 | Audioquiz (`Sound`) | wie Bilderquiz, mit Audio-Player | gering, aber Rechtefrage (s. u.) | später |
+| Sortieren (`Sort`) | Elemente in die richtige Reihenfolge bringen (Details unten) | mittel | **ja** (entschieden) |
 | 10 Hinweise (`Hints`) | Hinweise nacheinander aufdecken, weniger Hinweise = mehr Punkte; Freitext oder Auswahl | mittel | Phase 3 |
-| Sortieren (`Sort`) | Drag & Drop, Punkte nach Abstand zur richtigen Reihenfolge | mittel | Phase 3 |
 
 Antwortoptionen für Bild- und Audioquiz entstehen automatisch aus den Lösungen der anderen Fragen desselben Quiz (bei Bedarf derselben Schwierigkeit). So braucht kein Autor zusätzliche Daten.
+
+**Sortieren im Detail:** Eine Frage (`Sort`) hat ein Referenzelement mit Wert und eine Liste `SortElement`. Angezeigt werden das Referenzelement (fest platziert, mit Wert) und die übrigen Elemente in zufälliger Reihenfolge; der Spieler ordnet sie ein (oben/unten gemäß `top_label`, `bottom_label`, `descending`). Bedienung: Drag & Drop am Rechner, auf dem Handy zusätzlich „antippen und Platz wählen“, weil Drag & Drop dort unzuverlässig ist. Punkte je Element an der richtigen Position (Variante: nach Anzahl vertauschter Paare, damit „fast richtig“ belohnt wird). Die Auflösung zeigt alle Werte mit `display`/`unit`. Gleiche Werte gelten als austauschbar.
+
+**Wer weiß mehr? im Detail:** Freitext-Eingabe gegen `WhoKnowsMoreElement.answer` mit Toleranz für Groß-/Kleinschreibung, Akzente, Artikel und kleine Tippfehler (Abstand ≤ 1 bei kurzen, ≤ 2 bei langen Antworten). Zeitlimit je Frage, Anzeige „x von y gefunden“, am Ende die vollständige Liste mit den verpassten Antworten.
 
 **Ablauf einer Runde:** Quiz wählen → Länge (10 / 20 / alle) und Schwierigkeit → Fragen nacheinander → Ergebnis mit Punkten, richtigen Lösungen, „Nochmal“ / „Anderes Quiz“ / „Bewerten“ / „Teilen“.
 
@@ -168,8 +185,8 @@ Jede Phase ist für sich auslieferbar; die Seite ist nach jeder Phase konsistent
 | Phase | Inhalt | Ergebnis für Nutzer |
 |---|---|---|
 | **1 Struktur** | Neue Navigation (4 Bereiche + Benutzermenü), neue URLs mit 308-Redirects, Offline-Landingpage (Anleitung, Installer, Lösungen umgezogen), Quizliga-Routen konsolidiert + Übersichtsseite, „Meine Quizze“ als eigene Seite, Begriffe vereinheitlicht. „Spielen“ zeigt den Katalog (vorerst mit Download als einziger Aktion und Hinweis „Online spielen: bald“). | aufgeräumte Seite, noch keine neue Funktion |
-| **2 Spielen-MVP** | App `play`, Multiple Choice + Bilderquiz + Wer weiß mehr?, Gäste erlaubt, Ergebnisseite, Speichern für Angemeldete. Startseite mit Hero „Jetzt spielen“. | Priorität 1 ist live |
-| **3 Spielen ausbauen** | Bestenlisten je Quiz, 10 Hinweise, Sortieren, ggf. Audioquiz, Quiz des Tages, Teilen-Link, Katalog nach Beliebtheit | Wiederkehr-Gründe |
+| **2 Spielen-MVP** | App `play`, Multiple Choice + Bilderquiz + Wer weiß mehr? + Sortieren, Gäste erlaubt, Ergebnisseite, Speichern für Angemeldete. Startseite mit Hero „Jetzt spielen“. | Priorität 1 ist live |
+| **3 Spielen ausbauen** | Bestenlisten je Quiz, 10 Hinweise, ggf. Audioquiz, Quiz des Tages, Teilen-Link, Katalog nach Beliebtheit | Wiederkehr-Gründe |
 | **4 Erstellen ausbauen** | Quiz-Editor auf einer Seite, Veröffentlichen mit Prüfung, Probespielen | mehr und bessere Inhalte für Bereich 1 |
 | **5 Online-Multiplayer** | Quizabend der Quizliga online durchführen, Ergebnis automatisch eintragen | Bereich 2 vollständig |
 
@@ -187,6 +204,8 @@ Phase 1 vor Phase 2, weil das MVP einen Ort in der Navigation braucht und das Wo
 | Begriffsumstellung „Kategorie“ → „Quiz“ halb erledigt | in Phase 1 alle Templates in einem Durchgang |
 
 ## 6. Offene Fragen (mit Empfehlung)
+
+Alle am 26.12.2026 wie empfohlen entschieden (Abschnitt 0); bei Frage 5 kommt Sortieren dazu.
 
 1. **Namen der Bereiche** – „Spielen · Quizliga · Erstellen · Offline“? Alternativen: „Quizze“, „Studio“, „Quizabend (offline)“. *Empfehlung:* Verben für Aktionen (Spielen, Erstellen), Eigennamen für Produkte (Quizliga), „Offline“ als klarer Gegensatz zu online.
 2. **Gäste im Single Player** – ohne Konto spielen? *Empfehlung:* ja, Speichern nur mit Konto.
