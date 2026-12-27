@@ -1,0 +1,4 @@
+{% extends "organizations/base.html" %}{% load static %}
+{% comment %}Extends the layout of noxt-orgs (the one of the package, Django skips this file when resolving the
+name again): its confirmation dialogs become Buzzinga's modals as on all other pages.{% endcomment %}
+{% block head %}{{ block.super }}<script src="{% static 'js/confirm.js' %}" defer></script>{% endblock %}

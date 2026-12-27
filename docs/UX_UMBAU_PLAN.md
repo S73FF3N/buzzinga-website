@@ -332,3 +332,13 @@ Erster Schritt zu Quizabenden online: **„Wer weiß mehr?“** und **„Sortier
 Code: Modell `quizliga.LiveGame` (Migration `quizliga/0013_live_game`), Regeln in `quizliga/services/live.py`, Seiten in `quizliga/live_views.py`, `gameFiles/static/js/live.js`. Tests: `quizliga/tests/test_live.py`.
 
 Nächste Schritte: weitere Spielarten (Multiple Choice, Bilderquiz, 10 Hinweise) live, danach Antworten der Spieler per Handy.
+
+## 13. Bestätigungsdialoge als Modals (27.12.2026)
+
+Alle Rückfragen („… löschen?“, „Tippen?“, „Kaufen?“, „Quiz abbrechen?“ usw.) erscheinen als Modal statt als Browser-Dialog. Das Modal sieht überall gleich aus und hat auf dem Handy große Knöpfe nebeneinander.
+
+- `gameFiles/static/js/confirm.js`, in `index.html` eingebunden. In Vorlagen: `data-confirm="Frage"` an einem Formular (vor dem Absenden, egal mit welchem Knopf) oder an einem Knopf bzw. Link. Optional sind `data-confirm-label` (Text des Bestätigungsknopfs) und `data-confirm-danger` (rot). Im JavaScript: `bzConfirm(text, {label, danger}).then(ok => …)`.
+- Bestätigt wird das Formular mit genau dem Knopf gesendet, der gedrückt wurde.
+- Seiten des Pakets noxt-orgs (z. B. „Mitglied entfernen“) laden das Skript über `templates/organizations/base.html`. Ihre `return confirm('…')`-Aufrufe werden beim Laden umgestellt. Fragen auf „löschen/entfernen/absagen/abbrechen/zurückziehen/ablehnen?“ bekommen ohne eigene Beschriftung den passenden roten Knopf.
+- Ohne Bootstrap fällt das Skript auf den Browser-Dialog zurück.
+- Ein Test (`gameFiles/tests/test_confirm.py`) stellt sicher, dass Vorlagen und Spiel-Skripte kein `confirm()` mehr enthalten.

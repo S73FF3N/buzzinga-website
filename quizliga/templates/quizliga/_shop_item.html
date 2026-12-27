@@ -9,7 +9,7 @@
             <div class="small text-muted mt-1">{{ requires }}</div>
         {% elif not owned %}
             <button class="btn btn-primary btn-sm mt-2" name="action" value="buy"
-                    onclick="return confirm('{{ name|escapejs }} für {{ price }} Geistesblitze kaufen?');">⚡ {{ price }}</button>
+                    data-confirm="{{ name }} für {{ price }} Geistesblitze kaufen?" data-confirm-label="Kaufen">⚡ {{ price }}</button>
         {% elif worn %}
             <button class="btn btn-outline-light btn-sm mt-2" name="action" value="wear">Ablegen</button>
         {% else %}

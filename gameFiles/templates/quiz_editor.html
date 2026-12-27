@@ -58,7 +58,7 @@
                     {% endif %}
                     {% if r.may_edit %}
                     <a class="btn btn-outline-light btn-sm" href="{{ r.edit_url }}">Bearbeiten</a>
-                    <form method="post" action="{{ r.delete_url }}" class="m-0" onsubmit="return confirm('Frage „{{ r.element.solution|escapejs }}“ löschen?');">{% csrf_token %}
+                    <form method="post" action="{{ r.delete_url }}" class="m-0" data-confirm="Frage „{{ r.element.solution }}“ löschen?" data-confirm-label="Löschen" data-confirm-danger>{% csrf_token %}
                         <button class="btn btn-outline-light btn-sm" title="Löschen"><i class="fa-solid fa-trash" aria-hidden="true"></i><span class="visually-hidden">Löschen</span></button>
                     </form>
                     {% endif %}
@@ -82,7 +82,7 @@
                     <button class="btn btn-primary btn-sm" name="action" value="publish" id="action-publish"{% if category.private and not ready %} disabled{% endif %}>
                         {% if category.private %}Veröffentlichen{% else %}{{ pending }} Frage{{ pending|pluralize:"n" }} freigeben{% endif %}</button>
                     {% endif %}
-                    {% if not category.private %}<button class="btn btn-outline-light btn-sm" name="action" value="unpublish" onclick="return confirm('Quiz wieder zum Entwurf machen?');">Zurückziehen</button>{% endif %}
+                    {% if not category.private %}<button class="btn btn-outline-light btn-sm" name="action" value="unpublish" data-confirm="Quiz wieder zum Entwurf machen?" data-confirm-label="Zurückziehen">Zurückziehen</button>{% endif %}
                     {% if category.review_requested_at and not own %}<button class="btn btn-outline-light btn-sm" name="action" value="withdraw">Einreichung ablehnen</button>{% endif %}
                 {% elif status == 'review' or status == 'published_review' %}
                     <p class="small text-muted w-100 mb-1">Eingereicht am {{ category.review_requested_at|date:"d.m.Y, H:i" }}. Die Redaktion sieht es sich an.</p>
@@ -99,7 +99,7 @@
         </section>
         <p class="small text-muted mt-2">{% if kind %}Mit <i>Probespielen</i> spielst du alle Fragen, auch die noch nicht sichtbaren; die Runde zählt nicht.{% else %}Probespielen geht, sobald das Quiz online spielbar ist{% if category.game_type_id == 1 or category.game_type_id == 3 %} (mindestens zwei Fragen){% endif %}.{% endif %}</p>
         {% if not own %}<p class="small text-muted mt-3" id="review-only">Ändern kann dieses Quiz nur {{ category.created_by.username }}, die Redaktion prüft und veröffentlicht.</p>{% endif %}
-        {% if own %}<form method="post" action="{% url 'gamefiles:category-delete' category.pk %}" class="mt-3" onsubmit="return confirm('Quiz „{{ category.name_de|escapejs }}“ mit allen Fragen löschen?');">{% csrf_token %}
+        {% if own %}<form method="post" action="{% url 'gamefiles:category-delete' category.pk %}" class="mt-3" data-confirm="Quiz „{{ category.name_de }}“ mit allen Fragen löschen?" data-confirm-label="Löschen" data-confirm-danger>{% csrf_token %}
             <button class="btn btn-link btn-sm text-danger p-0" id="quiz-delete"><i class="fa-solid fa-trash me-1" aria-hidden="true"></i>Quiz löschen</button>
         </form>{% endif %}
     </aside>

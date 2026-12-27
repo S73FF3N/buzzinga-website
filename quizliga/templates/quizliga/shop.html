@@ -84,7 +84,7 @@
                 <input type="hidden" name="action" value="name_color">
                 {% for value, label in name_colors %}
                     <button class="btn btn-outline-light btn-sm{% if cosmetics.name_color == value %} active{% endif %}" name="name_color" value="{{ value }}"
-                            {% if not name_color_unlocked %}onclick="return confirm('Namensfarbe für {{ name_color_price }} Geistesblitze freischalten?');"{% endif %}><span class="ql-nc ql-nc-{{ value }}">{{ label }}</span></button>
+                            {% if not name_color_unlocked %}data-confirm="Namensfarbe für {{ name_color_price }} Geistesblitze freischalten?" data-confirm-label="Freischalten"{% endif %}><span class="ql-nc ql-nc-{{ value }}">{{ label }}</span></button>
                 {% endfor %}
                 {% if cosmetics.name_color %}<button class="btn btn-link btn-sm" name="name_color" value="">Standard</button>{% endif %}
             </form>

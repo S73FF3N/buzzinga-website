@@ -64,7 +64,7 @@
                 <a class="btn btn-outline-light" href="{% url 'quizliga:me' %}">Abbrechen</a>
                 {% if has_avatar %}
                     <button type="submit" name="remove" value="1" class="btn btn-link text-danger ms-auto"
-                            onclick="return confirm('Den Avatar im Quiz entfernen? Hier werden dann wieder deine Initialen angezeigt, die Kickerliga bleibt unberührt.');">Avatar entfernen</button>
+                            data-confirm="Den Avatar im Quiz entfernen? Hier werden dann wieder deine Initialen angezeigt, die Kickerliga bleibt unberührt." data-confirm-label="Entfernen" data-confirm-danger>Avatar entfernen</button>
                 {% endif %}
             </div>
         </div>

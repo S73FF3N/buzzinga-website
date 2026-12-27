@@ -17,7 +17,7 @@
     {% endfor %}
     <button type="submit" class="btn btn-primary">Speichern</button>
     {% if season %}<button type="submit" name="delete" value="1" class="btn btn-outline-danger ms-2"
-        onclick="return confirm('Saison „{{ season.name|escapejs }}“ löschen? Preise und Titel werden neu berechnet.')">Löschen</button>{% endif %}
+        data-confirm="Saison „{{ season.name }}“ löschen? Preise und Titel werden neu berechnet." data-confirm-label="Löschen" data-confirm-danger>Löschen</button>{% endif %}
   </form>
 </div>
 {% endblock %}
