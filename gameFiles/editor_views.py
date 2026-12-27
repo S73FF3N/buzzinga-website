@@ -50,7 +50,7 @@ def _rows(category, user):
 @login_required
 def quiz_editor(request, pk):
     category = get_object_or_404(Category.objects.select_related("game_type", "created_by"), pk=pk)
-    if not editor.may_edit_quiz(category, request.user):
+    if not editor.may_review(category, request.user):
         raise Http404
     if request.method == "POST":
         return _action(request, category)
@@ -60,7 +60,7 @@ def quiz_editor(request, pk):
     return render(request, "quiz_editor.html", {
         "category": category, "rows": rows, "checks": editor.checks(category), "ready": editor.ready(category),
         "status": editor.status(category), "status_label": editor.STATUS_LABELS[editor.status(category)],
-        "redaktion": editor.is_redaktion(request.user), "own": category.created_by_id == request.user.pk,
+        "redaktion": editor.is_redaktion(request.user), "own": editor.may_edit_quiz(category, request.user),
         "pending": sum(1 for r in rows if not r["visible"]),
         "add_url": reverse(f"gamefiles:{key}-create") + f"?category={category.pk}" if key else None,
         "kind": kind,

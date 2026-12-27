@@ -238,7 +238,7 @@ class SuccessUrlMixin:
             category = obj.category
         else:
             category = obj if isinstance(obj, Category) and obj.pk else None
-        if category is not None and editor.may_edit_quiz(category, user):
+        if category is not None and editor.may_review(category, user):
             return reverse('create:editor', args=[category.pk])
         return reverse('create:my-quizzes')
 

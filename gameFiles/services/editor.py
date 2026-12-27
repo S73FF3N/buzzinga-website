@@ -1,6 +1,6 @@
 """Bereich Erstellen: who may change a quiz, whether it is ready, and how it gets published.
 
-Publishing stays with the Redaktion (permission ``gameFiles.can_change_private``): it publishes a quiz
+Only the person who created a quiz changes it. Publishing stays with the Redaktion (permission ``gameFiles.can_change_private``): it publishes a quiz
 and its questions directly. Everyone else hands a quiz in once the checks pass
 (``Category.review_requested_at``); the Redaktion sees it in its list and publishes it. Questions added
 to a published quiz, and published questions changed by someone outside the Redaktion, wait for the
@@ -23,16 +23,18 @@ def is_redaktion(user):
 
 
 def may_edit_quiz(category, user):
-    return user.is_authenticated and (category.created_by_id == user.pk or is_redaktion(user))
+    """Changing a quiz (settings, questions, deleting it) is for the person who created it, nobody else."""
+    return user.is_authenticated and category.created_by_id == user.pk
 
 
 def may_edit_element(element, user):
-    """The person who added the question, the quiz's author, the Redaktion."""
+    """A question: the person who added it, or the author of its quiz."""
     return user.is_authenticated and (element.created_by_id == user.pk or may_edit_quiz(element.category, user))
 
 
-def editable_quizzes(user):
-    return Category.objects.all() if is_redaktion(user) else Category.objects.filter(created_by=user)
+def may_review(category, user):
+    """Opening the editor, Probespiel and drafts: the author, and the Redaktion to check and publish."""
+    return may_edit_quiz(category, user) or is_redaktion(user)
 
 
 def elements_of(category):
@@ -114,7 +116,8 @@ def submit(category, user):
 
 
 def withdraw(category, user):
-    if not may_edit_quiz(category, user):
+    """The author takes a hand-in back; the Redaktion turns it down."""
+    if not may_review(category, user):
         raise EditorError("Das ist nicht dein Quiz.")
     category.review_requested_at = None
     category.save(update_fields=["review_requested_at"])

@@ -325,6 +325,17 @@ class HintTests(PlayFixtures, TestCase):
         wrong = (self.solution_index(q) + 1) % 3
         self.assertEqual(self.answer(round_, {"choice": wrong})["points"], 0)
 
+    def test_page_shows_description_and_rules(self):
+        Category.objects.filter(pk=self.hint_quiz.pk).update(description_de="Berühmte Fußballer")
+        page = self.client.get(reverse("play:round", args=[self.start(self.hint_quiz).token]))
+        self.assertContains(page, 'id="quiz-description"')
+        self.assertContains(page, "Berühmte Fußballer")
+        self.assertContains(page, 'id="play-rules"')
+        self.assertContains(page, 'id="play-stage"', count=1)
+        other = self.client.get(reverse("play:round", args=[self.start(self.capitals).token]))
+        self.assertNotContains(other, 'id="play-rules"')
+        self.assertContains(other, 'id="play-stage"', count=1)
+
     def test_only_the_hints_shown_reach_the_browser(self):
         round_ = self.start(self.hint_quiz)
         q = self.question(round_)

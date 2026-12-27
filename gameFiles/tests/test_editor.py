@@ -54,12 +54,27 @@ class PermissionTests(EditorFixtures, TestCase):
         self.assertTrue(Question.objects.filter(solution="Paris").exists())
         self.assertTrue(Category.objects.filter(pk=self.draft.pk).exists())
 
-    def test_author_and_redaktion_may(self):
+    def test_only_the_author_changes_the_redaktion_reviews(self):
         paris = Question.objects.get(solution="Paris")
-        for user in (self.author, self.redaktion):
-            self.client.force_login(user)
-            self.assertEqual(self.client.get(reverse("gamefiles:question-edit", args=[paris.pk])).status_code, 200)
-            self.assertEqual(self.client.get(reverse("create:editor", args=[self.draft.pk])).status_code, 200)
+        self.client.force_login(self.redaktion)
+        self.assertEqual(self.client.get(reverse("gamefiles:question-edit", args=[paris.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("gamefiles:category-edit", args=[self.draft.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("gamefiles:question-delete", args=[paris.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("gamefiles:category-delete", args=[self.draft.pk])).status_code, 404)
+        page = self.client.get(reverse("create:editor", args=[self.draft.pk]))  # to check and publish
+        self.assertContains(page, 'id="review-only"')
+        self.assertNotContains(page, 'id="quiz-settings"')
+        self.assertNotContains(page, 'id="quiz-delete"')
+        self.assertNotContains(page, 'id="question-add"')
+        self.assertNotContains(page, reverse("gamefiles:question-edit", args=[paris.pk]))
+        self.assertNotContains(self.client.get(reverse("play:quiz", args=[self.draft.pk])), 'id="quiz-edit"')
+
+        self.client.force_login(self.author)
+        self.assertEqual(self.client.get(reverse("gamefiles:question-edit", args=[paris.pk])).status_code, 200)
+        page = self.client.get(reverse("create:editor", args=[self.draft.pk]))
+        self.assertContains(page, 'id="quiz-settings"')
+        self.assertNotContains(page, 'id="review-only"')
+        self.assertContains(self.client.get(reverse("play:quiz", args=[self.draft.pk])), 'id="quiz-edit"')
         response = self.client.post(reverse("gamefiles:question-delete", args=[paris.pk]))
         self.assertRedirects(response, reverse("create:editor", args=[self.draft.pk]), fetch_redirect_response=False)
         self.assertFalse(Question.objects.filter(pk=paris.pk).exists())
@@ -92,12 +107,17 @@ class PermissionTests(EditorFixtures, TestCase):
         self.assertTrue(self.rhine.private_new)
         self.assertEqual(editor.status(self.public), "published_review")
 
-    def test_the_redaktion_changes_without_review(self):
+    def test_the_redaktion_changes_its_own_quizzes_without_review(self):
+        own = Category.objects.create(name_de="Seen", game_type=self.mc, created_by=self.redaktion,
+                                      description_de="Seen der Welt", private=False)
+        lake = question(own, "Bodensee", self.redaktion, private=False)
         self.client.force_login(self.redaktion)
-        data = self.question_data(self.public, "Rhein")
-        self.client.post(reverse("gamefiles:question-edit", args=[self.rhine.pk]), data)
-        self.rhine.refresh_from_db()
-        self.assertFalse(self.rhine.private_new)
+        data = self.question_data(own, "Bodensee")
+        self.client.post(reverse("gamefiles:question-edit", args=[lake.pk]), data)
+        lake.refresh_from_db()
+        self.assertFalse(lake.private_new)
+        own.refresh_from_db()
+        self.assertIsNone(own.review_requested_at)
 
     def test_new_quiz_opens_the_editor(self):
         self.client.force_login(self.author)
