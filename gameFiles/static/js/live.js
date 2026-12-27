@@ -332,7 +332,10 @@
     if (s.can_undo) items.push(button("Rückgängig", "undo", null, "btn btn-outline-light"));
     const abort = el("button", {
       type: "button", class: "btn btn-link text-danger ms-auto", text: "Quiz abbrechen", "data-action": "abort",
-      onclick: () => { if (window.confirm("Das Quiz abbrechen? Es wird kein Ergebnis eingetragen.")) send({ action: "abort" }); },
+      onclick: () => {
+        window.bzConfirm("Das Quiz abbrechen? Es wird kein Ergebnis eingetragen.", { label: "Quiz abbrechen", danger: true })
+          .then((ok) => { if (ok) send({ action: "abort" }); });
+      },
     });
     items.push(abort);
     controls.replaceChildren(...items);

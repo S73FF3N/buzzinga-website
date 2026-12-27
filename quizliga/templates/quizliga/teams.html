@@ -88,7 +88,7 @@
             <label class="form-label small" for="bounty-amount">⚡ ({{ bounty_limits.0 }}–{{ bounty_limits.1 }})</label>
             <input type="number" name="amount" id="bounty-amount" min="{{ bounty_limits.0 }}" max="{{ bounty_limits.1 }}" value="{{ bounty_limits.0 }}" class="form-control">
         </div>
-        <div class="col-12 col-md-auto"><button class="btn btn-outline-warning" onclick="return confirm('Kopfgeld aussetzen? Der Betrag wird sofort abgebucht.');">Aussetzen</button></div>
+        <div class="col-12 col-md-auto"><button class="btn btn-outline-warning" data-confirm="Kopfgeld aussetzen? Der Betrag wird sofort abgebucht." data-confirm-label="Aussetzen">Aussetzen</button></div>
     </form>
     <p class="small text-muted">Das erste bestätigte Quiz, in dem das Team der Person nicht gewinnt, zahlt an das Siegerteam (geteilt). Nach {{ bounty_days }} Tagen gibt es das Geld zurück.</p>
     {% if bounties %}

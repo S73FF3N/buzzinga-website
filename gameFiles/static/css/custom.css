@@ -607,3 +607,13 @@ button.bz-live-pool-item:hover { border-color: var(--bq-accent); }
 .bz-live-team-info .bz-live-team-name { flex: none; }
 .bz-live-team-members { font-size: .8em; font-weight: 400; color: var(--bq-muted); line-height: 1.25; overflow-wrap: anywhere; }
 .bz-live-final li { align-items: center; gap: 1rem; }
+
+/* Bestätigungsdialoge (gameFiles/static/js/confirm.js) */
+.bz-confirm .modal-content { border: 1px solid var(--bq-border); border-radius: var(--bq-radius); }
+.bz-confirm .modal-body { font-size: 1.05rem; overflow-wrap: anywhere; }
+@media (max-width: 575.98px) {
+  /* phones: the dialog near the thumb, large buttons side by side */
+  .bz-confirm .modal-dialog { margin: .75rem; }
+  .bz-confirm .modal-footer { flex-wrap: nowrap; }
+  .bz-confirm .modal-footer > .btn { flex: 1; padding-top: .7rem; padding-bottom: .7rem; }
+}

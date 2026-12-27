@@ -46,7 +46,7 @@
                     {% csrf_token %}
                     <input type="hidden" name="team" value="{{ t.index }}">
                     <input type="number" name="stake" min="{{ limits.0 }}" max="{{ limits.1 }}" value="10" class="form-control form-control-sm" style="max-width: 6rem;" aria-label="Einsatz in Geistesblitzen">
-                    <button class="btn btn-outline-warning btn-sm" onclick="return confirm('Auf {{ t.name|escapejs }} tippen? Der Einsatz wird sofort abgebucht.');">Tippen</button>
+                    <button class="btn btn-outline-warning btn-sm" data-confirm="Auf {{ t.name }} tippen? Der Einsatz wird sofort abgebucht." data-confirm-label="Tippen">Tippen</button>
                 </form>
             {% endif %}
         </div>
@@ -59,7 +59,7 @@
 </p>
 
 {% if can_cancel %}
-    <form method="post" class="mt-2" onsubmit="return confirm('Die Teams absagen? Alle Tipps werden erstattet.');">
+    <form method="post" class="mt-2" data-confirm="Die Teams absagen? Alle Tipps werden erstattet." data-confirm-label="Teams absagen" data-confirm-danger>
         {% csrf_token %}
         <button class="btn btn-link text-danger px-0" name="action" value="cancel">Teams absagen</button>
     </form>
