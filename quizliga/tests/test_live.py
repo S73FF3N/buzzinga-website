@@ -173,6 +173,7 @@ class WhoKnowsMoreTests(LiveFixtures, TestCase):
         screen = live.snapshot(game)
         self.assertEqual([a["text"] for a in screen["board"]["answers"] if a["text"]], ["Dominica"])
         self.assertEqual(screen["board"]["total"], 3)
+        self.assertEqual([t["members"] for t in screen["teams"]], [["anna"], ["ben"], ["carla"]])
         master = live.snapshot(game, master=True)
         self.assertEqual(len([a for a in master["board"]["answers"] if a["text"]]), 3)
         game = live.act(game, "wrong")
@@ -233,6 +234,16 @@ class SortTests(LiveFixtures, TestCase):
         self.assertTrue(live.is_valid_placement([10, 5], 5, 3))  # equal neighbours count as right
         self.assertFalse(live.is_valid_placement([10, 5], 7, 1))
         self.assertTrue(live.is_valid_placement([1, 5], 3, 2, descending=False))
+
+
+class MemberNameTests(LiveFixtures, TestCase):
+    def test_players_are_shown_below_the_team_name_with_their_display_names(self):
+        from quizliga.names import set_display_name
+
+        set_display_name(self.users["ben"], "Benni")
+        game = self.start(teams=(["carla", "anna"], ["ben", "dirk"]))
+        teams = live.snapshot(game)["teams"]
+        self.assertEqual([t["members"] for t in teams], [["anna", "carla"], ["Benni", "dirk"]])
 
 
 class LivePageTests(LiveFixtures, TestCase):

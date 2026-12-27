@@ -94,6 +94,7 @@ def snapshot(game, master=False):
     """What the pages show. Without ``master`` nothing is in it that the teams must not see yet."""
     state = game.state
     kind = kind_of(game.category)
+    members = _member_names(game)
     data = {
         "version": game.version,
         "status": game.status,
@@ -103,8 +104,8 @@ def snapshot(game, master=False):
         "round": game.position,
         "rounds": game.rounds,
         "target": game.target_score,
-        "teams": [{"name": t["name"], "score": s, "active": a}
-                  for t, s, a in zip(game.teams, game.scores, state["active"])],
+        "teams": [{"name": t["name"], "members": members[i], "score": s, "active": a}
+                  for i, (t, s, a) in enumerate(zip(game.teams, game.scores, state["active"]))],
         "turn": state["turn"] if state["phase"] == TURN else None,
         "turn_seconds": TURN_SECONDS[kind],
         "turn_left": _turn_left(game) if state["phase"] == TURN else None,
@@ -123,6 +124,18 @@ def snapshot(game, master=False):
         data["can_undo"] = bool(state.get("undo")) and game.running
         data["result_id"] = game.result_id
     return data
+
+
+def _member_names(game):
+    """Display names of each team's players, in alphabetical order (two queries)."""
+    from django.contrib.auth import get_user_model
+
+    from ..names import names_for
+
+    ids = {uid for team in game.teams for uid in team["members"]}
+    names = names_for(get_user_model().objects.filter(pk__in=ids))
+    return [sorted((names[uid] for uid in team["members"] if uid in names), key=str.casefold)
+            for team in game.teams]
 
 
 def _turn_left(game):

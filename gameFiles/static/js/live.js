@@ -104,7 +104,7 @@
     if (s.phase === "between") progress.textContent = `${s.rounds} Runden`;
     else if (s.phase === "game_over") progress.textContent = `${s.round} von ${s.rounds} Runden gespielt`;
     else progress.textContent = `Runde ${s.round + 1} von ${s.rounds}`;
-    targetEl.textContent = `${s.target} Punkte zum Sieg`;
+    targetEl.textContent = `${s.target} ${s.target === 1 ? "Punkt" : "Punkte"} zum Sieg`;
     root.dataset.phase = s.phase;
     root.dataset.kind = s.kind;
     renderTeams();
@@ -153,6 +153,11 @@
     fit(document.getElementById("live-side-box"), document.getElementById("live-side"));
   }
 
+  function membersOf(team) {
+    if (!team.members || !team.members.length) return null;
+    return el("span", { class: "bz-live-team-members", text: team.members.join(", ") });
+  }
+
   function renderTeams() {
     const s = state;
     const best = Math.max(...s.teams.map((t) => t.score));
@@ -163,7 +168,10 @@
       if (s.phase === "round_over" && s.round_winners.includes(i)) classes.push("is-point");
       if (s.phase === "game_over" && s.winners && s.winners.includes(i)) classes.push("is-winner");
       return el("li", { class: classes.join(" "), "data-team": i }, [
-        el("span", { class: "bz-live-team-name", text: team.name }),
+        el("span", { class: "bz-live-team-info" }, [
+          el("span", { class: "bz-live-team-name", text: team.name }),
+          membersOf(team),
+        ]),
         s.turn === i ? el("span", { class: "bz-live-clock", id: "live-clock" }) : null,
         el("span", { class: "bz-live-team-score" + (team.score === best && best > 0 ? " is-best" : ""), text: String(team.score) }),
       ]);
@@ -181,7 +189,7 @@
     if (s.phase === "between") {
       board.replaceChildren(el("div", { class: "bz-live-center" }, [
         el("p", { class: "bz-live-big", text: s.quiz }),
-        el("p", { class: "text-muted", text: `${s.teams.length} Teams · ${s.rounds} Runden · ${s.target} Punkte zum Sieg` }),
+        el("p", { class: "text-muted", text: `${s.teams.length} Teams · ${s.rounds} Runden · ${s.target} ${s.target === 1 ? "Punkt" : "Punkte"} zum Sieg` }),
         el("p", { class: "text-muted", text: master ? "Starte die erste Runde, sobald alle bereit sind." : "Gleich geht's los …" }),
       ]));
       return;
@@ -202,7 +210,8 @@
       el("p", { class: "bz-live-kicker", text: names.length > 1 ? "Gewonnen haben" : "Gewonnen hat" }),
       el("p", { class: "bz-live-big bz-live-winner", text: names.join(" & ") }),
       el("ol", { class: "bz-live-final" }, ranking.map(({ t }) => el("li", {}, [
-        el("span", { text: t.name }), el("strong", { text: String(t.score) }),
+        el("span", { class: "bz-live-team-info" }, [el("span", { class: "bz-live-team-name", text: t.name }), membersOf(t)]),
+        el("strong", { text: String(t.score) }),
       ]))),
     ];
     if (master && s.result_url) {
