@@ -510,7 +510,7 @@ def stakes_page(request):
 def set_name(request):
     try:
         name = quiz_names.set_display_name(request.user, request.POST.get("name", ""))
-        messages.success(request, f"Du heißt in der Quizliga jetzt „{name}“.")
+        messages.success(request, f"Du heißt jetzt „{name}“.")
     except quiz_names.DisplayNameError as exc:
         messages.error(request, str(exc))
     return redirect("quizliga:me")

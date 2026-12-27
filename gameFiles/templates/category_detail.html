@@ -86,7 +86,7 @@
 <section class="ql-tile mt-3" id="leaderboard" aria-labelledby="leaderboard-title">
     <h2 class="h6" id="leaderboard-title"><i class="fa-solid fa-ranking-star me-2 text-warning" aria-hidden="true"></i>Bestenliste</h2>
     {% include "_play_leaderboard.html" with highlight_user=user.pk %}
-    <p class="small text-muted mb-0 mt-2">Beste Runde je Person ab {{ ranked_length }} Frage{{ ranked_length|pluralize:"n" }}; bei Gleichstand zählen mehr Fragen, dann die kürzere Zeit.{% if not user.is_authenticated %} Mit Konto kommst du auf die Liste.{% endif %}</p>
+    <p class="small text-muted mb-0 mt-2">Beste Runde je Person ab {{ ranked_length }} Frage{{ ranked_length|pluralize:"n" }}; bei Gleichstand zählen mehr Fragen, dann die kürzere Zeit.{% if not user.is_authenticated %} Mit Konto kommst du auf die Liste.{% else %} Deinen Namen in der Liste änderst du im <a href="{% url 'accounts:profile' per_page='10' %}#display-name-form">Konto</a>.{% endif %}</p>
 </section>
 {% endif %}
 <p class="small text-muted mt-3">Wie du heruntergeladene Quizze im Offline-Spiel einbindest, steht in der <a href="{% url 'offline:instructions' %}">Anleitung</a>.</p>

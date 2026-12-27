@@ -45,7 +45,11 @@ def profile_view(request, per_page=10):
         for table_name in TABLE_NAMES
     }
     per_page_options = [10, 25, 50]
+    from quizliga import names
+
     context = {
+        "display_name": names.name_of(request.user),
+        "name_limits": (names.MIN_LENGTH, names.MAX_LENGTH),
         "profile_filter": ImageFilter(prefix="profile"),
         "tables": tables,
         "table_names": TABLE_NAMES,
@@ -161,3 +165,24 @@ class DownloadView(View):
         response = HttpResponse(zip_buffer.getvalue(), content_type="application/zip")
         response["Content-Disposition"] = f"attachment; filename={zip_filename}"
         return response
+
+@login_required
+def set_display_name(request):
+    """The name shown instead of the username (Bestenlisten, Quizliga), for everyone signed in."""
+    from django.contrib import messages
+    from django.shortcuts import redirect
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    from quizliga import names
+
+    if request.method == "POST":
+        try:
+            name = names.set_display_name(request.user, request.POST.get("name", ""))
+            messages.success(request, f"Du heißt jetzt „{name}“.")
+        except names.DisplayNameError as exc:
+            messages.error(request, str(exc))
+    target = request.POST.get("next") or request.GET.get("next")
+    if not target or not url_has_allowed_host_and_scheme(target, {request.get_host()}, request.is_secure()):
+        target = "accounts:profile"
+        return redirect(target, per_page="10")
+    return redirect(target)
