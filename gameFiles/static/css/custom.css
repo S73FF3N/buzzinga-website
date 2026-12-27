@@ -454,3 +454,19 @@ a.bz-quiz:hover { border-color: var(--bq-accent); background: var(--bq-surface-2
 .bz-hints li.is-new { animation: bz-fade .4s ease-out; }
 .bz-hint-bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
 @keyframes bz-fade { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Quiz-Editor (Erstellen) */
+.bz-editor-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.bz-editor-list > li { display: flex; align-items: center; gap: .75rem; background: var(--bq-surface); border: 1px solid var(--bq-border);
+                       border-radius: .6rem; padding: .6rem .75rem; }
+.bz-editor-list > li.is-pending { border-style: dashed; }
+.bz-editor-thumb { width: 3.5rem; height: 2.6rem; object-fit: cover; border-radius: .35rem; flex: none; }
+.bz-editor-text { flex: 1; min-width: 0; }
+.bz-editor-title { color: #fff; font-weight: 600; }
+.bz-editor-text .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bz-editor-actions { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: flex-end; }
+.bz-checks { list-style: none; padding: 0; margin: 0 0 .75rem; font-size: .9rem; }
+.bz-checks li { padding: .2rem 0; }
+.bz-checks li.is-ok i { color: #3fb950; }
+.bz-checks li.is-missing { color: var(--bq-muted); }
+.bz-checks li.is-missing i { color: #ff7b72; }

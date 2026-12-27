@@ -64,18 +64,27 @@ def kind_of(category):
 
 
 def may_view(category, user):
-    """Published quizzes for everyone, drafts for their author and staff."""
-    return not category.private or (user.is_authenticated and (user.pk == category.created_by_id or user.is_staff))
+    """Published quizzes for everyone, drafts for their author and the Redaktion."""
+    from .editor import may_edit_quiz
+
+    return not category.private or may_edit_quiz(category, user)
 
 
-def elements(category, user, kind=None):
-    """The elements a round of ``category`` draws from: published ones (all of them in a draft, which only
-    its author plays), nothing explicit for guests, and only complete ones."""
+def may_preview(category, user):
+    """Probespielen, with the questions that are not published yet: the quiz's author and the Redaktion."""
+    from .editor import may_edit_quiz
+
+    return may_edit_quiz(category, user)
+
+
+def elements(category, user, kind=None, preview=False):
+    """The elements a round of ``category`` draws from: published ones (all of them in a Probespiel and in a
+    draft, which only its author and the Redaktion play), nothing explicit for guests, only complete ones."""
     kind = kind or kind_of(category)
     if kind is None:
         return MODELS["choice"].objects.none()
     queryset = MODELS[kind].objects.filter(category=category)
-    if not category.private:
+    if not category.private and not preview:
         queryset = queryset.filter(private_new=False)
     if not user.is_authenticated:
         queryset = queryset.exclude(explicit=True)
@@ -88,12 +97,12 @@ def elements(category, user, kind=None):
     return queryset
 
 
-def playable(category, user):
+def playable(category, user, preview=False):
     """The kind if ``category`` can be played online by ``user``, else ``None``."""
     kind = kind_of(category)
-    if kind is None or not may_view(category, user):
+    if kind is None or not may_view(category, user) or (preview and not may_preview(category, user)):
         return None
-    return kind if elements(category, user, kind).count() >= MIN_ELEMENTS.get(kind, 1) else None
+    return kind if elements(category, user, kind, preview).count() >= MIN_ELEMENTS.get(kind, 1) else None
 
 
 def length_choices(kind, available):
@@ -110,18 +119,20 @@ def default_length(choices):
 
 # --- Rounds -------------------------------------------------------------------------------------------
 
-def start(category, user, session, length=0):
-    kind = playable(category, user)
+def start(category, user, session, length=0, preview=False):
+    """A new round. Drafts are always a Probespiel: they never count."""
+    preview = preview or category.private
+    kind = playable(category, user, preview)
     if kind is None:
         raise PlayError("Dieses Quiz kann nicht online gespielt werden.")
-    ids = list(elements(category, user, kind).values_list("id", flat=True))
+    ids = list(elements(category, user, kind, preview).values_list("id", flat=True))
     random.shuffle(ids)
     if length:
         ids = ids[:length]
     PlayRound.objects.filter(user=None, started_at__lt=timezone.now()
                              - datetime.timedelta(days=GUEST_ROUNDS_KEPT_DAYS)).delete()
     round_ = PlayRound.objects.create(category=category, user=user if user.is_authenticated else None, kind=kind,
-                                      length=length, element_ids=ids, max_score=MAX_POINTS * len(ids))
+                                      length=length, element_ids=ids, max_score=MAX_POINTS * len(ids), preview=preview)
     tokens = session.get(SESSION_KEY, [])
     session[SESSION_KEY] = (tokens + [str(round_.token)])[-20:]
     return round_
@@ -468,21 +479,21 @@ def match(guess, answers, found=()):
 # --- Statistics ---------------------------------------------------------------------------------------
 
 def plays_of(category):
-    return category.play_rounds.filter(finished_at__isnull=False).count()
+    return category.play_rounds.filter(finished_at__isnull=False, preview=False).count()
 
 
 def best_of(category, user):
     """The person's best finished round of ``category`` in percent, or ``None``."""
     if not user.is_authenticated:
         return None
-    rounds = category.play_rounds.filter(user=user, finished_at__isnull=False, max_score__gt=0)
+    rounds = category.play_rounds.filter(user=user, finished_at__isnull=False, max_score__gt=0, preview=False)
     return max((r.percent for r in rounds.only("score", "max_score")), default=None)
 
 
 def most_played(since_days=30):
     """Quiz ids by finished rounds in the last ``since_days`` days, most played first."""
     since = timezone.now() - datetime.timedelta(days=since_days)
-    return list(PlayRound.objects.filter(finished_at__gte=since).values("category")
+    return list(PlayRound.objects.filter(finished_at__gte=since, preview=False).values("category")
                 .annotate(n=Count("id"), last=Max("finished_at")).order_by("-n", "-last")
                 .values_list("category", flat=True))
 
@@ -518,7 +529,8 @@ def leaderboard(category, limit=LEADERBOARD_SIZE):
 
     minimum = ranked_length(category)
     best = {}
-    for round_ in (category.play_rounds.filter(user__isnull=False, finished_at__isnull=False, max_score__gt=0)
+    for round_ in (category.play_rounds.filter(user__isnull=False, finished_at__isnull=False, max_score__gt=0,
+                                               preview=False)
                    .select_related("user")):
         if round_.count < minimum:
             continue

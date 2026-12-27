@@ -13,7 +13,7 @@ Entschieden (26.12.2026), alle Empfehlungen aus Abschnitt 6 angenommen:
 - `/buzzinga/` bleibt eigene Startseite (2.4).
 - Sichtbarkeit „nur meine Organisation“ später (Phase 4/5).
 
-Stand: **Phase 1 umgesetzt** (Abschnitt 7), **Phase 2 umgesetzt** (Abschnitt 8), **Phase 3 umgesetzt** (Abschnitt 9).
+Stand: **Phase 1 umgesetzt** (Abschnitt 7), **Phase 2 umgesetzt** (Abschnitt 8), **Phase 3 umgesetzt** (Abschnitt 9), **Phase 4 umgesetzt** (Abschnitt 10).
 
 ## 0a. Ziel
 
@@ -287,3 +287,26 @@ python manage.py collectstatic --noinput
 ```
 
 (`play.js` und `custom.css` haben sich geändert.)
+
+## 10. Phase 4: Erstellen ausgebaut (27.12.2026)
+
+- **Quiz-Editor** unter `/buzzinga/erstellen/<quiz>/` (`create:editor`): Status, alle Fragen mit Kurzinfo (Frage, Bild-Vorschau, Antworten, Elemente), Sichtbarkeit, Bearbeiten/Löschen je Frage, „Frage hinzufügen“, Einstellungen, Ansehen, Quiz löschen. Nach Anlegen, Bearbeiten oder Löschen geht es dorthin zurück. „Meine Quizze“, Quiz-Seite und Startseite führen in den Editor.
+- **Prüfliste** (`gameFiles/services/editor.py`): Beschreibung ab 10 Zeichen; mindestens 5 Fragen (Bilder, Sounds, Multiple Choice), 3 Begriffe (10 Hinweise), 1 Liste bzw. Runde; je Bild Datei, Urheber und Lizenz; vier verschiedene Antworten je Multiple-Choice-Frage; mindestens 5 Antworten je Liste; mindestens 3 Elemente je Sortier-Runde.
+- **Veröffentlichen bleibt bei der Redaktion** (Recht `gameFiles.can_change_private` oder Staff), mit klarem Ablauf:
+  - Autorinnen und Autoren reichen ein, sobald die Prüfliste grün ist (`Category.review_requested_at`), und können zurückziehen.
+  - Die Redaktion sieht alles Eingereichte unter `/buzzinga/erstellen/pruefen/`, veröffentlicht ein Quiz samt Fragen mit einem Klick, gibt neue Fragen frei, blendet einzelne aus, zieht ein Quiz zurück oder lehnt eine Einreichung ab.
+  - Neue Fragen in einem veröffentlichten Quiz und Änderungen an veröffentlichten Fragen durch jemanden außerhalb der Redaktion werden automatisch eingereicht und sind bis zur Freigabe unsichtbar.
+- **Probespielen** im Editor: für Autor und Redaktion mit allen Fragen, auch den unsichtbaren; Probe-Runden (`PlayRound.preview`) zählen nicht für Bestenliste, Bestleistung und Statistik. Runden in Entwürfen sind immer Probespiele.
+- **Sicherheitslücke geschlossen:** Bisher konnte jeder Angemeldete über die Adressen `…-edit/<id>` und `…-delete/<id>` fremde Quizze und Fragen ändern oder löschen, und Fragen in fremde Entwürfe legen. Jetzt: Quiz nur Autor und Redaktion, Frage zusätzlich wer sie angelegt hat; sonst 404. Neue Fragen nur in eigene oder veröffentlichte Quizze.
+- Bewusst nicht gemacht: Die Formulare für einzelne Fragen bleiben unter `/buzzinga/spiele/…-create|-edit|-delete`. Ein Umzug hätte viele Verweise (auch der Fragen-Tabelle im Konto) geändert, ohne dass Nutzer etwas davon merken; sie gehören in der Navigation schon zum Bereich Erstellen.
+
+Migration `0025_review_and_preview`. Tests: `gameFiles/tests/test_editor.py`.
+
+### Einspielen
+
+```bash
+python manage.py migrate
+python manage.py collectstatic --noinput
+```
+
+Wer veröffentlichen darf, steuert weiter das Recht „Can change private status of categories and elements“ im Admin (Benutzer oder Gruppe).

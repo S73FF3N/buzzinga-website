@@ -24,7 +24,8 @@ def start(request, pk):
     category = get_object_or_404(Category.objects.select_related("game_type"), pk=pk)
     if not play.may_view(category, request.user):
         raise Http404
-    kind = play.playable(category, request.user)
+    preview = bool(request.POST.get("probe")) or category.private
+    kind = play.playable(category, request.user, preview)
     if kind is None:
         messages.error(request, "Dieses Quiz kann noch nicht online gespielt werden.")
         return redirect("play:quiz", pk=pk)
@@ -34,7 +35,7 @@ def start(request, pk):
         length = 0
     if length not in play.LENGTHS[kind]:
         length = 0
-    round_ = play.start(category, request.user, request.session, length)
+    round_ = play.start(category, request.user, request.session, length, preview)
     return redirect("play:round", token=round_.token)
 
 
@@ -55,7 +56,8 @@ def round_page(request, token):
         "share_url": request.build_absolute_uri(reverse("play:quiz", args=[category.pk])),
         "round": round_, "category": category, "answers": round_.answers.all(), "best": best,
         "new_best": best is not None and round_.user_id == request.user.pk and best == round_.percent,
-        "lengths": play.length_choices(round_.kind, play.elements(category, request.user, round_.kind).count()),
+        "lengths": play.length_choices(round_.kind, play.elements(category, request.user, round_.kind,
+                                                                  round_.preview).count()),
         "length": round_.length,
     })
 

@@ -68,7 +68,7 @@
             <p>Bau eigene Quizze aus Bildern, Sounds, Fragen, Hinweisen, Listen oder Sortieraufgaben.</p>
             {% if my_latest %}
             <ul class="list-unstyled small mb-0">
-                {% for c in my_latest %}<li><a href="{% url 'gamefiles:category-edit' c.pk %}">{{ c.name_de }}</a> <span class="text-muted">· {{ c.private|yesno:"Entwurf,veröffentlicht" }}</span></li>{% endfor %}
+                {% for c in my_latest %}<li><a href="{% url 'create:editor' c.pk %}">{{ c.name_de }}</a> <span class="text-muted">· {{ c.private|yesno:"Entwurf,veröffentlicht" }}</span></li>{% endfor %}
             </ul>
             {% endif %}
             <div class="bz-area-actions">

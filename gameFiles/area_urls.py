@@ -7,7 +7,7 @@ Each list is included with its own namespace in the project's urls.py:
 
 from django.urls import path
 
-from . import play_views, views
+from . import editor_views, play_views, views
 
 play = ([
     path('', views.catalog, name='catalog'),
@@ -20,6 +20,8 @@ play = ([
 
 create = ([
     path('', views.my_quizzes, name='my-quizzes'),
+    path('<int:pk>/', editor_views.quiz_editor, name='editor'),
+    path('pruefen/', editor_views.review_list, name='review'),
 ], 'create')
 
 offline = ([

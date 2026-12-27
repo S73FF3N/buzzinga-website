@@ -65,6 +65,9 @@ class Category(models.Model):
 
     created_on = models.DateTimeField(auto_now_add=True, db_index=True)
     created_by = models.ForeignKey('auth.User', default=1, on_delete=models.SET_DEFAULT)
+    review_requested_at = models.DateTimeField(null=True, blank=True, db_index=True,
+                                               verbose_name="Zur Prüfung eingereicht am",
+                                               help_text="Gesetzt, solange das Quiz oder neue Fragen auf die Redaktion warten.")
 
     # Spielart (id) → related name of its elements
     ELEMENTS = {1: "images", 2: "sounds", 3: "hints", 4: "questions", 5: "whoknowsmoreelements",
@@ -400,6 +403,8 @@ class PlayRound(models.Model):
     element_ids = models.JSONField(default=list)
     position = models.PositiveSmallIntegerField(default=0)
     state = models.JSONField(default=dict, blank=True)
+    preview = models.BooleanField(default=False, verbose_name="Probespiel",
+                                  help_text="Vom Autor oder der Redaktion, mit unveröffentlichten Fragen; zählt nicht.")
     score = models.PositiveIntegerField(default=0, verbose_name="Punkte")
     max_score = models.PositiveIntegerField(default=0, verbose_name="Höchstpunktzahl")
     started_at = models.DateTimeField(auto_now_add=True, db_index=True)

@@ -20,7 +20,7 @@ from .forms import CategoryForm, ImageForm, ImageEditForm, SoundForm, QuestionFo
 from .filters import QuizGameResultFilter
 from .services.leaderboard import compute_leaderboard
 from .services.quiz_results import open_results_for
-from .services import play
+from .services import editor, play
 from quizliga.models import RatingSnapshot
 from quizliga.services import rating, reviews
 from quizliga.services import seasons as quiz_seasons
@@ -135,8 +135,8 @@ def catalog(request):
     online = request.GET.get('online') == '1'
     if online:
         quizzes = quizzes.filter(game_type__in=play.playable_game_types())
-    quizzes = quizzes.annotate(plays=Count('play_rounds', filter=Q(play_rounds__finished_at__isnull=False),
-                                           distinct=True))
+    quizzes = quizzes.annotate(plays=Count('play_rounds', filter=Q(play_rounds__finished_at__isnull=False,
+                                                                     play_rounds__preview=False), distinct=True))
     order = request.GET.get('sortierung', 'neu')
     if order == 'beliebt':
         quizzes = quizzes.order_by('-plays', '-created_on')
@@ -182,7 +182,7 @@ def category_detail(request, pk):
         'category': category,
         "category_download_url": category_download_url,
         "review_summary": reviews.category_summary(category),
-        "own": category.created_by_id == request.user.pk,
+        "own": editor.may_edit_quiz(category, request.user),
         "kind": kind,
         "lengths": lengths,
         "default_length": play.default_length(lengths),
@@ -203,6 +203,7 @@ def my_quizzes(request):
     ).select_related('game_type').order_by('-created_on')
     quizzes = [{
         'category': c,
+        'status': editor.STATUS_LABELS[editor.status(c)],
         'add_url': reverse(f"gamefiles:{ELEMENT_KEYS[c.game_type_id]}-create") + f"?category={c.pk}"
         if c.game_type_id in ELEMENT_KEYS else None,
         'reviews': reviews.category_summary(c),
@@ -211,7 +212,8 @@ def my_quizzes(request):
         'quizzes': quizzes,
         'drafts': sum(1 for q in quizzes if q['category'].private),
         'published': sum(1 for q in quizzes if not q['category'].private),
-        'may_publish': request.user.has_perm('gameFiles.can_change_private'),
+        'may_publish': editor.is_redaktion(request.user),
+        'to_review': editor.review_queue().count() if editor.is_redaktion(request.user) else 0,
     })
 
 
@@ -221,8 +223,37 @@ def offline_home(request):
 
 
 class SuccessUrlMixin:
+    """Back to the quiz editor after saving; questions added or changed by someone outside the Redaktion go
+    (back) to the Redaktion (``review_hook``: "added" or "changed")."""
+    review_hook = None
+
     def get_success_url(self):
+        obj = getattr(self, 'object', None)
+        user = self.request.user
+        if obj is not None and not isinstance(obj, Category) and getattr(obj, 'category_id', None):
+            if self.review_hook == 'added':
+                editor.added_by(obj, user)
+            elif self.review_hook == 'changed':
+                editor.changed_by(obj, user)
+            category = obj.category
+        else:
+            category = obj if isinstance(obj, Category) and obj.pk else None
+        if category is not None and editor.may_edit_quiz(category, user):
+            return reverse('create:editor', args=[category.pk])
         return reverse('create:my-quizzes')
+
+
+class OwnerRequiredMixin:
+    """Change or delete only what is one's own: a quiz its author, a question the person who added it or the
+    quiz's author; the Redaktion everything. Anything else answers 404."""
+
+    def get_object(self, queryset=None):
+        obj = super().get_object(queryset)
+        allowed = (editor.may_edit_quiz(obj, self.request.user) if isinstance(obj, Category)
+                   else editor.may_edit_element(obj, self.request.user))
+        if not allowed:
+            raise Http404
+        return obj
     
 
 class CategoryInitialMixin:
@@ -252,7 +283,7 @@ class CategoryCreateView(LoginRequiredMixin, SuccessUrlMixin, CreateView):
         return form_class(user=self.request.user, **self.get_form_kwargs())
 
 
-class CategoryEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
+class CategoryEditView(LoginRequiredMixin, OwnerRequiredMixin, SuccessUrlMixin, UpdateView):
     model = Category
     form_class = CategoryForm
     template_name = 'category-edit.html'
@@ -263,7 +294,8 @@ class CategoryEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
         return form_class(user=self.request.user, **self.get_form_kwargs())
 
 
-class ImageEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
+class ImageEditView(LoginRequiredMixin, OwnerRequiredMixin, SuccessUrlMixin, UpdateView):
+    review_hook = 'changed'
     model = Image
     form_class = ImageEditForm
     template_name = 'image-edit.html'
@@ -274,7 +306,8 @@ class ImageEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
         return form_class(user=self.request.user, **self.get_form_kwargs())
 
 
-class SoundEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
+class SoundEditView(LoginRequiredMixin, OwnerRequiredMixin, SuccessUrlMixin, UpdateView):
+    review_hook = 'changed'
     model = Sound
     form_class = SoundForm
     template_name = 'sound-edit.html'
@@ -285,7 +318,8 @@ class SoundEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
         return form_class(user=self.request.user, **self.get_form_kwargs())
 
 
-class QuestionEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
+class QuestionEditView(LoginRequiredMixin, OwnerRequiredMixin, SuccessUrlMixin, UpdateView):
+    review_hook = 'changed'
     model = Question
     form_class = QuestionForm
     template_name = 'question-edit.html'
@@ -296,7 +330,8 @@ class QuestionEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
         return form_class(user=self.request.user, **self.get_form_kwargs())
 
 
-class HintEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
+class HintEditView(LoginRequiredMixin, OwnerRequiredMixin, SuccessUrlMixin, UpdateView):
+    review_hook = 'changed'
     model = Hints
     form_class = HintForm
     template_name = 'hint-edit.html'
@@ -307,7 +342,8 @@ class HintEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
         return form_class(user=self.request.user, **self.get_form_kwargs())
 
 
-class WhoknowsmoreEditView(LoginRequiredMixin, SuccessUrlMixin, UpdateView):
+class WhoknowsmoreEditView(LoginRequiredMixin, OwnerRequiredMixin, SuccessUrlMixin, UpdateView):
+    review_hook = 'changed'
     model = WhoKnowsMore
     form_class = WhoKnowsMoreForm
     template_name = 'who-knows-more-edit.html'
@@ -387,17 +423,19 @@ class SortFormsetMixin(LoginRequiredMixin, SuccessUrlMixin):
 
 class SortCreateView(CategoryInitialMixin, SortFormsetMixin, CreateView):
     formset_class = SortElementFormSet
+    review_hook = 'added'
 
     def form_valid(self, form):
         form.instance.created_by = self.request.user
         return super().form_valid(form)
 
 
-class SortEditView(SortFormsetMixin, UpdateView):
+class SortEditView(OwnerRequiredMixin, SortFormsetMixin, UpdateView):
     formset_class = SortElementFormSetUpdate
+    review_hook = 'changed'
 
 
-class BaseDeleteView(LoginRequiredMixin, SuccessUrlMixin, DeleteView):
+class BaseDeleteView(LoginRequiredMixin, OwnerRequiredMixin, SuccessUrlMixin, DeleteView):
     #def get(self, request, *args, **kwargs):
     #    # Skip rendering a confirmation page and directly perform deletion
     #    return self.delete(request, *args, **kwargs)
@@ -410,6 +448,9 @@ class BaseDeleteView(LoginRequiredMixin, SuccessUrlMixin, DeleteView):
 
 
 class CategoryDeleteView(BaseDeleteView, LoginRequiredMixin):
+    def get_success_url(self):
+        return reverse('create:my-quizzes')
+
     model = Category
 
 
@@ -438,6 +479,10 @@ class SortDeleteView(BaseDeleteView, LoginRequiredMixin):
 
 
 class ParentCreateView(CategoryInitialMixin, SuccessUrlMixin, CreateView):
+    review_hook = 'added'
+
+    def get_form(self, form_class=None):
+        return (form_class or self.get_form_class())(user=self.request.user, **self.get_form_kwargs())
 
     def form_valid(self, form):
         form.instance.created_by = self.request.user

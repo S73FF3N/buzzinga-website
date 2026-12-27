@@ -23,7 +23,8 @@
 </div>
 <p class="ql-lead">
     {% if quizzes %}{{ quizzes|length }} Quiz{{ quizzes|length|pluralize:"ze" }}: {{ drafts }} Entw{{ drafts|pluralize:"urf,ürfe" }}, {{ published }} veröffentlicht.{% endif %}
-    {% if not may_publish %}Neue Quizze sind zuerst Entwürfe und nur für dich sichtbar; veröffentlicht werden sie von der Redaktion.{% endif %}
+    {% if not may_publish %}Neue Quizze sind zuerst Entwürfe und nur für dich sichtbar. Ist die Prüfliste im Editor grün, reichst du sie ein, und die Redaktion veröffentlicht sie.{% endif %}
+    {% if may_publish %}<a href="{% url 'create:review' %}" id="review-link"><i class="fa-solid fa-inbox me-1" aria-hidden="true"></i>{{ to_review }} zu prüfen</a> ·{% endif %}
     <a href="{% url 'accounts:profile' per_page='10' %}">Alle Fragen als Tabelle</a>
 </p>
 
@@ -31,14 +32,14 @@
     {% for q in quizzes %}{% with c=q.category %}
     <div class="bz-quiz">
         <span class="bz-quiz-title">{% if c.logo %}<i class="fa fa-{{ c.logo }}" aria-hidden="true"></i>{% endif %}{{ c.name_de }}
-            <span class="bz-status ms-auto{% if not c.private %} is-public{% endif %}">{{ c.private|yesno:"Entwurf,veröffentlicht" }}</span></span>
+            <span class="bz-status ms-auto{% if not c.private %} is-public{% endif %}">{{ q.status }}</span></span>
         <span class="bz-quiz-meta">
             {{ c.game_type }} · {{ c.total }} Frage{{ c.total|pluralize:"n" }}{% if c.total != c.file_count %} ({{ c.file_count }} öffentlich){% endif %}
         </span>
         {% if q.reviews.count %}<span class="bz-quiz-meta">{% stars q.reviews.average %} {{ q.reviews.average|floatformat:1 }} · {{ q.reviews.count }} Bewertung{{ q.reviews.count|pluralize:"en" }}</span>{% endif %}
         <div class="bz-quiz-actions">
             {% if q.add_url %}<a class="btn btn-primary btn-sm" href="{{ q.add_url }}"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Frage</a>{% endif %}
-            <a class="btn btn-outline-light btn-sm" href="{% url 'gamefiles:category-edit' c.pk %}">Bearbeiten</a>
+            <a class="btn btn-outline-light btn-sm" href="{% url 'create:editor' c.pk %}">Bearbeiten</a>
             <a class="btn btn-outline-light btn-sm" href="{% url 'play:quiz' c.pk %}">Ansehen</a>
         </div>
     </div>
