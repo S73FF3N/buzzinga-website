@@ -1,0 +1,80 @@
+{% extends "index.html" %}
+{% load widget_tweaks quizliga_tags %}
+
+{% block title %}Live-Quiz starten{% endblock %}
+{% block head %}{{ media }}{% endblock %}
+
+{% block content %}
+{% quizliga_nav "quizabende" %}
+
+<div class="ql-head"><h1>Live-Quiz starten</h1></div>
+<p class="ql-lead">
+    Du bist Quizmaster: Die Teams sitzen im selben Raum und sagen dir ihre Antworten, du trägst sie hier ein.
+    Die Punkte zählt die Website, am Ende wird das Ergebnis mit diesen Teams eingetragen.
+    Live spielen lassen sich „Wer weiß mehr?“ und „Sortieren“ – veröffentlichte Quizze und deine eigenen Entwürfe.
+</p>
+{% if plan %}
+    <div class="alert alert-info">Teams aus den festgelegten Teams. Bleiben sie so, werden die Tipps abgerechnet{% if plan.fair %} und alle bekommen den Fair-Bonus{% endif %}.</div>
+{% endif %}
+
+<form method="post" id="live-form" style="max-width: 980px;">
+    {% csrf_token %}
+    {% if plan %}<input type="hidden" name="plan" value="{{ plan.pk }}">{% endif %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+
+    <fieldset class="ql-tile mb-4">
+        <legend class="h5">1. Quiz</legend>
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
+                {% render_field form.category class="form-select" %}
+                {% if form.category.errors %}<div class="invalid-feedback d-block">{{ form.category.errors }}</div>{% endif %}
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="{{ form.competition.id_for_label }}">{{ form.competition.label }}</label>
+                {% render_field form.competition class="form-select" %}
+                {% if form.competition.errors %}<div class="invalid-feedback d-block">{{ form.competition.errors }}</div>{% endif %}
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="{{ form.target_score.id_for_label }}">{{ form.target_score.label }}</label>
+                {% render_field form.target_score class="form-control" %}
+                <div class="form-text">{{ form.target_score.help_text }}</div>
+                {% if form.target_score.errors %}<div class="invalid-feedback d-block">{{ form.target_score.errors }}</div>{% endif %}
+            </div>
+        </div>
+    </fieldset>
+
+    <fieldset class="mb-4">
+        <legend class="h5">2. Teams <span class="small text-muted fw-normal">– 2 bis 8 in Spielreihenfolge, leere werden ignoriert</span></legend>
+        {% for error in formset.non_form_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+        {{ formset.management_form }}
+        <div class="row g-3" id="quiz-teams">
+            {% for f in formset %}{% include "quizliga/_live_team.html" with f=f %}{% endfor %}
+        </div>
+        <template id="quiz-team-template">{% include "quizliga/_live_team.html" with f=formset.empty_form %}</template>
+        <button type="button" class="btn btn-outline-light btn-sm mt-3" id="add_team"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Team hinzufügen</button>
+    </fieldset>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary" id="live-start"><i class="fa-solid fa-play me-1" aria-hidden="true"></i>Quiz starten</button>
+        <a href="{% url 'quizliga:overview' %}" class="btn btn-outline-light">Abbrechen</a>
+    </div>
+</form>
+<script>
+    (function () {
+        const totalForms = document.getElementById('id_{{ formset.prefix }}-TOTAL_FORMS');
+        const maxForms = parseInt(document.getElementById('id_{{ formset.prefix }}-MAX_NUM_FORMS').value, 10);
+        const addButton = document.getElementById('add_team');
+        function update() { addButton.disabled = parseInt(totalForms.value, 10) >= maxForms; }
+        addButton.addEventListener('click', function () {
+            const index = parseInt(totalForms.value, 10);
+            if (index >= maxForms) return;
+            const html = document.getElementById('quiz-team-template').innerHTML.replace(/__prefix__/g, index);
+            document.getElementById('quiz-teams').insertAdjacentHTML('beforeend', html);
+            totalForms.value = index + 1;
+            update();
+        });
+        update();
+    })();
+</script>
+{% endblock %}

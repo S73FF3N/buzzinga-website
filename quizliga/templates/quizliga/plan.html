@@ -8,7 +8,10 @@
 
 <div class="ql-head">
     <h1>Festgelegte Teams</h1>
-    {% if open %}<a class="btn btn-primary" href="{% url 'quizliga:result-create' %}?plan={{ plan.pk }}"><i class="fa-solid fa-plus me-1"></i>Ergebnis eintragen</a>{% endif %}
+    {% if open %}<div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="{% url 'quizliga:live-new' %}?plan={{ plan.pk }}" id="plan-live"><i class="fa-solid fa-tower-broadcast me-1" aria-hidden="true"></i>Live spielen</a>
+        <a class="btn btn-outline-light" href="{% url 'quizliga:result-create' %}?plan={{ plan.pk }}"><i class="fa-solid fa-plus me-1"></i>Ergebnis eintragen</a>
+    </div>{% endif %}
 </div>
 <p class="ql-lead">
     Festgelegt am {{ plan.created_at|date:"d.m.Y H:i" }}.

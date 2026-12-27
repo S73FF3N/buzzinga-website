@@ -4,6 +4,8 @@
 from the confirmed results whenever a result changes. ``QuizReview`` is source data.
 """
 
+import uuid
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
@@ -314,3 +316,56 @@ class QuizBounty(models.Model):
         verbose_name = "Kopfgeld"
         verbose_name_plural = "Kopfgelder"
 
+
+
+class LiveGame(models.Model):
+    """A quiz played live at a Quizabend: the quizmaster runs it on the website and enters what the teams
+    say in the room (``quizliga/services/live.py`` holds the rules). A second page shows the board
+    without solutions, e.g. on a projector.
+
+    When the game is over, the result is entered as a :class:`gameFiles.QuizGameResult` with these teams.
+    """
+
+    RUNNING, FINISHED, ABORTED = "running", "finished", "aborted"
+    STATUS_CHOICES = [(RUNNING, "Läuft"), (FINISHED, "Beendet"), (ABORTED, "Abgebrochen")]
+
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    organization = models.ForeignKey("organizations.Organization", on_delete=models.CASCADE, related_name="+",
+                                     verbose_name="Organisation")
+    competition = models.ForeignKey("organizations.Competition", on_delete=models.CASCADE, related_name="+",
+                                    verbose_name="Wettbewerb")
+    quizmaster = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+",
+                                   verbose_name="Quizmaster")
+    category = models.ForeignKey("gameFiles.Category", on_delete=models.CASCADE, related_name="live_games",
+                                 verbose_name="Quiz")
+    plan = models.ForeignKey("QuizPlan", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+                             verbose_name="Festgelegte Teams")
+    teams = models.JSONField("Teams", default=list, help_text='[{"name": …, "members": [user ids]}]')
+    target_score = models.PositiveSmallIntegerField("Punkte zum Sieg", default=10)
+    element_ids = models.JSONField("Runden", default=list)
+    position = models.PositiveSmallIntegerField("Gespielte Runden", default=0)
+    scores = models.JSONField("Punkte", default=list)
+    state = models.JSONField("Stand", default=dict)
+    version = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=RUNNING, db_index=True)
+    result = models.OneToOneField("gameFiles.QuizGameResult", on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name="live_game")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Live-Quiz"
+        verbose_name_plural = "Live-Quizze"
+
+    def __str__(self):
+        return f"Live: {self.category} ({self.created_at:%d.%m.%Y})"
+
+    @property
+    def rounds(self):
+        return len(self.element_ids)
+
+    @property
+    def running(self):
+        return self.status == self.RUNNING

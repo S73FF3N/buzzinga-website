@@ -4,7 +4,7 @@ from buzzinga_website.start import moved
 from gameFiles import quiz_views
 from gameFiles import views as game_views
 
-from . import views
+from . import live_views, views
 
 app_name = "quizliga"
 
@@ -34,6 +34,12 @@ urlpatterns = [
     path("saisons/verwalten/", views.season_admin, name="season-admin"),
     path("saisons/verwalten/neu/", views.season_edit, name="season-new"),
     path("saisons/verwalten/<int:pk>/", views.season_edit, name="season-edit"),
+    # Live-Quiz: the quizmaster runs a quiz on the website, a second screen shows the board
+    path("live/neu/", live_views.live_new, name="live-new"),
+    path("live/<uuid:token>/", live_views.live_master, name="live"),
+    path("live/<uuid:token>/anzeige/", live_views.live_screen, name="live-screen"),
+    path("live/<uuid:token>/stand/", live_views.live_state, name="live-state"),
+    path("live/<uuid:token>/aktion/", live_views.live_action, name="live-action"),
     path("plan/neu/", views.plan_create, name="plan-create"),
     path("plan/<int:pk>/", views.plan_detail, name="plan"),
     path("einsaetze/", views.stakes_page, name="stakes"),
