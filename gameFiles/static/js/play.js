@@ -93,7 +93,7 @@
     current = q;
     progress.textContent = `${q.index} / ${q.count}`;
     scoreEl.textContent = `${q.score} Punkte`;
-    ({ choice: renderChoice, image: renderChoice, list: renderList, sort: renderSort })[q.kind](q);
+    ({ choice: renderChoice, image: renderChoice, list: renderList, sort: renderSort, hint: renderHint })[q.kind](q);
   }
 
   function nextButton(result) {
@@ -154,6 +154,82 @@
     document.onkeydown = (event) => {
       const number = parseInt(event.key, 10);
       if (!answered && number >= 1 && number <= buttons.length) choose(number - 1);
+    };
+  }
+
+  // --- 10 Hinweise ------------------------------------------------------------------------------
+
+  function renderHint(q) {
+    let answered = false;
+    let busy = false;
+    const hints = el("ol", { class: "bz-hints", "aria-label": "Hinweise" });
+    const worth = el("span", { class: "bz-points m-0" });
+    const more = el("button", { class: "btn btn-outline-light btn-sm", type: "button", id: "play-more", onclick: nextHint });
+    const buttons = q.options.map((option, index) => el("button", {
+      class: "bz-option", type: "button", text: option, onclick: () => choose(index),
+    }));
+    const feedback = el("div", { class: "bz-feedback" });
+
+    function showHints(list, points) {
+      const before = hints.children.length;
+      hints.replaceChildren(...list.map((text, i) => el("li", { class: i >= before && before ? "is-new" : "", text })));
+      worth.textContent = `Jetzt richtig: ${points} Punkte`;
+      more.textContent = `Nächster Hinweis (${list.length}/${q.total_hints})`;
+      more.disabled = list.length >= q.total_hints;
+    }
+
+    async function nextHint() {
+      if (answered || busy) return;
+      busy = true;
+      try {
+        const result = await send({ more: true });
+        if (result.late) return choose(null);
+        showHints(result.hints, result.points_now);
+      } catch (error) {
+        return failure(error.message);
+      } finally {
+        busy = false;
+      }
+    }
+
+    async function choose(index) {
+      if (answered) return;
+      answered = true;
+      stopClock();
+      more.disabled = true;
+      buttons.forEach((b) => (b.disabled = true));
+      let result;
+      try {
+        result = await send({ choice: index });
+      } catch (error) {
+        return failure(error.message);
+      }
+      buttons.forEach((b, i) => {
+        if (i === result.solution) b.classList.add("is-right");
+        else if (i === result.chosen) b.classList.add("is-wrong");
+      });
+      worth.textContent = "";
+      const verdict = result.correct ? `Richtig, nach ${result.shown} Hinweis${result.shown === 1 ? "" : "en"}!`
+        : result.late ? "Zeit abgelaufen." : "Leider falsch.";
+      feedback.replaceChildren(
+        el("p", { class: "bz-verdict " + (result.correct ? "is-right" : "is-wrong"), text: verdict }),
+        result.correct ? null : el("p", { text: `Gesucht war: ${result.solution_text}` }),
+        result.hints.length > result.shown ? el("details", {}, [
+          el("summary", { class: "small text-muted", text: "Alle Hinweise" }),
+          el("ol", { class: "bz-hints small" }, result.hints.map((text) => el("li", { text }))),
+        ]) : null,
+        pointsLine(result), nextButton(result));
+    }
+
+    show(el("h1", { class: "bz-prompt", text: q.prompt }), hints,
+         el("div", { class: "bz-hint-bar" }, [more, worth]),
+         el("div", { class: "bz-options" }, buttons), feedback);
+    showHints(q.hints, q.points_now);
+    startClock(q, () => choose(null));
+    document.onkeydown = (event) => {
+      const number = parseInt(event.key, 10);
+      if (!answered && number >= 1 && number <= buttons.length) choose(number - 1);
+      if (!answered && (event.key === "h" || event.key === "H")) nextHint();
     };
   }
 

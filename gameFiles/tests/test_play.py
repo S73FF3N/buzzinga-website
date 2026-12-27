@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from gameFiles.models import (Category, GameType, Hints, Image, PlayRound, Question, Sort, SortElement,
+from gameFiles.models import (Category, GameType, Hints, Image, PlayRound, Question, Sort, SortElement, Sound,
                               WhoKnowsMore, WhoKnowsMoreElement)
 from gameFiles.services import play
 
@@ -53,6 +53,7 @@ class PlayFixtures:
         cls.images = GameType.objects.create(pk=1, name_de="Bilderquiz")
         cls.lists = GameType.objects.create(pk=5, name_de="Wer weiß mehr?")
         cls.hints = GameType.objects.create(pk=3, name_de="10 Hinweise")
+        cls.sounds = GameType.objects.create(pk=2, name_de="Audioquiz")
         cls.sort = GameType.objects.get(pk=6)
 
         def quiz(name, game_type, private=False):
@@ -89,9 +90,13 @@ class PlayFixtures:
         for name, value in [("Frankreich", 68), ("Luxemburg", 0.6), ("USA", 335)]:
             SortElement.objects.create(category_element=cls.round_sort, name=name, value=value)
 
-        cls.hint_quiz = quiz("Hinweise", cls.hints)
-        Hints.objects.create(category=cls.hint_quiz, solution="X", difficulty=3, private_new=False,
-                             created_by=cls.author, **{f"hint{i}": "h" for i in range(1, 11)})
+        cls.hint_quiz = quiz("Fußballer", cls.hints)
+        for name in ["Messi", "Ronaldo", "Müller"]:
+            Hints.objects.create(category=cls.hint_quiz, solution=name, difficulty=3, private_new=False,
+                                 created_by=cls.author, **{f"hint{i}": f"{name} {i}" for i in range(1, 11)})
+        cls.sound_quiz = quiz("Geräusche", cls.sounds)
+        Sound.objects.create(category=cls.sound_quiz, solution="Hund", difficulty=3, private_new=False,
+                             sound_file="sounds/hund.mp3", created_by=cls.author)
         cls.draft = quiz("Entwurf", cls.mc, private=True)
         Question.objects.create(category=cls.draft, solution="A", difficulty=3, private_new=True,
                                 quiz_question="?", option1="B", option2="C", option3="D", created_by=cls.author)
@@ -202,11 +207,12 @@ class RoundTests(PlayFixtures, TestCase):
         self.assertEqual(self.start(self.draft).count, 1)  # its unpublished questions included
 
     def test_kinds_without_online_play(self):
-        page = self.client.get(reverse("play:quiz", args=[self.hint_quiz.pk]))
+        page = self.client.get(reverse("play:quiz", args=[self.sound_quiz.pk]))
         self.assertContains(page, 'id="play-unavailable"')
         self.assertNotContains(page, 'id="play-start"')
-        response = self.client.post(reverse("play:start", args=[self.hint_quiz.pk]))
-        self.assertRedirects(response, reverse("play:quiz", args=[self.hint_quiz.pk]))
+        self.assertNotContains(page, 'id="leaderboard"')
+        response = self.client.post(reverse("play:start", args=[self.sound_quiz.pk]))
+        self.assertRedirects(response, reverse("play:quiz", args=[self.sound_quiz.pk]))
         self.assertFalse(PlayRound.objects.exists())
 
     def test_quiz_page_offers_lengths(self):
@@ -220,7 +226,8 @@ class RoundTests(PlayFixtures, TestCase):
         self.assertContains(page, 'id="play-featured"')
         catalog = self.client.get(reverse("play:catalog"), {"online": "1"})
         self.assertContains(catalog, "Hauptstädte")
-        self.assertNotContains(catalog, ">Hinweise<")
+        self.assertContains(catalog, "Fußballer")
+        self.assertNotContains(catalog, "Geräusche")
 
 
 class KindTests(PlayFixtures, TestCase):
@@ -283,3 +290,120 @@ class KindTests(PlayFixtures, TestCase):
         result = self.answer(round_, {"order": swapped})
         self.assertEqual((result["right"], result["points"]), (5, 8))
         self.assertEqual(result["placed"], [False, False, True, True])
+
+
+class HintTests(PlayFixtures, TestCase):
+    def solution_index(self, q):
+        return q["options"].index(Hints.objects.get(pk=q["element"]).solution)
+
+    def test_the_first_hint_is_worth_everything(self):
+        round_ = self.start(self.hint_quiz, length=0)
+        q = self.question(round_)
+        self.assertEqual((q["kind"], q["total_hints"], q["points_now"]), ("hint", 10, 10))
+        self.assertEqual(len(q["hints"]), 1)
+        self.assertEqual(sorted(q["options"]), ["Messi", "Müller", "Ronaldo"])
+        result = self.answer(round_, {"choice": self.solution_index(q)})
+        self.assertEqual((result["correct"], result["points"], result["shown"]), (True, 10, 1))
+        self.assertEqual(len(result["hints"]), 10)  # all of them afterwards
+
+    def test_every_hint_costs_a_point(self):
+        round_ = self.start(self.hint_quiz)
+        q = self.question(round_)
+        for shown in range(2, 5):
+            more = self.answer(round_, {"more": True})
+            self.assertEqual((len(more["hints"]), more["points_now"]), (shown, 11 - shown))
+        self.assertEqual(len(self.question(round_)["hints"]), 4)  # survives a reload
+        result = self.answer(round_, {"choice": self.solution_index(q)})
+        self.assertEqual(result["points"], 7)
+
+    def test_all_hints_still_one_point_and_wrong_is_none(self):
+        round_ = self.start(self.hint_quiz)
+        q = self.question(round_)
+        for _ in range(12):
+            more = self.answer(round_, {"more": True})
+        self.assertEqual((len(more["hints"]), more["points_now"]), (10, 1))
+        wrong = (self.solution_index(q) + 1) % 3
+        self.assertEqual(self.answer(round_, {"choice": wrong})["points"], 0)
+
+    def test_only_the_hints_shown_reach_the_browser(self):
+        round_ = self.start(self.hint_quiz)
+        q = self.question(round_)
+        solution = Hints.objects.get(pk=q["element"]).solution
+        self.assertNotIn(f"{solution} 2", json.dumps(q))
+
+
+class LeaderboardTests(PlayFixtures, TestCase):
+    def finished(self, user, score, count=3, seconds=60, category=None, days_ago=0):
+        end = timezone.now() - datetime.timedelta(days=days_ago)
+        round_ = PlayRound.objects.create(category=category or self.capitals, user=user, kind="choice",
+                                          element_ids=list(range(count)), position=count, score=score,
+                                          max_score=10 * count, finished_at=end)
+        PlayRound.objects.filter(pk=round_.pk).update(started_at=end - datetime.timedelta(seconds=seconds))
+        round_.refresh_from_db()
+        return round_
+
+    def test_order_and_best_per_person(self):
+        carla = User.objects.create_user("carla", password="pw")
+        self.finished(self.player, 20)
+        best = self.finished(self.player, 30, seconds=90)
+        self.finished(self.author, 30, seconds=40)
+        self.finished(carla, 20, seconds=10)
+        top, everyone = play.leaderboard(self.capitals)
+        self.assertEqual([(e["name"], e["percent"]) for e in top],
+                         [("autorin", 100), ("spieler", 100), ("carla", 67)])
+        self.assertEqual(top[1]["round"], best)
+        self.assertEqual(len(everyone), 3)
+
+    def test_short_rounds_do_not_count(self):
+        self.assertEqual(play.ranked_length(self.capitals), 3)  # fewer questions than 10
+        self.finished(self.player, 10, count=1)
+        self.assertEqual(play.leaderboard(self.capitals)[0], [])
+
+    def test_display_name_and_own_entry_outside_the_top(self):
+        from quizliga.models import QuizCosmetics
+
+        QuizCosmetics.objects.create(user=self.author, display_name="Quizqueen")
+        self.finished(self.author, 30)
+        self.finished(self.player, 10)
+        top, own = play.standing(self.capitals, self.player, limit=1)
+        self.assertEqual(top[0]["name"], "Quizqueen")
+        self.assertEqual((own["place"], own["name"]), (2, "spieler"))
+
+    def test_pages(self):
+        round_ = self.finished(self.player, 30)
+        self.client.force_login(self.player)
+        page = self.client.get(reverse("play:quiz", args=[self.capitals.pk]))
+        self.assertContains(page, 'id="leaderboard"')
+        self.assertContains(page, "100 %")
+        session = self.client.session
+        result = self.client.get(reverse("play:round", args=[round_.token]))
+        self.assertContains(result, 'id="place"')
+        self.assertContains(result, "Platz 1")
+        self.assertContains(result, 'id="share"')
+        self.assertContains(result, f"http://testserver{reverse('play:quiz', args=[self.capitals.pk])}")
+
+    def test_catalog_by_popularity(self):
+        for _ in range(2):
+            self.finished(self.player, 10, category=self.eyes)
+        page = self.client.get(reverse("play:catalog"), {"sortierung": "beliebt"}).content.decode()
+        self.assertLess(page.index("Promi-Augen"), page.index("Hauptstädte"))
+        self.assertIn("2-mal gespielt", page)
+        page = self.client.get(reverse("play:catalog"), {"sortierung": "name"}).content.decode()
+        self.assertLess(page.index("Einwohner"), page.index("Promi-Augen"))
+
+
+class QuizOfTheDayTests(PlayFixtures, TestCase):
+    def test_same_all_day_and_changing(self):
+        day = datetime.date(2027, 1, 1)
+        chosen = play.quiz_of_the_day(day)
+        self.assertEqual(chosen, play.quiz_of_the_day(day))
+        self.assertIsNotNone(play.playable(chosen, self.client.get("/").wsgi_request.user))
+        week = {play.quiz_of_the_day(day + datetime.timedelta(days=n)) for n in range(14)}
+        self.assertGreater(len(week), 1)
+        self.assertNotIn(self.sound_quiz, week)
+        self.assertNotIn(self.draft, week)
+
+    def test_start_page(self):
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, 'id="quiz-of-the-day"')
+        self.assertContains(page, 'id="play-featured"')

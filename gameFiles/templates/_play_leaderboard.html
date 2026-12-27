@@ -1,0 +1,24 @@
+{% comment %}Bestenliste of a quiz: ``leaders`` (gameFiles.services.play.leaderboard), optionally ``own_entry``
+below the top, ``highlight_user`` / ``highlight_round`` mark the person's line.{% endcomment %}
+{% if leaders %}
+<ol class="bz-leaders">
+    {% for e in leaders %}
+    <li class="{% if e.user.pk == highlight_user or e.round.pk == highlight_round %}is-own{% endif %}">
+        <span class="bz-leader-place">{{ e.place }}</span>
+        <span class="bz-leader-name">{{ e.name }}</span>
+        <span class="bz-leader-detail">{{ e.round.count }} Fr. · {{ e.seconds }} s</span>
+        <span class="bz-leader-percent">{{ e.percent }} %</span>
+    </li>
+    {% endfor %}
+    {% if own_entry %}
+    <li class="is-own is-detached">
+        <span class="bz-leader-place">{{ own_entry.place }}</span>
+        <span class="bz-leader-name">{{ own_entry.name }}</span>
+        <span class="bz-leader-detail">{{ own_entry.round.count }} Fr. · {{ own_entry.seconds }} s</span>
+        <span class="bz-leader-percent">{{ own_entry.percent }} %</span>
+    </li>
+    {% endif %}
+</ol>
+{% else %}
+<p class="text-muted mb-0">Noch niemand auf der Liste. Spiel eine Runde und sei die oder der Erste!</p>
+{% endif %}

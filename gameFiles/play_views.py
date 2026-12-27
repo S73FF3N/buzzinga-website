@@ -48,7 +48,11 @@ def round_page(request, token):
             "answer_url": reverse("play:answer", args=[round_.token]),
         })
     best = play.best_of(category, request.user)
+    top, everyone = play.leaderboard(category)
+    place = next((e["place"] for e in everyone if e["round"].pk == round_.pk), None)
     return render(request, "play_result.html", {
+        "leaders": top, "place": place, "ranked_length": play.ranked_length(category, round_.kind),
+        "share_url": request.build_absolute_uri(reverse("play:quiz", args=[category.pk])),
         "round": round_, "category": category, "answers": round_.answers.all(), "best": best,
         "new_best": best is not None and round_.user_id == request.user.pk and best == round_.percent,
         "lengths": play.length_choices(round_.kind, play.elements(category, request.user, round_.kind).count()),

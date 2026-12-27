@@ -434,3 +434,23 @@ a.bz-quiz:hover { border-color: var(--bq-accent); background: var(--bq-surface-2
 .bz-answers li.is-right .bz-answer-points { color: #3fb950; }
 .bz-answers li.is-wrong .bz-answer-points { color: #ff7b72; }
 .bz-answers li.is-partly .bz-answer-points { color: var(--bq-accent); }
+
+/* Bestenliste je Quiz */
+.bz-leaders { list-style: none; padding: 0; margin: 0; }
+.bz-leaders li { display: flex; align-items: baseline; gap: .6rem; padding: .3rem .4rem; border-radius: .4rem; }
+.bz-leaders li + li { border-top: 1px solid var(--bq-border); }
+.bz-leaders li.is-own { background: rgba(244, 196, 48, .12); }
+.bz-leaders li.is-detached { margin-top: .4rem; border-top: 1px dashed var(--bq-border); }
+.bz-leader-place { width: 1.8rem; text-align: right; color: var(--bq-muted); font-variant-numeric: tabular-nums; }
+.bz-leaders li:nth-child(-n+3):not(.is-detached) .bz-leader-place { color: var(--bq-accent); font-weight: 700; }
+.bz-leader-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bz-leader-detail { color: var(--bq-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.bz-leader-percent { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: right; }
+
+/* 10 Hinweise */
+.bz-hints { padding-left: 1.6rem; margin: 0 0 1rem; }
+.bz-hints li { padding: .3rem 0; font-size: 1.05rem; }
+.bz-hints li::marker { color: var(--bq-accent); font-weight: 700; }
+.bz-hints li.is-new { animation: bz-fade .4s ease-out; }
+.bz-hint-bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: 1rem; }
+@keyframes bz-fade { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

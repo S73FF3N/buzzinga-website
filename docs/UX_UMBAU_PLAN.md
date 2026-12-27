@@ -13,7 +13,7 @@ Entschieden (26.12.2026), alle Empfehlungen aus Abschnitt 6 angenommen:
 - `/buzzinga/` bleibt eigene Startseite (2.4).
 - Sichtbarkeit „nur meine Organisation“ später (Phase 4/5).
 
-Stand: **Phase 1 umgesetzt** (Abschnitt 7), **Phase 2 umgesetzt** (Abschnitt 8).
+Stand: **Phase 1 umgesetzt** (Abschnitt 7), **Phase 2 umgesetzt** (Abschnitt 8), **Phase 3 umgesetzt** (Abschnitt 9).
 
 ## 0a. Ziel
 
@@ -268,3 +268,22 @@ python manage.py collectstatic --noinput
 ```
 
 `collectstatic`, weil `gameFiles/static/js/play.js` neu ist und `custom.css` sich geändert hat.
+
+## 9. Phase 3: Spielen ausgebaut (27.12.2026)
+
+- **10 Hinweise online:** Hinweise einzeln aufdecken (Knopf oder Taste H), vier Antworten zur Wahl wie beim Bilderquiz (aus den anderen Begriffen des Quiz, mindestens zwei nötig). Mit dem ersten Hinweis gibt es 10 Punkte, je weiterem Hinweis einen weniger (bei 10 Hinweisen bis 1 Punkt), falsch 0. 120 Sekunden je Begriff. Der Browser bekommt nur die schon aufgedeckten Hinweise.
+- **Bestenliste je Quiz** (Quiz-Seite und Ergebnisseite, Top 10, die eigene Zeile hervorgehoben, eigener Platz auch außerhalb der Top 10): beste Runde je angemeldeter Person, nach Prozent, dann mehr Fragen, dann kürzerer Zeit. Es zählen nur Runden ab der kürzesten angebotenen Länge (z. B. 10 Fragen, bei kleineren Quizzen alle), damit kurze Runden mit 100 % nicht vorne stehen. Angezeigt wird der Anzeigename der Quizliga, sonst der Benutzername. Entwürfe haben keine Bestenliste.
+- **Quiz des Tages** auf der Startseite (statt „meistgespielt“): für alle am selben Tag dasselbe spielbare Quiz, aus einem Hash des Datums gewählt, eine Stunde im Cache; dazu Rekord und eigene Bestleistung.
+- **Teilen** auf der Ergebnisseite: Teilen-Menü des Geräts, sonst wird Text und Link zum Quiz kopiert.
+- **Katalog:** Sortierung Neu / Beliebt (abgeschlossene Runden) / A–Z, „x-mal gespielt“ an den Karten.
+- Audioquiz bleibt offline, bis die Rechte an den Sounds geklärt sind (Abschnitt 5).
+
+Keine Migration. Tests in `gameFiles/tests/test_play.py` (`HintTests`, `LeaderboardTests`, `QuizOfTheDayTests`).
+
+### Einspielen
+
+```bash
+python manage.py collectstatic --noinput
+```
+
+(`play.js` und `custom.css` haben sich geändert.)

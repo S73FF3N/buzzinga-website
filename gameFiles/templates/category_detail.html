@@ -37,6 +37,7 @@
         <p class="small text-muted mb-0">
             {% if kind == 'list' %}Tippe so viele Antworten wie möglich, bevor die Zeit abläuft.
             {% elif kind == 'sort' %}Bring die Elemente in die richtige Reihenfolge.
+            {% elif kind == 'hint' %}Hinweis für Hinweis: Je früher du richtig tippst, desto mehr Punkte.
             {% else %}20 Sekunden pro Frage, vier Antworten zur Wahl.{% endif %}
             {% if plays %}{{ plays }}-mal gespielt.{% endif %}
             {% if best is not None %}Deine Bestleistung: {{ best }} %.{% elif not user.is_authenticated %}Ohne Anmeldung; mit Konto wird dein Ergebnis gespeichert.{% endif %}
@@ -81,5 +82,12 @@
         </div>
     </div>
 </div>
+{% if kind and not category.private %}
+<section class="ql-tile mt-3" id="leaderboard" aria-labelledby="leaderboard-title">
+    <h2 class="h6" id="leaderboard-title"><i class="fa-solid fa-ranking-star me-2 text-warning" aria-hidden="true"></i>Bestenliste</h2>
+    {% include "_play_leaderboard.html" with highlight_user=user.pk %}
+    <p class="small text-muted mb-0 mt-2">Beste Runde je Person ab {{ ranked_length }} Frage{{ ranked_length|pluralize:"n" }}; bei Gleichstand zählen mehr Fragen, dann die kürzere Zeit.{% if not user.is_authenticated %} Mit Konto kommst du auf die Liste.{% endif %}</p>
+</section>
+{% endif %}
 <p class="small text-muted mt-3">Wie du heruntergeladene Quizze im Offline-Spiel einbindest, steht in der <a href="{% url 'offline:instructions' %}">Anleitung</a>.</p>
 {% endblock %}

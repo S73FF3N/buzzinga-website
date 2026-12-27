@@ -10,7 +10,8 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.files.base import ContentFile
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Count, OuterRef, Subquery, IntegerField
+from django.db.models import Count, OuterRef, Q, Subquery, IntegerField
+from django.utils import timezone
 from django.db.models.expressions import Value
 from django.db.models.functions import Coalesce
 
@@ -83,7 +84,7 @@ def home(request):
     from buzzinga_website.new_organization import may_create
 
     newest = list(public_quizzes()[:6])
-    featured = _featured_quiz(request.user)
+    featured = _quiz_of_the_day(request.user)
     member = request.user.is_authenticated and quiz_org(request) is not None
     drafts = (Category.objects.filter(created_by=request.user).order_by('-created_on')[:3]
               if request.user.is_authenticated else [])
@@ -98,17 +99,24 @@ def home(request):
     })
 
 
-def _featured_quiz(user):
-    """The quiz offered first on the start page: the most played lately, else the newest that can be played."""
-    candidates = public_quizzes().filter(game_type__in=play.playable_game_types())
-    by_id = {c.pk: c for c in candidates.filter(pk__in=play.most_played()[:20])}
-    ordered = [by_id[pk] for pk in play.most_played()[:20] if pk in by_id] + list(candidates[:5])
-    for category in ordered:
-        kind = play.playable(category, user)
-        if kind:
-            return {'category': category, 'kind': kind, 'length': play.LENGTHS[kind][0],
-                    'plays': play.plays_of(category)}
-    return None
+def _quiz_of_the_day(user):
+    """Today's quiz (the choice is cached for the day), with what the start page shows of it."""
+    from django.core.cache import cache
+
+    day = timezone.localdate()
+    key = f"play:quiz-of-the-day:{day.isoformat()}"
+    pk = cache.get(key)
+    if pk is None:
+        chosen = play.quiz_of_the_day(day)
+        pk = chosen.pk if chosen else 0
+        cache.set(key, pk, 60 * 60)
+    category = Category.objects.filter(pk=pk).select_related('game_type').first() if pk else None
+    kind = play.playable(category, user) if category else None
+    if not kind:
+        return None
+    top, _ = play.leaderboard(category, limit=1)
+    return {'category': category, 'kind': kind, 'length': play.LENGTHS[kind][0], 'plays': play.plays_of(category),
+            'leader': top[0] if top else None, 'best': play.best_of(category, user)}
 
 
 def catalog(request):
@@ -127,9 +135,24 @@ def catalog(request):
     online = request.GET.get('online') == '1'
     if online:
         quizzes = quizzes.filter(game_type__in=play.playable_game_types())
+    quizzes = quizzes.annotate(plays=Count('play_rounds', filter=Q(play_rounds__finished_at__isnull=False),
+                                           distinct=True))
+    order = request.GET.get('sortierung', 'neu')
+    if order == 'beliebt':
+        quizzes = quizzes.order_by('-plays', '-created_on')
+    elif order == 'name':
+        quizzes = quizzes.order_by('name_de')
+    else:
+        order = 'neu'
+    params = request.GET.copy()
+    params.pop('sortierung', None)
+    base = params.urlencode()
+    orders = [{'key': key, 'label': label, 'active': key == order,
+               'url': '?' + '&'.join(p for p in (base, f'sortierung={key}') if p)}
+              for key, label in (('neu', 'Neu'), ('beliebt', 'Beliebt'), ('name', 'A–Z'))]
     return render(request, 'catalog.html', {
         'quizzes': quizzes, 'game_types': game_types, 'selected': selected, 'query': query, 'online': online,
-        'playable': play.playable_game_types(),
+        'playable': play.playable_game_types(), 'orders': orders,
     })
 
 
@@ -140,6 +163,7 @@ def category_detail(request, pk):
         raise Http404
     kind = play.playable(category, request.user)
     lengths = play.length_choices(kind, play.elements(category, request.user, kind).count()) if kind else []
+    leaders, own_entry = play.standing(category, request.user) if kind and not category.private else ([], None)
 
     # Mapping game type IDs to download URLs
     download_urls = {
@@ -164,6 +188,9 @@ def category_detail(request, pk):
         "default_length": play.default_length(lengths),
         "plays": play.plays_of(category),
         "best": play.best_of(category, request.user),
+        "leaders": leaders,
+        "own_entry": own_entry,
+        "ranked_length": play.ranked_length(category, kind) if kind else 0,
     })
 
 

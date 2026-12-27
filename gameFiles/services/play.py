@@ -11,6 +11,8 @@ Four kinds, by the elements of the quiz:
 ``list``    Wer weiß mehr? (``WhoKnowsMore``): free text against the list of answers, forgiving
             small typos, until the time is up or the player stops.
 ``sort``    Sortieren (``Sort``): bring the elements and the reference into order.
+``hint``    10 Hinweise (``Hints``): hints one after another, four options as for pictures; the
+            fewer hints needed, the more points.
 
 Every question is worth ``MAX_POINTS``. One state machine for one player; it is meant to carry the
 online quiz nights of the Quizliga later (several players per round).
@@ -25,7 +27,7 @@ from django.db import transaction
 from django.db.models import Count, Max
 from django.utils import timezone
 
-from ..models import Image, PlayAnswer, PlayRound, Question, Sort, WhoKnowsMore
+from ..models import Hints, Image, PlayAnswer, PlayRound, Question, Sort, WhoKnowsMore
 
 MAX_POINTS = 10
 CHOICE_SECONDS = 20
@@ -33,12 +35,13 @@ GRACE_SECONDS = 3  # network and rendering: answers this late still count
 GUEST_ROUNDS_KEPT_DAYS = 30
 SESSION_KEY = "play_rounds"
 
-KINDS = {"questions": "choice", "images": "image", "whoknowsmoreelements": "list", "sorts": "sort"}
-MODELS = {"choice": Question, "image": Image, "list": WhoKnowsMore, "sort": Sort}
-LENGTHS = {"choice": (10, 20, 0), "image": (10, 20, 0), "list": (1, 3, 0), "sort": (3, 5, 0)}
+KINDS = {"questions": "choice", "images": "image", "whoknowsmoreelements": "list", "sorts": "sort", "hints": "hint"}
+MODELS = {"choice": Question, "image": Image, "list": WhoKnowsMore, "sort": Sort, "hint": Hints}
+LENGTHS = {"choice": (10, 20, 0), "image": (10, 20, 0), "list": (1, 3, 0), "sort": (3, 5, 0), "hint": (5, 10, 0)}
+HINT_SECONDS = 120
 LABELS = {"choice": ("Frage", "Fragen"), "image": ("Bild", "Bilder"), "list": ("Liste", "Listen"),
-          "sort": ("Runde", "Runden")}
-MIN_ELEMENTS = {"image": 2}  # a picture needs at least one wrong option
+          "sort": ("Runde", "Runden"), "hint": ("Begriff", "Begriffe")}
+MIN_ELEMENTS = {"image": 2, "hint": 2}  # at least one wrong option
 
 
 class PlayError(Exception):
@@ -159,6 +162,8 @@ def _element(round_):
 def _time_limit(kind, element, state):
     if kind in ("choice", "image"):
         return CHOICE_SECONDS
+    if kind == "hint":
+        return HINT_SECONDS
     if kind == "list":
         return min(300, max(60, 30 + 6 * len(state["answers"])))
     return None
@@ -170,15 +175,18 @@ def _new_state(round_, element):
         options = list(dict.fromkeys(o for o in (element.solution, element.option1, element.option2, element.option3) if o))
         random.shuffle(options)
         state["options"] = options
-    elif round_.kind == "image":
+    elif round_.kind in ("image", "hint"):
         others = {}
-        for solution in (MODELS["image"].objects.filter(category=round_.category).exclude(pk=element.pk)
+        for solution in (MODELS[round_.kind].objects.filter(category=round_.category).exclude(pk=element.pk)
                          .values_list("solution", flat=True)):
             if _normalize(solution) != _normalize(element.solution):
                 others.setdefault(_normalize(solution), solution)
         options = [element.solution] + random.sample(list(others.values()), min(3, len(others)))
         random.shuffle(options)
         state["options"] = options
+        if round_.kind == "hint":
+            state["hints"] = _hints(element)
+            state["shown"] = 1
     elif round_.kind == "list":
         state["answers"] = list(element.answers.order_by("answer").values_list("answer", flat=True))
         state["found"] = []
@@ -212,6 +220,9 @@ def question(round_):
     elif round_.kind == "image":
         data.update(prompt="Was ist auf dem Bild?", options=state["options"], image=element.image_file.url,
                     credit=f"{element.author} · {element.license}")
+    elif round_.kind == "hint":
+        data.update(prompt="Wer oder was ist gesucht?", options=state["options"], hints=state["hints"][:state["shown"]],
+                    total_hints=len(state["hints"]), points_now=_hint_points(state))
     elif round_.kind == "list":
         data.update(prompt=element.solution, total=len(state["answers"]),
                     found=[state["answers"][i] for i in state["found"]])
@@ -235,7 +246,8 @@ def answer(round_, payload):
             raise PlayError("Die Frage hat sich geändert. Bitte neu laden.")
         if payload.get("element") not in (None, element.pk):
             raise PlayError("Die Frage hat sich geändert. Bitte neu laden.")
-        handler = {"choice": _answer_choice, "image": _answer_choice, "list": _answer_list, "sort": _answer_sort}
+        handler = {"choice": _answer_choice, "image": _answer_choice, "list": _answer_list, "sort": _answer_sort,
+                   "hint": _answer_hint}
         return handler[round_.kind](round_, element, state, payload)
 
 
@@ -268,6 +280,40 @@ def _answer_choice(round_, element, state, payload):
         round_, element, state, MAX_POINTS if correct else 0, prompt, element.solution,
         {"choice": None if choice is None else options[choice], "late": late},
         {"correct": correct, "late": late, "chosen": choice,
+         "solution": options.index(element.solution) if element.solution in options else None,
+         "solution_text": element.solution},
+    )
+
+
+def _hints(element):
+    return [h for h in (getattr(element, f"hint{i}") for i in range(1, 11)) if h and h.strip()]
+
+
+def _hint_points(state):
+    """Full points with the first hint, one step less per further hint, at least 1."""
+    total = len(state["hints"]) or 1
+    return max(1, round(MAX_POINTS * (total - state["shown"] + 1) / total))
+
+
+def _answer_hint(round_, element, state, payload):
+    if payload.get("more"):
+        if _late(round_, element, state):
+            return {"late": True, "hints": state["hints"][:state["shown"]]}
+        state["shown"] = min(state["shown"] + 1, len(state["hints"]))
+        round_.state = state
+        round_.save(update_fields=["state"])
+        return {"hints": state["hints"][:state["shown"]], "points_now": _hint_points(state)}
+    options = state["options"]
+    choice = payload.get("choice")
+    if choice is not None and (not isinstance(choice, int) or not 0 <= choice < len(options)):
+        raise PlayError("Unbekannte Antwort.")
+    late = _late(round_, element, state)
+    correct = choice is not None and not late and options[choice] == element.solution
+    shown = state["shown"]
+    return _finish_question(
+        round_, element, state, _hint_points(state) if correct else 0, element.solution, element.solution,
+        {"choice": None if choice is None else options[choice], "late": late, "hints": shown},
+        {"correct": correct, "late": late, "chosen": choice, "hints": state["hints"], "shown": shown,
          "solution": options.index(element.solution) if element.solution in options else None,
          "solution_text": element.solution},
     )
@@ -439,3 +485,78 @@ def most_played(since_days=30):
     return list(PlayRound.objects.filter(finished_at__gte=since).values("category")
                 .annotate(n=Count("id"), last=Max("finished_at")).order_by("-n", "-last")
                 .values_list("category", flat=True))
+
+
+# --- Bestenliste and Quiz des Tages -------------------------------------------------------------------
+
+LEADERBOARD_SIZE = 10
+
+
+def ranked_length(category, kind=None):
+    """How many questions a round needs to count for the Bestenliste: the shortest offered length, or all
+    questions if the quiz has fewer. Short rounds of 100 % would otherwise beat long ones."""
+    from django.contrib.auth.models import AnonymousUser
+
+    kind = kind or kind_of(category)
+    if kind is None:
+        return 0
+    available = elements(category, AnonymousUser(), kind).count()
+    return min(LENGTHS[kind][0], available) or 1
+
+
+def _rank_key(round_):
+    duration = (round_.finished_at - round_.started_at).total_seconds()
+    return (-round_.score / round_.max_score, -round_.count, duration, round_.finished_at)
+
+
+def leaderboard(category, limit=LEADERBOARD_SIZE):
+    """The best round per person (signed in, at least ``ranked_length`` questions): list of dicts with
+    ``place``, ``user``, ``name``, ``round``, ``percent``, ``seconds``; best first.
+
+    Order: percent, then more questions, then faster, then earlier."""
+    from quizliga.names import names_for
+
+    minimum = ranked_length(category)
+    best = {}
+    for round_ in (category.play_rounds.filter(user__isnull=False, finished_at__isnull=False, max_score__gt=0)
+                   .select_related("user")):
+        if round_.count < minimum:
+            continue
+        current = best.get(round_.user_id)
+        if current is None or _rank_key(round_) < _rank_key(current):
+            best[round_.user_id] = round_
+    rounds = sorted(best.values(), key=_rank_key)
+    names = names_for([r.user for r in rounds])
+    entries = [{"place": place, "user": r.user, "name": names[r.user_id], "round": r, "percent": r.percent,
+                "seconds": round((r.finished_at - r.started_at).total_seconds())}
+               for place, r in enumerate(rounds, start=1)]
+    return entries if limit is None else entries[:limit], entries
+
+
+def standing(category, user, limit=LEADERBOARD_SIZE):
+    """``(top, own)``: the top entries and the person's own entry if it is not among them."""
+    top, everyone = leaderboard(category, limit)
+    own = next((e for e in everyone if user.is_authenticated and e["user"].pk == user.pk), None)
+    return top, (own if own and own["place"] > limit else None)
+
+
+def quiz_of_the_day(day=None):
+    """The same playable quiz for everyone all day, a different one the next day (by a hash of the date)."""
+    import hashlib
+
+    from django.contrib.auth.models import AnonymousUser
+
+    from ..models import Category
+
+    day = day or timezone.localdate()
+    candidates = list(Category.objects.filter(private=False, game_type__available=True,
+                                              game_type__in=playable_game_types()).order_by("pk"))
+    if not candidates:
+        return None
+    start_at = int(hashlib.sha256(day.isoformat().encode()).hexdigest(), 16) % len(candidates)
+    guest = AnonymousUser()
+    for offset in range(len(candidates)):
+        category = candidates[(start_at + offset) % len(candidates)]
+        if playable(category, guest):
+            return category
+    return None
