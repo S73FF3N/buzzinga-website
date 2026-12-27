@@ -1,0 +1,15 @@
+{% load widget_tweaks %}
+<div class="col-12 col-md-6 quiz-team"><div class="ql-tile">
+    <div class="row g-2">
+        <div class="col-12">
+            <label class="form-label small" for="{{ f.name.id_for_label }}">Teamname</label>
+            {% render_field f.name class="form-control form-control-sm" %}
+            {% if f.name.errors %}<div class="invalid-feedback d-block">{{ f.name.errors }}</div>{% endif %}
+        </div>
+        <div class="col-12">
+            <label class="form-label small" for="{{ f.members.id_for_label }}">Spieler</label>
+            {% render_field f.members class="form-select" %}
+            {% if f.members.errors %}<div class="invalid-feedback d-block">{{ f.members.errors }}</div>{% endif %}
+        </div>
+    </div>
+</div></div>

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import (Crown, PlayerBadge, QuizBet, QuizBounty, QuizCosmetics, QuizPlan, QuizReview,
+from .models import (LiveGame, Crown, PlayerBadge, QuizBet, QuizBounty, QuizCosmetics, QuizPlan, QuizReview,
                      QuizSeason, RatingSnapshot, SparkTransaction, XPEntry)
 
 
@@ -101,3 +101,11 @@ class QuizBountyAdmin(admin.ModelAdmin):
     list_filter = ["organization", "status"]
     raw_id_fields = ["placed_by", "target", "result"]
 
+
+
+@admin.register(LiveGame)
+class LiveGameAdmin(admin.ModelAdmin):
+    list_display = ("category", "organization", "quizmaster", "status", "position", "created_at")
+    list_filter = ("status", "organization")
+    raw_id_fields = ("quizmaster", "category", "plan", "result", "competition")
+    readonly_fields = ("token", "created_at", "updated_at", "finished_at")

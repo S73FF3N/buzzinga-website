@@ -64,6 +64,8 @@ def overview(request):
     request.quiz_org = org
 
     from gameFiles.models import QuizGameResult
+
+    from .live_views import running_games
     from gameFiles.services.quiz_results import open_results_for
 
     from .models import QuizPlan
@@ -83,6 +85,7 @@ def overview(request):
         "org": org, "plans": plans, "season": season, "leaders": leaders, "latest": latest, "mine": mine,
         "open_results": open_results_for(request.user, org), "unreviewed": reviews.unreviewed_for(request.user, org),
         "portraits": quiz_avatar.portraits(people, org=org),
+        "live_games": running_games(org),
     })
 
 

@@ -9,12 +9,23 @@
 <div class="ql-head">
     <h1>Quizliga {{ org.short_name|default:org.name }}</h1>
     <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-primary" href="{% url 'quizliga:result-create' %}" id="result-create"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Ergebnis eintragen</a>
+        <a class="btn btn-primary" href="{% url 'quizliga:live-new' %}" id="live-new"><i class="fa-solid fa-tower-broadcast me-1" aria-hidden="true"></i>Live-Quiz starten</a>
+        <a class="btn btn-outline-light" href="{% url 'quizliga:result-create' %}" id="result-create"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Ergebnis eintragen</a>
         <a class="btn btn-outline-light" href="{% url 'quizliga:teams' %}"><i class="fa-solid fa-people-group me-1" aria-hidden="true"></i>Teams einteilen</a>
     </div>
 </div>
 
 {% include "quizliga/_todo.html" %}
+
+{% if live_games %}
+<section class="ql-tile mb-3" id="live-games" aria-labelledby="live-games-title">
+    <h2 class="h6" id="live-games-title"><i class="fa-solid fa-tower-broadcast me-1 text-danger" aria-hidden="true"></i>Läuft gerade</h2>
+    {% for g in live_games %}
+        <p class="mb-1">{{ g.category.name_de }} <span class="text-muted small">· Quizmaster {{ g.quizmaster|qname }}</span>
+            · {% if g.quizmaster_id == request.user.pk %}<a href="{% url 'quizliga:live' g.token %}">weiter leiten</a> · {% endif %}<a href="{% url 'quizliga:live-screen' g.token %}">Anzeige</a></p>
+    {% endfor %}
+</section>
+{% endif %}
 
 <div class="ql-grid ql-grid-wide">
     <section class="ql-tile" id="next-quiz" aria-labelledby="next-quiz-title">

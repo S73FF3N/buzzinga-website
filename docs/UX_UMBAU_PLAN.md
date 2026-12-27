@@ -316,3 +316,18 @@ Wer veröffentlichen darf, steuert weiter das Recht „Can change private status
 - **Wer weiß mehr?:** ein Raster mit einer leeren Kachel je möglicher Lösung; jede richtige Antwort füllt die nächste freie Kachel (in der Reihenfolge des Findens, damit die Position nichts verrät). Beim Auflösen erscheinen die verpassten Lösungen grau in den übrigen Kacheln.
 - **10 Hinweise:** Beschreibung des Quiz über dem Spiel, rechts ein Kasten „So geht's“ mit den Regeln (auf dem Handy unter dem Spiel).
 - **Bearbeiten nur durch den Ersteller:** Ein Quiz ändern, seine Einstellungen, seine Fragen und das Löschen sind nur für die Person, die es angelegt hat (eine beigesteuerte Frage zusätzlich für ihre Autorin bzw. ihren Autor). Die Redaktion kann fremde Quizze nicht mehr inhaltlich ändern, behält aber im Editor die Prüf-Aufgaben: ansehen, probespielen, veröffentlichen, Fragen freigeben oder ausblenden, zurückziehen, Einreichung ablehnen. Im Django-Admin kann der Superuser weiterhin alles ändern.
+
+## 12. Phase 5a: Live-Quiz in der Quizliga (27.12.2026)
+
+Erster Schritt zu Quizabenden online: **„Wer weiß mehr?“** und **„Sortieren“** live, nach den Regeln des Buzzinga-Spiels (Repo `S73FF3N/buzzinga`, `whoknowsmore_quiz.py` und `sort_quiz.py`). Die Teams sitzen im selben Raum und sagen dem Quizmaster ihre Antworten; **nur der Quizmaster gibt ein.** Eingaben der Spieler per App kommen bewusst erst in einer späteren Phase.
+
+- **Start** (`/buzzinga/quizliga/live/neu/`, Knopf „Live-Quiz starten“ in Übersicht und Quizabende, „Live spielen“ bei festgelegten Teams): Quiz (veröffentlicht oder eigener Entwurf), Wettbewerb, Punkte zum Sieg, 2–8 Teams in Spielreihenfolge. Teams aus einem Plan werden übernommen. Es gelten dieselben Regeln wie beim Eintragen: Der Quizmaster spielt nicht mit, niemand steht in zwei Teams und alle nehmen am Wettbewerb teil.
+- **Quizmaster-Seite** (`live/<token>/`): Bei „Wer weiß mehr?“ alle Antworten als nummerierte Kacheln, ein Klick heißt „genannt“. Beim Sortieren erst das Element und dann den Platz anklicken; die Website prüft die Reihenfolge selbst. Dazu die Knöpfe „Falsch / keine Antwort“, „Rückgängig“ (bis zu 20 Schritte), „Nächste Runde“, „Quiz hier beenden“ und „Quiz abbrechen“. Tasten wie im Spiel: Nummer + Enter, F, Z, Enter.
+- **Anzeige** (`live/<token>/anzeige/`, für Beamer oder Fernseher, mit Vollbild): Spielstand, wer dran ist, Uhr (30 s bzw. 20 s) und die gefundenen Antworten. Lösungen und Werte erscheinen erst, wenn die Runde vorbei ist. Sie fragt jede Sekunde nach dem Stand, ohne WebSockets, und läuft deshalb auch auf PythonAnywhere.
+- **Regeln:** Reihum ist ein Team dran. Richtig: Das nächste Team ist dran. Falsch oder keine Antwort: Das Team ist für diese Runde raus. Das letzte verbliebene Team bekommt 1 Punkt; ist alles gefunden bzw. sortiert, bekommen ihn alle, die noch drin sind. Wie im Spiel läuft die Uhr nur zur Anzeige, der Quizmaster entscheidet. Das Quiz endet bei den Punkten zum Sieg oder nach der letzten Runde.
+- **Ergebnis:** Am Ende wird automatisch ein `QuizGameResult` mit Teams und Punkten eingetragen. Quizmaster und Eintragender ist der Quizmaster, deshalb ist es sofort bestätigt. Rating, XP und Badges rechnen wie gewohnt neu. Bei Teams aus einem Plan werden die Tipps abgerechnet.
+- In der Übersicht steht „Läuft gerade“ mit dem Link zur Anzeige (für den Quizmaster auch „weiter leiten“).
+
+Code: Modell `quizliga.LiveGame` (Migration `quizliga/0013_live_game`), Regeln in `quizliga/services/live.py`, Seiten in `quizliga/live_views.py`, `gameFiles/static/js/live.js`. Tests: `quizliga/tests/test_live.py`.
+
+Nächste Schritte: weitere Spielarten (Multiple Choice, Bilderquiz, 10 Hinweise) live, danach Antworten der Spieler per Handy.
