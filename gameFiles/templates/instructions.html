@@ -1,13 +1,14 @@
 {% extends "index.html" %}
 {% load static %}
 
-{% block title %}Buzzinga - Instructions{% endblock %}
+{% block title %}Anleitung – Offline-Spiel{% endblock %}
 
 {% block content %}
-<div class="container mt-5">
-    <h1 class="mb-4 text-left">Buzzinga Anleitung</h1>
+<div class="container">
+    <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a href="{% url 'offline:home' %}">Offline</a></li><li class="breadcrumb-item active" aria-current="page">Anleitung</li></ol></nav>
+    <h1 class="mb-4 text-left">Anleitung für das Offline-Spiel</h1>
     <p class="lead text-left mb-5">
-        Hier findest du alle Informationen zur Installation, Einrichtung und Nutzung von Buzzinga.
+        Installation, Einrichtung und Bedienung des Windows-Spiels für Quizabende mit Buzzern.
     </p>
 
     <h2 class="text-left">Installation und Einrichtung</h2>
@@ -46,10 +47,10 @@
             <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo" data-bs-parent="#installationAccordion">
                 <div class="accordion-body">
                     In den Ordnern der jeweiligen Spielart wird für jedes individuelle Quiz ein Ordner (images & sounds) oder eine .json-Datei (hints, questions, who-knows-more & sort) erstellt.
-                    <br>Der Name der Ordner/Dateien definiert den Namen des Quizzes.
-                    <br>Die einfachste Möglichkeit, Quizmaterial einzubinden, besteht darin, existierende Quizzes herunterzuladen und entsprechend abzulegen.
-                    <br>Existierendes Quizmaterial findest du <a href="{% url 'gameFiles:game_type_list' %}">hier</a>. Wähle dein favorisiertes Quiz aus und klicke <i>Download</i>.
-                    <br>Wie du eigenes Quizmaterial erstellst, erfährst du im Abschnitt <i>Eigene Quizzes erstellen</i> weiter unten.
+                    <br>Der Name der Ordner/Dateien definiert den Namen des Quizze.
+                    <br>Die einfachste Möglichkeit, Quizmaterial einzubinden, besteht darin, existierende Quizze herunterzuladen und entsprechend abzulegen.
+                    <br>Existierendes Quizmaterial findest du <a href="{% url 'play:catalog' %}">hier</a>. Wähle dein favorisiertes Quiz aus und klicke <i>Download</i>.
+                    <br>Wie du eigenes Quizmaterial erstellst, erfährst du im Abschnitt <i>Eigene Quizze erstellen</i> weiter unten.
                 </div>
             </div>
         </div>
@@ -80,10 +81,10 @@
             </h2>
             <div id="collapseFour" class="accordion-collapse collapse" aria-labelledby="headingFour" data-bs-parent="#quizmasterAccordion">
                 <div class="accordion-body">
-                    Der Quizmaster sorgt für den reibungslosen Ablauf des Quizzes und nimmt selbst nicht am Quiz teil.
+                    Der Quizmaster sorgt für den reibungslosen Ablauf des Quizze und nimmt selbst nicht am Quiz teil.
                     <br>Zu seinen Aufgaben gehören:
                     <ul>
-                        <li>Die Vorbereitung des Quizzes, einschließlich der Auswahl der Fragen und Antworten.</li>
+                        <li>Die Vorbereitung des Quizze, einschließlich der Auswahl der Fragen und Antworten.</li>
                         <li>Die Überwachung des Spielverlaufs und die Einhaltung der Regeln.</li>
                         <li>Die Interaktion mit den Spielern, um sicherzustellen, dass alle Fragen verstanden werden.</li>
                         <li>Die Bewertung der Antworten und die Vergabe von Punkten.</li>
@@ -101,8 +102,8 @@
             <div id="collapseFive" class="accordion-collapse collapse" aria-labelledby="headingFive" data-bs-parent="#quizmasterAccordion">
                 <div class="accordion-body">
                     Der Quizmaster startet die Anwendung und trägt zunächst die Namen der Spieler/Teams ein.
-                    <br>Anschließend wählt er die Spielart aus. Im Ordner der Spielart werden alle Quizzes gelistet, die entsprechend in der Ordnerstruktur abgelegt wurden. Die Zahl neben dem Quiz zeigt die Anzahl der Fragen an.
-                    <br>Nach der Auswahl des Quizzes können Spieleinstellungen getroffen werden.
+                    <br>Anschließend wählt er die Spielart aus. Im Ordner der Spielart werden alle Quizze gelistet, die entsprechend in der Ordnerstruktur abgelegt wurden. Die Zahl neben dem Quiz zeigt die Anzahl der Fragen an.
+                    <br>Nach der Auswahl des Quizze können Spieleinstellungen getroffen werden.
                     <ul>
                         <li>Sollen Hinweistöne (Countdown, Ablauf der Zeit) abgespielt werden?</li>
                         <li>Sollen alle Fragen gespielt werden oder bis ein Spieler/Team eine gewisse Anzahl an Punkten erreicht hat?</li>
@@ -122,7 +123,7 @@
             <div id="collapseSix" class="accordion-collapse collapse" aria-labelledby="headingSix" data-bs-parent="#quizmasterAccordion">
                 <div class="accordion-body">
                     Der Quizmaster startet die erste Spielrunde grundsätzlich mit der Enter-Taste.
-                    <br>Bei Bilder-, Audio und Multiple Choice Quizzes werden die Bilder oder Fragen eingeblendet, bzw. die Audiodatei abgespielt.
+                    <br>Bei Bilder-, Audio und Multiple Choice Quizze werden die Bilder oder Fragen eingeblendet, bzw. die Audiodatei abgespielt.
                     <br>Die Spieler haben nun die Möglichkeit, zu buzzern und ihre Antwort innerhalb von fünf Sekunden zu geben.
                     <br>Der Quizmaster entscheidet mittels der R- und F-Tasten, ob die Antwort richtig oder falsch ist und vergibt dadurch gleichzeitig auch Punkten.
                     <br>Das nächste Drücken der Enter-Taste zeigt die Lösung an, das anschließende startet die nächste Runde.
@@ -200,8 +201,8 @@
 
     </div>
 
-    <h2 class="text-left">Eigene Quizzes erstellen</h2>
-    <div class="accordion text-left mb-4" id="createQuizzesAccordion">
+    <h2 class="text-left">Eigene Quizze erstellen</h2>
+    <div class="accordion text-left mb-4" id="createQuizzeAccordion">
 
         <div class="accordion-item">
             <h2 class="accordion-header" id="headingNine">
@@ -209,11 +210,11 @@
                     <i class="fas fa-user-plus me-2 text-danger"></i> Account
                 </button>
             </h2>
-            <div id="collapseNine" class="accordion-collapse collapse" aria-labelledby="headingTen" data-bs-parent="#createQuizzesAccordion">
+            <div id="collapseNine" class="accordion-collapse collapse" aria-labelledby="headingTen" data-bs-parent="#createQuizzeAccordion">
                 <div class="accordion-body">
                     Du brauchst ein eigenes Konto.
                     <br>Du kannst es <a href="{% url 'account_signup' %}">mit jeder E-Mail-Adresse anlegen</a> oder dich mit Google anmelden.
-                    <br>Nach der Registrierung kannst du dich einloggen und deine Quizzes erstellen.
+                    <br>Nach der Registrierung kannst du dich einloggen und deine Quizze erstellen.
                 </div>
             </div>
         </div>
@@ -221,14 +222,14 @@
         <div class="accordion-item">
             <h2 class="accordion-header" id="headingEleven">
                 <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseEleven" aria-expanded="false" aria-controls="collapseEleven">
-                    <i class="fas fa-folder-plus me-2 text-danger"></i> Quizkategorie erstellen
+                    <i class="fas fa-folder-plus me-2 text-danger"></i> Quiz anlegen
                 </button>
             </h2>
-            <div id="collapseEleven" class="accordion-collapse collapse" aria-labelledby="headingEleven" data-bs-parent="#createQuizzesAccordion">
+            <div id="collapseEleven" class="accordion-collapse collapse" aria-labelledby="headingEleven" data-bs-parent="#createQuizzeAccordion">
                 <div class="accordion-body">
-                    Bevor du einzelne Fragen/Inhalte generieren kannst, musst du eine Quizkategorie erstellen.
-                    <br>Gehe hierfür auf den +Button neben <i>Kategorien</i> und erstelle mithilfe des Formulars eine Quizkategorie.
-                    <br>Eine Quizkategorie wird immer einer Spieleart zugeordnet.
+                    Bevor du Fragen anlegen kannst, brauchst du ein Quiz.
+                    <br>Gehe hierfür auf <a href="{% url 'create:my-quizzes' %}">Erstellen → Meine Quizze</a> und klicke <i>Neues Quiz</i>.
+                    <br>Ein Quiz gehört immer zu einer Spielart. Fragen fügst du anschließend über den Button <i>+ Frage</i> am Quiz hinzu.
                 </div>
             </div>
         </div>
@@ -239,12 +240,12 @@
                     <i class="fas fa-image me-2 text-danger"></i> Bilderquiz
                 </button>
             </h2>
-            <div id="collapseTwelve" class="accordion-collapse collapse" aria-labelledby="headingTwelve" data-bs-parent="#createQuizzesAccordion">
+            <div id="collapseTwelve" class="accordion-collapse collapse" aria-labelledby="headingTwelve" data-bs-parent="#createQuizzeAccordion">
                 <div class="accordion-body">
-                    Bilderquizzes werden offline im Ordner <i>images</i> erstellt. Lege dort einen Ordner an, der den Namen der Quizkategorie trägt.
+                    Bilderquizzes werden offline im Ordner <i>images</i> erstellt. Lege dort einen Ordner an, der den Namen des Quiz trägt.
                     <br>In diesem Ordner werden die Bilder für das Quiz abgelegt. Der Dateiname definiert die Lösung. Es werden .jpg, .jpeg und .png unterstützt.
                     <br>Soll mit der Lösung ein Lösungsbild eingeblendet werden, muss dieses den gleichen Dateinamen wie das zugehörige Bild haben, jedoch die Endung <i>_solution</i> besitzen.
-                    <br>Möchtest du ein Beispiel am Anfang des Quizzes einblenden, lege dafür ein Bild im Ordner ab, welches auf <i>_example</i> endet.
+                    <br>Möchtest du ein Beispiel am Anfang des Quizze einblenden, lege dafür ein Bild im Ordner ab, welches auf <i>_example</i> endet.
                 </div>
             </div>
         </div>
@@ -255,12 +256,12 @@
                     <i class="fas fa-music me-2 text-danger"></i> Audioquiz
                 </button>
             </h2>
-            <div id="collapseThirteen" class="accordion-collapse collapse" aria-labelledby="headingThirteen" data-bs-parent="#createQuizzesAccordion">
+            <div id="collapseThirteen" class="accordion-collapse collapse" aria-labelledby="headingThirteen" data-bs-parent="#createQuizzeAccordion">
                 <div class="accordion-body">
-                    Audioquizzes werden offline im Ordner <i>sounds</i> erstellt. Lege dort einen Ordner an, der den Namen der Quizkategorie trägt.
+                    Audioquizzes werden offline im Ordner <i>sounds</i> erstellt. Lege dort einen Ordner an, der den Namen des Quiz trägt.
                     <br>In diesem Ordner werden die Audiodateien für das Quiz abgelegt. Der Dateiname definiert die Lösung. Es werden .mp3 und .wav unterstützt.
                     <br>Soll mit der Lösung eine Lösungs-Audiodatei abgespielt werden, muss diese den gleichen Dateinamen wie die zugehörige Audiodatei haben, jedoch die Endung <i>_solution</i> besitzen.
-                    <br>Möchtest du ein Beispiel am Anfang des Quizzes abspielen, lege dafür eine Audiodatei im Ordner ab, welche auf <i>_example</i> endet.
+                    <br>Möchtest du ein Beispiel am Anfang des Quizze abspielen, lege dafür eine Audiodatei im Ordner ab, welche auf <i>_example</i> endet.
                 </div>
             </div>
         </div>
@@ -271,15 +272,15 @@
                     <i class="fas fa-comment-dots me-2 text-danger"></i> Wer weiß mehr?
                 </button>
             </h2>
-            <div id="collapseFourteen" class="accordion-collapse collapse" aria-labelledby="headingFourteen" data-bs-parent="#createQuizzesAccordion">
+            <div id="collapseFourteen" class="accordion-collapse collapse" aria-labelledby="headingFourteen" data-bs-parent="#createQuizzeAccordion">
                 <div class="accordion-body">
-                    Wer weiß mehr?-Quizzes werden online erstellt. Gehe hierfür auf den +Button neben <i>Wer weiß mehr?</i> und erstelle mithilfe des Formulars ein Wer weiß mehr?-Element.
+                    Wer weiß mehr?-Quizze werden online erstellt. Gehe hierfür auf den +Button neben <i>Wer weiß mehr?</i> und erstelle mithilfe des Formulars ein Wer weiß mehr?-Element.
                     <br>Die Frage definiert die die eindeutig die möglichen Lösungen. Ein gutes Wer weiß mehr?-Element besitzt zwischen 20 und 50 Lösungen.
-                    <br>Wähle die Quizkategorie aus, die du zuvor erstellt hast.
+                    <br>Wähle das Quiz aus, das du zuvor angelegt hast.
                     <br>Füge so viele Formularfelder für Lösungen hinzu, wie du benötigst und trage die Lösungen ein. Zuletzt speicherst du das Wer weiß mehr?-Element ab.
                     <br>Anschließend taucht das Element in der Wer weiß mehr?-Übersicht auf.
                     <br>Markiere, nachdem du alle Elemente erstellt hast, diejenigen, die du im Spiel nutzen möchtest über die Checkboxen am rechten Rand. Anschließend klicke <i>Download</i>.
-                    <br>Es wird eine .zip-Datei heruntergeladen, die du entpacken kannst. Die .json-Datei mit dem Namen deiner Quizkategorie legst du im Ordner <i>who-knows-more</i> ab.
+                    <br>Es wird eine .zip-Datei heruntergeladen, die du entpacken kannst. Die .json-Datei mit dem Namen deines Quiz legst du im Ordner <i>who-knows-more</i> ab.
                 </div>
             </div>
         </div>
@@ -290,15 +291,15 @@
                     <i class="fas fa-arrow-down-wide-short me-2 text-danger"></i> Sortieren
                 </button>
             </h2>
-            <div id="collapseSortCreate" class="accordion-collapse collapse" aria-labelledby="headingSortCreate" data-bs-parent="#createQuizzesAccordion">
+            <div id="collapseSortCreate" class="accordion-collapse collapse" aria-labelledby="headingSortCreate" data-bs-parent="#createQuizzeAccordion">
                 <div class="accordion-body">
-                    Sortieren-Quizzes werden online erstellt. Gehe hierfür auf den +Button neben <i>Sortieren</i> und erstelle mithilfe des Formulars eine Sortieren-Runde.
+                    Sortieren-Quizze werden online erstellt. Gehe hierfür auf den +Button neben <i>Sortieren</i> und erstelle mithilfe des Formulars eine Sortieren-Runde.
                     <br>Das Kriterium beschreibt, wonach sortiert wird (z. B. <i>Einwohnerzahl</i>). Die Beschriftungen oben und unten zeigen den Spielern, welche Richtung was bedeutet (z. B. <i>mehr Einwohner</i> / <i>weniger Einwohner</i>). Standardmäßig steht der größte Wert oben.
                     <br>Das Referenzelement liegt zu Beginn der Runde bereits in der Liste. Trage anschließend die Elemente mit ihren Werten ein, die die Spieler einsortieren sollen. Eine gute Runde hat etwa 10 bis 20 Elemente.
                     <br>Die Werte werden erst am Ende der Runde aufgedeckt, ergänzt um die Einheit. Ein Anzeigetext ersetzt bei der Auflösung den Wert (z. B. <i>etwa 670.000</i>).
-                    <br>Wähle die Quizkategorie aus, die du zuvor erstellt hast, und speichere die Runde. Anschließend taucht sie in der Sortieren-Übersicht auf.
+                    <br>Wähle das Quiz aus, das du zuvor angelegt hast, und speichere die Runde. Anschließend taucht sie in der Sortieren-Übersicht auf.
                     <br>Markiere die Runden, die du im Spiel nutzen möchtest, über die Checkboxen am rechten Rand und klicke <i>Download</i>.
-                    <br>Es wird eine .zip-Datei heruntergeladen, die du entpacken kannst. Die .json-Datei mit dem Namen deiner Quizkategorie legst du im Ordner <i>sort</i> ab.
+                    <br>Es wird eine .zip-Datei heruntergeladen, die du entpacken kannst. Die .json-Datei mit dem Namen deines Quiz legst du im Ordner <i>sort</i> ab.
                 </div>
             </div>
         </div>
@@ -309,15 +310,15 @@
                     <i class="fas fa-list me-2 text-danger"></i> 10 Hinweise
                 </button>
             </h2>
-            <div id="collapseFiveteen" class="accordion-collapse collapse" aria-labelledby="headingFiveteen" data-bs-parent="#createQuizzesAccordion">
+            <div id="collapseFiveteen" class="accordion-collapse collapse" aria-labelledby="headingFiveteen" data-bs-parent="#createQuizzeAccordion">
                 <div class="accordion-body">
-                    10 Hinweise-Quizzes werden online erstellt. Gehe hierfür auf den +Button neben <i>Hinweise</i> und erstelle mithilfe des Formulars ein 10 Hinweise-Element.
+                    10 Hinweise-Quizze werden online erstellt. Gehe hierfür auf den +Button neben <i>Hinweise</i> und erstelle mithilfe des Formulars ein 10 Hinweise-Element.
                     <br>Die Lösung definiert die richtige Antwort.
-                    <br>Wähle die Quizkategorie aus, die du zuvor erstellt hast.
+                    <br>Wähle das Quiz aus, das du zuvor angelegt hast.
                     <br>Es werden exakt 10 Hinweise benötigt. Hinweis 1 wird im Spiel als erster Hinweis eingeblendet, Hinweis 10 als letzter.
                     <br>Nach dem Speichern taucht das Element in der 10 Hinweise-Übersicht auf.
                     <br>Markiere, nachdem du alle Elemente erstellt hast, diejenigen, die du im Spiel nutzen möchtest über die Checkboxen am rechten Rand. Anschließend klicke <i>Download</i>.
-                    <br>Es wird eine .zip-Datei heruntergeladen, die du entpacken kannst. Die .json-Datei mit dem Namen deiner Quizkategorie legst du im Ordner <i>hints</i> ab.
+                    <br>Es wird eine .zip-Datei heruntergeladen, die du entpacken kannst. Die .json-Datei mit dem Namen deines Quiz legst du im Ordner <i>hints</i> ab.
                 </div>
             </div>
         </div>
@@ -328,15 +329,15 @@
                     <i class="fas fa-question me-2 text-danger"></i> Multiple Choice
                 </button>
             </h2>
-            <div id="collapseSixteen" class="accordion-collapse collapse" aria-labelledby="headingSixteen" data-bs-parent="#createQuizzesAccordion">
+            <div id="collapseSixteen" class="accordion-collapse collapse" aria-labelledby="headingSixteen" data-bs-parent="#createQuizzeAccordion">
                 <div class="accordion-body">
-                    Multiple Choice-Quizzes werden online erstellt. Gehe hierfür auf den +Button neben <i>Multiple Choice</i> und erstelle mithilfe des Formulars ein Multiple Choice-Element.
+                    Multiple Choice-Quizze werden online erstellt. Gehe hierfür auf den +Button neben <i>Multiple Choice</i> und erstelle mithilfe des Formulars ein Multiple Choice-Element.
                     <br>Die Frage definiert die Fragestellung und die Lösung definiert die richtige Antwort.
-                    <br>Wähle die Quizkategorie aus, die du zuvor erstellt hast.
+                    <br>Wähle das Quiz aus, das du zuvor angelegt hast.
                     <br>Es werden zusätzlich drei (falsche) Antwortmöglichkeiten (Option 1 bis 3) benötigt.
                     <br>Nach dem Speichern taucht das Element in der Multiple Choice-Übersicht auf.
                     <br>Markiere, nachdem du alle Elemente erstellt hast, diejenigen, die du im Spiel nutzen möchtest über die Checkboxen am rechten Rand. Anschließend klicke <i>Download</i>.
-                    <br>Es wird eine .zip-Datei heruntergeladen, die du entpacken kannst. Die .json-Datei mit dem Namen deiner Quizkategorie legst du im Ordner <i>questions</i> ab.
+                    <br>Es wird eine .zip-Datei heruntergeladen, die du entpacken kannst. Die .json-Datei mit dem Namen deines Quiz legst du im Ordner <i>questions</i> ab.
                 </div>
             </div>
         </div>

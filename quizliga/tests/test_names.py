@@ -33,7 +33,7 @@ class DisplayNameTests(QuizFixtures, TestCase):
         names.set_display_name(self.anna, "Quiz Queen")
         result = self.quiz([(9, ["anna"]), (5, ["ben"])])
         self.client.force_login(self.users["ben"])
-        response = self.client.get(reverse("gameFiles:quiz-result-detail", args=[result.pk]))
+        response = self.client.get(reverse("quizliga:result", args=[result.pk]))
         self.assertContains(response, 'title="@anna">Quiz Queen</span>')
         self.assertEqual(portraits([self.anna])[self.anna.pk]["name"], "Quiz Queen")
         profile = self.client.get(reverse("quizliga:profile", args=[self.anna.pk]))

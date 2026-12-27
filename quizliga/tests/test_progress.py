@@ -180,7 +180,7 @@ class PageTests(QuizFixtures, TestCase):
         self.assertContains(self.client.get(url), "Rote Laterne")
         self.client.force_login(self.users["anna"])
         self.assertNotContains(self.client.get(url), "Rote Laterne")
-        detail = reverse("gameFiles:quiz-result-detail", args=[self.result.pk])
+        detail = reverse("quizliga:result", args=[self.result.pk])
         self.assertNotContains(self.client.get(detail), "Rote Laterne")
 
     def test_badge_page_hides_secret_conditions(self):
@@ -192,7 +192,7 @@ class PageTests(QuizFixtures, TestCase):
 
     def test_result_page_shows_gains_and_celebrates_recent_quizzes(self):
         self.client.force_login(self.users["anna"])
-        detail = reverse("gameFiles:quiz-result-detail", args=[self.result.pk])
+        detail = reverse("quizliga:result", args=[self.result.pk])
         response = self.client.get(detail)
         self.assertContains(response, "XP &amp; Badges")
         self.assertFalse(response.context["celebrate"])  # January quiz: too old for confetti
@@ -206,5 +206,5 @@ class PageTests(QuizFixtures, TestCase):
 
     def test_leaderboard_shows_levels(self):
         self.client.force_login(self.users["anna"])
-        response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=klassisch")
+        response = self.client.get(reverse("quizliga:leaderboard") + "?tab=klassisch")
         self.assertContains(response, "Lv ")

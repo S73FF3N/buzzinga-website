@@ -313,3 +313,58 @@ form.ql-inline { display: inline; margin: 0; }
   border-bottom: 3px solid var(--org-color, transparent); }
 .org-brand:hover { color: #fff; background: rgba(255, 255, 255, .06); }
 .org-brand img { height: 26px; width: auto; max-width: 80px; object-fit: contain; }
+
+/* =============================================================================
+   The four areas (Spielen · Quizliga · Erstellen · Offline), see docs/UX_UMBAU_PLAN.md
+   ============================================================================= */
+
+/* Tab bar at the bottom on phones; the top bar keeps logo, organisation and account */
+.bz-tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--bq-surface); border-top: 1px solid var(--bq-border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bz-tabbar a { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .45rem 0 .4rem;
+               color: var(--bq-muted); font-size: .72rem; }
+.bz-tabbar a i { font-size: 1.15rem; }
+.bz-tabbar a:hover { text-decoration: none; color: #fff; }
+.bz-tabbar a.active { color: var(--bq-accent); }
+@media (max-width: 767.98px) { body { padding-bottom: 4.25rem; } }
+
+/* Area entry points on the start page: the first (Spielen) is the large one */
+.bz-areas { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 768px) { .bz-areas { grid-template-columns: 2fr 1fr; grid-template-rows: auto auto auto; }
+                            .bz-areas .bz-area-main { grid-row: 1 / span 3; } }
+.bz-area { display: flex; flex-direction: column; gap: .5rem; background: var(--bq-surface);
+           border: 1px solid var(--bq-border); border-radius: var(--bq-radius); padding: 1.25rem; color: var(--bq-text); }
+.bz-area h2 { font-size: 1.2rem; margin: 0; display: flex; align-items: center; gap: .5rem; }
+.bz-area h2 i { color: var(--bq-accent); }
+.bz-area p { color: var(--bq-muted); margin: 0; }
+.bz-area-main h2 { font-size: 1.6rem; }
+.bz-area .bz-area-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; }
+
+/* Quiz cards (catalog, start page, Meine Quizze) */
+.bz-quiz-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+.bz-quiz { display: flex; flex-direction: column; gap: .25rem; background: var(--bq-surface); color: var(--bq-text);
+           border: 1px solid var(--bq-border); border-radius: var(--bq-radius); padding: 1rem; height: 100%; }
+a.bz-quiz:hover { border-color: var(--bq-accent); background: var(--bq-surface-2); text-decoration: none; color: var(--bq-text); }
+.bz-quiz-title { color: #fff; font-weight: 650; font-size: 1.05rem; display: flex; gap: .5rem; align-items: center; }
+.bz-quiz-title i { color: var(--bq-accent); }
+.bz-quiz-title .bz-status { font-weight: 400; white-space: nowrap; }
+/* On phones the start page shows three quizzes, so the other areas stay within reach */
+@media (max-width: 767.98px) { .bz-area-main .bz-quiz-grid > :nth-child(n+4) { display: none; } }
+.bz-quiz-meta { color: var(--bq-muted); font-size: .85rem; }
+.bz-quiz .bz-quiz-actions { margin-top: auto; padding-top: .5rem; display: flex; flex-wrap: wrap; gap: .4rem; }
+.bz-status { font-size: .72rem; padding: .05rem .5rem; border-radius: 999px; border: 1px solid var(--bq-border); color: var(--bq-muted); }
+.bz-status.is-public { border-color: var(--bq-accent); color: var(--bq-accent); }
+
+/* Offline: numbered steps */
+.bz-steps { counter-reset: step; list-style: none; padding: 0; display: grid; gap: .75rem; }
+.bz-steps > li { counter-increment: step; position: relative; padding: 1rem 1rem 1rem 3.5rem; background: var(--bq-surface);
+                 border: 1px solid var(--bq-border); border-radius: var(--bq-radius); }
+.bz-steps > li::before { content: counter(step); position: absolute; left: 1rem; top: 1rem; width: 1.8rem; height: 1.8rem;
+                         border-radius: 50%; background: var(--bq-accent); color: var(--bq-accent-text); font-weight: 700;
+                         display: flex; align-items: center; justify-content: center; }
+.bz-steps h2 { font-size: 1.1rem; margin: 0 0 .35rem; }
+.bz-steps p { color: var(--bq-muted); margin-bottom: .5rem; }

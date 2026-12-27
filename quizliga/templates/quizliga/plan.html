@@ -4,11 +4,11 @@
 {% block title %}Festgelegte Teams{% endblock %}
 
 {% block content %}
-{% quizliga_nav "teams" %}
+{% quizliga_nav "quizabende" %}
 
 <div class="ql-head">
     <h1>Festgelegte Teams</h1>
-    {% if open %}<a class="btn btn-primary" href="{% url 'gameFiles:quiz-result-create' %}?plan={{ plan.pk }}"><i class="fa-solid fa-plus me-1"></i>Ergebnis eintragen</a>{% endif %}
+    {% if open %}<a class="btn btn-primary" href="{% url 'quizliga:result-create' %}?plan={{ plan.pk }}"><i class="fa-solid fa-plus me-1"></i>Ergebnis eintragen</a>{% endif %}
 </div>
 <p class="ql-lead">
     Festgelegt am {{ plan.created_at|date:"d.m.Y H:i" }}.
@@ -17,7 +17,7 @@
 </p>
 
 {% if plan.result %}
-    <div class="alert alert-success">Gespielt – <a href="{% url 'gameFiles:quiz-result-detail' plan.result_id %}">zum Ergebnis</a>{% if plan.status == 'open' %}. Die Tipps werden abgerechnet, sobald es bestätigt ist{% endif %}.</div>
+    <div class="alert alert-success">Gespielt – <a href="{% url 'quizliga:result' plan.result_id %}">zum Ergebnis</a>{% if plan.status == 'open' %}. Die Tipps werden abgerechnet, sobald es bestätigt ist{% endif %}.</div>
 {% elif plan.status == 'cancelled' %}
     <div class="alert alert-secondary">Abgesagt, alle Tipps sind erstattet.</div>
 {% elif plan.status == 'expired' %}

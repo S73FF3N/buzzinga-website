@@ -1,169 +1,109 @@
 {% extends "index.html" %}
 {% load static %}
 
-{% block title %}Buzzinga - Home{% endblock %}
+{% block title %}Buzzinga{% endblock %}
 
 {% block content %}
-<div class="container mt-5">
-    <h1 class="mb-4">Buzzinga Quizzes</h1>
-
-    <div class="row mb-4">
-        <div class="col-12">
-            <h2>Individualisierbare Multiplayer-Quizze.</h2>
-            <p>Erstelle und spiele deine eigenen Quizzes mit Freunden. Folge der Tour und erfahre mehr!</p>
-        </div>
-    </div>
-
-    <!-- Interactive Info Cards Section -->
-    <div class="row mb-4 gx-3 gy-3">
-        <div class="col-12 col-md-4">
-            <div class="info-card text-center p-4" data-target="#multiplayer-info">
-                <i class="fas fa-users fa-3x mb-3"></i>
-                <h4>Multiplayer Game</h4>
-                <p>Ein Quizmaster und bis zu vier Spieler/Teams</p>
-            </div>
-        </div>
-        <div class="col-12 col-md-4">
-            <div class="info-card text-center p-4" data-target="#spielarten-info">
-                <i class="fas fa-gamepad fa-3x mb-3"></i>
-                <h4>Spielarten</h4>
-                <p>Wer weiß mehr? - Bilderquiz - Audioquiz - Multiple Choice Quiz - 10 Hinweise - Sortieren</p>
-            </div>
-        </div>
-        <div class="col-12 col-md-4">
-            <div class="info-card text-center p-4" data-target="#custom-quiz-info">
-                <i class="fas fa-pencil-alt fa-3x mb-3"></i>
-                <h4>Erstelle individuelle Quizzes</h4>
-                <p>Nutze unser Interface, um eigene Quizzes zu erstellen.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tab Content Sections -->
-    <div class="row mb-5">
-        <div class="col-12">
-            <div class="tab-content-area">
-                <div id="multiplayer-info" class="tab-pane">
-                    <p>Veranstalte einen Quizabend mit deinen Freunden. Außer Freunden brauchst du nur <a href="https://de.wikipedia.org/wiki/Buzz!">buzz! Controller</a> und etwas Kreativität.</p>
-                    <p>Bedien dich in der Auswahl an Quizzes oder erstelle deine eigenen.</p>
-                    <p>Hier findest du eine Anleitung!</p>
-                </div>
-                <div id="spielarten-info" class="tab-pane">
-                    <p>Wer ist das? - Wer kennt mehr Hauptstädte Europas oder Marvel Charaktere?</p>
-                    <p>Bilderquiz? - Erkennst du den Promis anhand seiner Augen? Zu welcher Marke gehört dieses Logo?</p>
-                    <p>Audioquiz? - Erkennst du den Song anhand der ersten 3 Sekunden? Oder erkennst du das Tier anhand seiner Geräusches?</p>
-                    <p>Multiple Choice Quiz? - Wer hat das beste Allgemeinwissen? Wer kennt sich besser mit den Olympischen Spielen aus?</p>
-                    <p>10 Hinweise? - Wer erkennt den Interpret anhand seiner Songs? Wer erkennt die Nation anhand seiner Staatsangehörigen?</p>
-                </div>
-                <div id="custom-quiz-info" class="tab-pane">
-                    <p><a href="{% url 'account_signup' %}">Registrier dich</a> und nutze unser Interface, um eigene Quizzes zu erstellen.</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Embedded YouTube Videos -->
-    <div class="row mb-5">
-        <div class="col-md-6">
-            <div class="ratio ratio-16x9">
-                <iframe src="https://www.youtube-nocookie.com/embed/NPbrCPTLv5E" title="Can You Guess These 2000s Songs in 3 Seconds? 🎧 | 2000s Music Quiz Challenge" allowfullscreen></iframe>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="ratio ratio-16x9">
-                <iframe src="https://www.youtube-nocookie.com/embed/gPYp3IoN05o" title="Can you guess all flags of the world in 3 seconds? Country Quiz 2025 Challenge #GuessTheFlag" allowfullscreen></iframe>
-            </div>
-        </div>
-    </div>
-    <div class="row mb-5">
-        <div class="col-md-6">
-            <div class="ratio ratio-16x9">
-                <iframe src="https://www.youtube-nocookie.com/embed/rPP7GwzXGNM" title="Can You Guess These 2000s Songs in 3 Seconds? 🎧 | 2000s Music Quiz Challenge" allowfullscreen></iframe>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="ratio ratio-16x9">
-                <iframe src="https://www.youtube-nocookie.com/embed/coe1cMxLPJU" title="Can you guess all flags of the world in 3 seconds? Country Quiz 2025 Challenge #GuessTheFlag" allowfullscreen></iframe>
-            </div>
-        </div>
-    </div>
-
-    <!-- Neueste Spielkategorien -->
-    <h2 class="mb-3">Neueste Spielkategorien</h2>
-    <div class="row g-4">
-        {% for c in newest_categories %}
-        <div class="col-12 col-md-3">
-            <a href="{% url 'gamefiles:category_detail' game_type=c.game_type.pk id=c.pk %}" class="text-decoration-none text-white">
-                <div class="shape text-center p-3">
-                    <h2>{{ c.name_de }}</h2>
-                    {% if c.logo %}
-                    <i class="fa fa-{{ c.logo }} fa-3x fa-fw"></i>
-                    {% endif %}
-                    <h5>{{ c.game_type }}</h5>
-                    <p>{{ c.amount_files }} Dateien</p>
-                </div>
-            </a>
-        </div>
-        {% endfor %}
-    </div>
-
-    <!-- Letzte Änderungen -->
-    <h2 class="mt-5 mb-3">Letzte Änderungen</h2>
-    <div class="row g-4">
-        {% for d in latest_create_dates %}
-        <div class="col-12 col-md-3">
-            <div class="shape text-center p-3">
-                <h2>{{ d.category_name }}</h2>
-                <p>+ {{ d.amount_elements }} Elemente am {{ d.latest_create_date|date:'d.m.Y' }}</p>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
+{# The four areas in the order of their priority: Spielen (large), Quizliga, Erstellen, Offline (docs/UX_UMBAU_PLAN.md). #}
+<div class="mb-4">
+    <h1 class="mb-1">Buzzinga Quizze</h1>
+    <p class="text-muted mb-0">Quizze spielen, in der Quizliga gegeneinander antreten, eigene Quizze bauen.</p>
 </div>
 
-{% block scripts %}
-<script>
-introJs().setOptions({
-    steps: [
-        { element: document.querySelector('#buzzinga-installer'), title: 'Buzzinga Installer', intro: 'Lade den Buzzinga Installer herunter, um Buzzinga zu installieren!' },
-        { element: document.querySelector('#game-type-list'), title: 'Quizzes herunterladen', intro: 'Lade dir fertige Quizzes herunter, die von anderen Nutzern erstellt wurden. Du kannst sie in Buzzinga nutzen!' },
-        { element: document.querySelector('#account-profile'), title: 'Individuelle Quizzes', intro: 'Erstelle hier eigene Quizzes!' },
-        { element: document.querySelector('#solution-form'), title: 'Lösungen', intro: 'Als Spielleiter kannst du hier die Lösungen der Quizzes einsehen.' },
-    ],
-    dontShowAgain: true,
-}).start();
+<div class="bz-areas" id="areas">
+    <section class="bz-area bz-area-main" id="area-play" aria-labelledby="area-play-title">
+        <h2 id="area-play-title"><i class="fa-solid fa-play" aria-hidden="true"></i>Spielen</h2>
+        <p>Such dir ein Quiz aus: Bilder, Fragen, Wer weiß mehr?, Sortieren und mehr. Online spielen im Browser kommt bald; bis dahin kannst du jedes Quiz für das Offline-Spiel herunterladen.</p>
+        {% if newest_quizzes %}
+        <h3 class="h6 text-muted mt-2 mb-0">Neue Quizze</h3>
+        <div class="bz-quiz-grid">
+            {% for c in newest_quizzes %}
+            <a class="bz-quiz" href="{% url 'play:quiz' c.pk %}">
+                <span class="bz-quiz-title">{% if c.logo %}<i class="fa fa-{{ c.logo }}" aria-hidden="true"></i>{% endif %}{{ c.name_de }}</span>
+                <span class="bz-quiz-meta">{{ c.game_type }} · {{ c.file_count }} Frage{{ c.file_count|pluralize:"n" }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="bz-area-actions">
+            <a class="btn btn-primary" href="{% url 'play:catalog' %}">Alle Quizze ansehen</a>
+            {% for gt in game_types %}
+            <a class="btn btn-outline-light btn-sm align-self-center" href="{% url 'play:catalog' %}?spielart={{ gt.pk }}">{% if gt.logo %}<i class="fa fa-{{ gt.logo }} me-1" aria-hidden="true"></i>{% endif %}{{ gt.name_de }}</a>
+            {% endfor %}
+        </div>
+    </section>
 
-document.addEventListener('DOMContentLoaded', function () {
-    const cards = document.querySelectorAll('.info-card');
-    const panes = document.querySelectorAll('.tab-pane');
+    <section class="bz-area" id="area-quizliga" aria-labelledby="area-quizliga-title">
+        <h2 id="area-quizliga-title"><i class="fa-solid fa-trophy" aria-hidden="true"></i>Quizliga</h2>
+        {% if quizliga_member %}
+            <p>Quizabende planen, Ergebnisse eintragen, Rangliste und Saisons deiner Organisation.</p>
+            <div class="bz-area-actions">
+                <a class="btn btn-primary btn-sm" href="{% url 'quizliga:overview' %}">Zur Quizliga</a>
+                <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:result-create' %}">Ergebnis eintragen</a>
+            </div>
+        {% else %}
+            <p>Die Liga für Firmen, Vereine und Freundeskreise: Quizabende planen, Ergebnisse eintragen, Ranglisten und Saisons.</p>
+            <div class="bz-area-actions">
+                <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:overview' %}">So funktioniert's</a>
+                {% if may_create_org %}<a class="btn btn-outline-light btn-sm" href="{% url 'organization-new' %}">Organisation anlegen</a>{% endif %}
+            </div>
+        {% endif %}
+    </section>
 
-    cards.forEach(card => {
-        card.addEventListener('click', function () {
-            // Remove active from all cards
-            cards.forEach(c => c.classList.remove('active'));
-            // Hide all panes
-            panes.forEach(p => {
-                p.classList.remove('show');
-                p.style.display = 'none';
-            });
+    <section class="bz-area" id="area-create" aria-labelledby="area-create-title">
+        <h2 id="area-create-title"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>Erstellen</h2>
+        {% if user.is_authenticated %}
+            <p>Bau eigene Quizze aus Bildern, Sounds, Fragen, Hinweisen, Listen oder Sortieraufgaben.</p>
+            {% if my_latest %}
+            <ul class="list-unstyled small mb-0">
+                {% for c in my_latest %}<li><a href="{% url 'gamefiles:category-edit' c.pk %}">{{ c.name_de }}</a> <span class="text-muted">· {{ c.private|yesno:"Entwurf,veröffentlicht" }}</span></li>{% endfor %}
+            </ul>
+            {% endif %}
+            <div class="bz-area-actions">
+                <a class="btn btn-outline-light btn-sm" href="{% url 'create:my-quizzes' %}">Meine Quizze</a>
+                <a class="btn btn-outline-light btn-sm" href="{% url 'gamefiles:category-create' %}"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Neues Quiz</a>
+            </div>
+        {% else %}
+            <p>Bau eigene Quizze aus Bildern, Sounds, Fragen, Hinweisen, Listen oder Sortieraufgaben. Dafür brauchst du ein kostenloses Konto.</p>
+            <div class="bz-area-actions">
+                <a class="btn btn-outline-light btn-sm" href="{% url 'create:my-quizzes' %}">Mehr erfahren</a>
+                <a class="btn btn-outline-light btn-sm" href="{% url 'account_signup' %}">Registrieren</a>
+            </div>
+        {% endif %}
+    </section>
 
-            // Activate clicked card
-            card.classList.add('active');
+    <section class="bz-area" id="area-offline" aria-labelledby="area-offline-title">
+        <h2 id="area-offline-title"><i class="fa-solid fa-gamepad" aria-hidden="true"></i>Offline</h2>
+        <p>Quizabend mit Buzzern? Das Windows-Spiel für einen Quizmaster und bis zu vier Spieler oder Teams.</p>
+        <div class="bz-area-actions">
+            <a class="btn btn-outline-light btn-sm" href="{% url 'offline:home' %}">Anleitung und Download</a>
+        </div>
+    </section>
+</div>
 
-            const target = document.querySelector(card.dataset.target);
-            if (target) {
-                target.style.display = 'block';
-                void target.offsetWidth; // reflow for animation
-                target.classList.add('show');
-            }
-        });
-    });
-
-    // Activate first tab by default
-    if (cards[0]) {
-        cards[0].click();
-    }
-});
-</script>
-{% endblock %}
+<section class="mt-5" aria-labelledby="videos-title">
+    <h2 class="h5" id="videos-title">Quizze auf YouTube</h2>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="ratio ratio-16x9">
+                <iframe src="https://www.youtube-nocookie.com/embed/NPbrCPTLv5E" title="Can You Guess These 2000s Songs in 3 Seconds? 🎧 | 2000s Music Quiz Challenge" loading="lazy" allowfullscreen></iframe>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="ratio ratio-16x9">
+                <iframe src="https://www.youtube-nocookie.com/embed/gPYp3IoN05o" title="Can you guess all flags of the world in 3 seconds? Country Quiz 2025 Challenge #GuessTheFlag" loading="lazy" allowfullscreen></iframe>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="ratio ratio-16x9">
+                <iframe src="https://www.youtube-nocookie.com/embed/rPP7GwzXGNM" title="Can You Guess These 2000s Songs in 3 Seconds? 🎧 | 2000s Music Quiz Challenge" loading="lazy" allowfullscreen></iframe>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="ratio ratio-16x9">
+                <iframe src="https://www.youtube-nocookie.com/embed/coe1cMxLPJU" title="Can you guess all flags of the world in 3 seconds? Country Quiz 2025 Challenge #GuessTheFlag" loading="lazy" allowfullscreen></iframe>
+            </div>
+        </div>
+    </div>
+</section>
 {% endblock %}

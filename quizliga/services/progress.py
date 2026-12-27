@@ -275,7 +275,7 @@ class Replay:
             p.best_category_plays = max(p.best_category_plays, self.category_plays[result.category_ref_id])
             if owner not in entries:
                 owner_entry = self.entry(owner, "content", result.pk, day)
-            self.earn(entries.get(owner) or owner_entry, "Deine Kategorie wurde gespielt", g.COINS_CATEGORY_PLAYED)
+            self.earn(entries.get(owner) or owner_entry, "Dein Quiz wurde gespielt", g.COINS_CATEGORY_PLAYED)
 
         for e in entries.values():
             self.close(e)

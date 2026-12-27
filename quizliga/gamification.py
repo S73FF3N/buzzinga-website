@@ -230,9 +230,9 @@ STATIC_BADGES = [
           "community", icon="fa-solid fa-box-archive", counter="elements", target=25),
     Badge("collector_100", "Archivar", "100 öffentliche Elemente beigesteuert.", "community",
           icon="fa-solid fa-building-columns", rarity="rare", counter="elements", target=100),
-    Badge("founder", "Kategoriegründer", "Eine eigene öffentliche Kategorie angelegt.", "community",
+    Badge("founder", "Quizgründer", "Ein eigenes Quiz veröffentlicht.", "community",
           icon="fa-solid fa-folder-plus", counter="categories", target=1),
-    Badge("played_5", "Gespielt!", "Eine deiner Kategorien wurde in 5 Quizzen gespielt.", "community",
+    Badge("played_5", "Gespielt!", "Eines deiner Quizze wurde an 5 Quizabenden gespielt.", "community",
           icon="fa-solid fa-gamepad", rarity="rare", counter="best_category_plays", target=5),
 
     # Saisons

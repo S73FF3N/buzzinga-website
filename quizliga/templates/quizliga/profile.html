@@ -95,7 +95,7 @@
                     <li class="list-group-item px-0 d-flex justify-content-between gap-3">
                         <span>
                             <span class="text-muted small me-1">{{ row.entry.earned_on|date:"d.m." }}</span>
-                            {% if row.entry.result %}<a href="{% url 'gameFiles:quiz-result-detail' row.entry.result_id %}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}
+                            {% if row.entry.result %}<a href="{% url 'quizliga:result' row.entry.result_id %}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}
                             {% if row.badge_names %}<div class="small text-muted"><i class="fa-solid fa-award text-warning me-1"></i>{{ row.badge_names|join:", " }}</div>{% endif %}
                         </span>
                         <span class="text-nowrap small">

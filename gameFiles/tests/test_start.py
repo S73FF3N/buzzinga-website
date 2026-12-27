@@ -39,8 +39,13 @@ class StartPageTests(TestCase):
 
     def test_buzzinga_lives_under_buzzinga(self):
         self.assertEqual(reverse("home"), "/buzzinga/")
-        self.assertTrue(reverse("gameFiles:leaderboard").startswith("/buzzinga/spiele/"))
-        self.assertTrue(reverse("quizliga:results").startswith("/buzzinga/quizliga/"))
+        self.assertEqual(reverse("play:catalog"), "/buzzinga/spielen/")
+        self.assertEqual(reverse("quizliga:overview"), "/buzzinga/quizliga/")
+        self.assertEqual(reverse("quizliga:leaderboard"), "/buzzinga/quizliga/rangliste/")
+        self.assertEqual(reverse("create:my-quizzes"), "/buzzinga/erstellen/")
+        self.assertEqual(reverse("offline:home"), "/buzzinga/offline/")
+        # The Windows game knows these addresses: they stay.
+        self.assertEqual(reverse("gameFiles:quiz_results_api"), "/buzzinga/spiele/api/quiz-results/")
         page = self.client.get(reverse("home"))
         self.assertContains(page, 'id="all-apps"')  # back to the app selection
 
@@ -48,8 +53,12 @@ class StartPageTests(TestCase):
         response = self.client.get("/gameFiles/leaderboard/?tab=rating")
         self.assertEqual(response.status_code, 308)
         self.assertEqual(response["Location"], "/buzzinga/spiele/leaderboard/?tab=rating")
+        response = self.client.get(response["Location"])  # and on into the Quizliga
+        self.assertEqual(response.status_code, 308)
+        self.assertEqual(response["Location"], "/buzzinga/quizliga/rangliste/?tab=rating")
         self.assertEqual(self.client.get("/gameFiles/")["Location"], "/buzzinga/spiele/")
         self.assertEqual(self.client.get("/quizliga/quizze/")["Location"], "/buzzinga/quizliga/quizze/")
+        self.assertEqual(self.client.get("/buzzinga/quizliga/quizze/")["Location"], "/buzzinga/quizliga/quizabende/")
         self.assertEqual(self.client.post("/gameFiles/api/quiz-results/").status_code, 308)
 
     def test_login_leads_to_the_start_page(self):
@@ -64,7 +73,7 @@ class StartPageTests(TestCase):
             page = self.client.get(url).content.decode()
             self.assertIn('class="org-header"', page, url)
             self.assertNotIn("buzzing-logo.png", page, url)
-            self.assertNotIn('id="game-type-list"', page, url)
+            self.assertNotIn('id="area-nav"', page, url)
             self.assertIn(reverse("account_logout"), page, url)  # sign-out found without a setting
             self.assertIn(reverse("privacy"), page, url)
         page = self.client.get(reverse("home")).content.decode()

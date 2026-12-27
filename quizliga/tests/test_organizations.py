@@ -102,15 +102,15 @@ class PageTests(OrgFixtures, TestCase):
 
     def test_foreign_objects_are_404(self):
         self.login("ilka")
-        self.assertEqual(self.client.get(reverse("gameFiles:quiz-result-detail", args=[self.noxt_result.pk]))
+        self.assertEqual(self.client.get(reverse("quizliga:result", args=[self.noxt_result.pk]))
                          .status_code, 404)
         self.assertEqual(self.client.get(reverse("quizliga:profile", args=[self.users["anna"].pk])).status_code, 404)
-        self.assertEqual(self.client.get(reverse("gameFiles:quiz-result-detail", args=[self.family_result.pk]))
+        self.assertEqual(self.client.get(reverse("quizliga:result", args=[self.family_result.pk]))
                          .status_code, 200)
 
     def test_lists_show_only_the_own_organisation(self):
         self.login("ilka")
-        for url in [reverse("gameFiles:leaderboard") + "?tab=klassisch", reverse("gameFiles:leaderboard"),
+        for url in [reverse("quizliga:leaderboard") + "?tab=klassisch", reverse("quizliga:leaderboard"),
                     reverse("quizliga:results")]:
             content = self.client.get(url).content.decode()
             self.assertIn("ilka", content, url)
@@ -120,9 +120,9 @@ class PageTests(OrgFixtures, TestCase):
 
     def test_switching_organisation(self):
         self.login("steffen", self.family)
-        self.assertContains(self.client.get(reverse("gameFiles:leaderboard") + "?tab=klassisch"), "ilka")
+        self.assertContains(self.client.get(reverse("quizliga:leaderboard") + "?tab=klassisch"), "ilka")
         self.login("steffen", self.org)
-        response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=klassisch")
+        response = self.client.get(reverse("quizliga:leaderboard") + "?tab=klassisch")
         self.assertContains(response, "anna")
         self.assertNotContains(response, "ilka")
 
@@ -134,10 +134,10 @@ class PageTests(OrgFixtures, TestCase):
 
     def test_result_form_offers_only_the_own_organisation(self):
         self.login("ilka")
-        response = self.client.get(reverse("gameFiles:quiz-result-create"))
+        response = self.client.get(reverse("quizliga:result-create"))
         form = response.context["form"]
         self.assertEqual(list(form.fields["competition"].queryset), [self.family_group])
-        response = self.client.post(reverse("gameFiles:quiz-result-create"), {
+        response = self.client.post(reverse("quizliga:result-create"), {
             "game_type": self.game_type.pk, "category_ref": self.category.pk, "competition": self.group.pk,
             "quiz_date": "2026-01-05", "quizmaster": self.users["anna"].pk,
             "teams-TOTAL_FORMS": "2", "teams-INITIAL_FORMS": "0", "teams-MIN_NUM_FORMS": "0",
@@ -152,7 +152,7 @@ class PageTests(OrgFixtures, TestCase):
     def test_no_organisation_or_no_app(self):
         loner = User.objects.create_user("loner", password="pw")
         self.client.force_login(loner)
-        response = self.client.get(reverse("gameFiles:leaderboard"))
+        response = self.client.get(reverse("quizliga:leaderboard"))
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, "zu keiner", status_code=403)
         OrgApp.objects.filter(organization=self.family).update(enabled=False)
@@ -160,22 +160,33 @@ class PageTests(OrgFixtures, TestCase):
         self.assertEqual(self.client.get(reverse("quizliga:results")).status_code, 403)
 
     def test_anonymous(self):
-        response = self.client.get(reverse("gameFiles:leaderboard"))
+        response = self.client.get(reverse("quizliga:leaderboard"))
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.client.get(reverse("gameFiles:quiz_results_api")).status_code, 401)
 
     def test_menu_entry_only_with_buzzinga(self):
+        """The area Quizliga is always in the menu; the own profile and entering results only with Buzzinga."""
         self.login("ilka")
-        self.assertContains(self.client.get(reverse("home")), reverse("gameFiles:leaderboard"))
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, 'id="nav-quizliga"')
+        self.assertContains(page, reverse("quizliga:me"))
+        self.assertContains(page, reverse("quizliga:result-create"))
+        self.assertContains(self.client.get(reverse("quizliga:overview")), 'id="result-create"')
         OrgApp.objects.filter(organization=self.family).update(enabled=False)
-        self.assertNotContains(self.client.get(reverse("home")), reverse("gameFiles:leaderboard"))
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, 'id="nav-quizliga"')
+        self.assertNotContains(page, reverse("quizliga:me"))
+        self.assertNotContains(page, reverse("quizliga:result-create"))
+        overview = self.client.get(reverse("quizliga:overview"))
+        self.assertContains(overview, 'id="quizliga-intro"')
+        self.assertContains(overview, "nicht freigeschaltet")
 
     def test_org_admin_is_referee_only_in_own_organisation(self):
         pending = self.family_quiz([(9, ["ilka"]), (4, ["steffen"])], day=3)
         pending.status = QuizGameResult.PENDING
         pending.save()
         self.client.force_login(self.admin)  # admin of noxt!, not a family member
-        self.assertEqual(self.client.post(reverse("gameFiles:quiz-result-confirm", args=[pending.pk])).status_code,
+        self.assertEqual(self.client.post(reverse("quizliga:result-confirm", args=[pending.pk])).status_code,
                          404)  # not even visible
         pending.refresh_from_db()
         self.assertEqual(pending.status, QuizGameResult.PENDING)
@@ -183,7 +194,7 @@ class PageTests(OrgFixtures, TestCase):
         pending.quizmaster = self.users["steffen"]
         pending.save()
         self.login("gregor")
-        self.client.post(reverse("gameFiles:quiz-result-confirm", args=[pending.pk]))
+        self.client.post(reverse("quizliga:result-confirm", args=[pending.pk]))
         pending.refresh_from_db()
         self.assertEqual(pending.status, QuizGameResult.CONFIRMED)
 

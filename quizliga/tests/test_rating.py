@@ -106,7 +106,7 @@ class RecomputeTests(QuizFixtures, TestCase):
         connection.run_on_commit.clear()
         self.client.force_login(self.qm)
         with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(reverse("gameFiles:quiz-result-confirm", args=[result.pk]))
+            self.client.post(reverse("quizliga:result-confirm", args=[result.pk]))
         self.assertEqual(RatingSnapshot.objects.filter(result=result).count(), 2)
 
     def test_standings_put_provisional_players_last(self):
@@ -123,17 +123,17 @@ class RecomputeTests(QuizFixtures, TestCase):
         self.quiz([(9, ["anna"]), (4, ["ben"])])
         rating.recompute_ratings()
         self.client.force_login(self.users["carla"])
-        response = self.client.get(reverse("gameFiles:leaderboard"))
+        response = self.client.get(reverse("quizliga:leaderboard"))
         self.assertEqual(response.context["tab"], "rating")
         self.assertContains(response, "vorläufig")
-        response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=klassisch")
+        response = self.client.get(reverse("quizliga:leaderboard") + "?tab=klassisch")
         self.assertEqual(response.context["tab"], "klassisch")
 
     def test_detail_page_shows_rating_change(self):
         result = self.quiz([(9, ["anna"]), (4, ["ben"])])
         rating.recompute_ratings()
         self.client.force_login(self.users["anna"])
-        response = self.client.get(reverse("gameFiles:quiz-result-detail", args=[result.pk]))
+        response = self.client.get(reverse("quizliga:result", args=[result.pk]))
         self.assertContains(response, "Siegchance")
         self.assertContains(response, "So funktioniert das Rating")
 
@@ -147,6 +147,6 @@ class NoRatingBeforeStartTests(QuizFixtures, TestCase):
         result = self.quiz([(9, ["anna"]), (4, ["ben"])])  # 2026, before the default start
         self.assertEqual(rating.recompute_ratings(), 0)
         self.client.force_login(self.users["anna"])
-        response = self.client.get(reverse("gameFiles:quiz-result-detail", args=[result.pk]))
+        response = self.client.get(reverse("quizliga:result", args=[result.pk]))
         self.assertContains(response, "zählt nicht fürs Rating")
-        self.assertEqual(self.client.get(reverse("gameFiles:leaderboard")).context["tab"], "klassisch")
+        self.assertEqual(self.client.get(reverse("quizliga:leaderboard")).context["tab"], "klassisch")

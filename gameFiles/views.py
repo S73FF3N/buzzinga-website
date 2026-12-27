@@ -1,7 +1,7 @@
 import datetime
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import JsonResponse, HttpResponse, HttpResponseRedirect
-from django.views.generic import ListView, FormView, CreateView, UpdateView, DeleteView
+from django.http import Http404, JsonResponse, HttpResponse, HttpResponseRedirect
+from django.views.generic import FormView, CreateView, UpdateView, DeleteView
 from django.conf import settings
 from django.urls import reverse
 from django.contrib.auth.models import User
@@ -49,82 +49,74 @@ logger = logging.getLogger(__name__)
 LEADERBOARD_TABS = ('rating', 'klassisch', 'quizmaster')
 
 
+ELEMENT_MODELS = (Image, Sound, Question, Hints, WhoKnowsMore, Sort)
+
+# Spielart → name of the element model in the URL names (``<key>-create`` …) and in the editors.
+ELEMENT_KEYS = {1: "image", 2: "sound", 3: "hint", 4: "question", 5: "whoknowsmore", SORT_GAME_TYPE_ID: "sort"}
+
+
+def with_element_count(queryset, public_only=True, name="file_count"):
+    """``queryset`` of categories annotated with the number of their elements (questions)."""
+    def count(model):
+        elements = model.objects.filter(category=OuterRef('pk'))
+        if public_only:
+            elements = elements.filter(private_new=False)
+        return Coalesce(Subquery(elements.values('category').annotate(count=Count('id')).values('count'),
+                                 output_field=IntegerField()), Value(0))
+
+    total = count(ELEMENT_MODELS[0])
+    for model in ELEMENT_MODELS[1:]:
+        total = total + count(model)
+    return queryset.annotate(**{name: total})
+
+
+def public_quizzes():
+    """Published quizzes with at least one published question, newest first."""
+    return (with_element_count(Category.objects.filter(private=False, game_type__available=True))
+            .filter(file_count__gt=0).select_related('game_type').order_by('-created_on'))
+
+
 def home(request):
-    # Subqueries to count related objects for each child model
-    image_count = Image.objects.filter(
-        category=OuterRef('pk'), private_new=False
-    ).values('category').annotate(count=Count('id')).values('count')
+    """Start page of Buzzinga: the four areas, in the order of their priority."""
+    from quizliga.access import quiz_org
+    from buzzinga_website.new_organization import may_create
 
-    sound_count = Sound.objects.filter(
-        category=OuterRef('pk'), private_new=False
-    ).values('category').annotate(count=Count('id')).values('count')
-
-    question_count = Question.objects.filter(
-        category=OuterRef('pk'), private_new=False
-    ).values('category').annotate(count=Count('id')).values('count')
-
-    hint_count = Hints.objects.filter(
-        category=OuterRef('pk'), private_new=False
-    ).values('category').annotate(count=Count('id')).values('count')
-
-    whoknowsmore_count = WhoKnowsMore.objects.filter(
-        category=OuterRef('pk'), private_new=False
-    ).values('category').annotate(count=Count('id')).values('count')
-
-    sort_count = Sort.objects.filter(
-        category=OuterRef('pk'), private_new=False
-    ).values('category').annotate(count=Count('id')).values('count')
-
-    # Aggregate all subqueries
-    newest_categories = Category.objects.filter(private=False).annotate(
-        file_count=Coalesce(Subquery(image_count, output_field=IntegerField()), Value(0)) +
-                   Coalesce(Subquery(sound_count, output_field=IntegerField()), Value(0)) +
-                   Coalesce(Subquery(question_count, output_field=IntegerField()), Value(0)) +
-                   Coalesce(Subquery(hint_count, output_field=IntegerField()), Value(0)) +
-                   Coalesce(Subquery(whoknowsmore_count, output_field=IntegerField()), Value(0)) +
-                   Coalesce(Subquery(sort_count, output_field=IntegerField()), Value(0))
-    ).filter(file_count__gt=0).order_by('-created_on')[:4]
-    latest_create_dates = sorted(
-        [c.latest_elements() for c in newest_categories],
-        key=lambda x: x['latest_create_date'], reverse=True
-    )[:4]
-    
+    newest = list(public_quizzes()[:6])
+    member = request.user.is_authenticated and quiz_org(request) is not None
+    drafts = (Category.objects.filter(created_by=request.user).order_by('-created_on')[:3]
+              if request.user.is_authenticated else [])
     return render(request, 'home.html', {
-        'newest_categories': newest_categories,
-        'latest_create_dates': latest_create_dates
+        'newest_quizzes': newest,
+        'game_types': GameType.objects.filter(available=True),
+        'quizliga_member': member,
+        'may_create_org': request.user.is_authenticated and may_create(request.user),
+        'my_latest': drafts,
     })
 
 
-class GameTypeView(ListView):
-    queryset = GameType.objects.all()
-    template_name = "game_type_list.html"
-
-    def get_queryset(self):
-        self.qs = super().get_queryset().filter(available=True)
-        return self.qs
-
-    def get_context_data(self):
-        context = super().get_context_data()
-        context['game_types'] = self.qs
-        return context
-
-
-class CategoryView(ListView):
-    queryset = Category.objects.all()
-    template_name = "category_list.html"
-
-    def get_queryset(self):
-        return Category.objects.public_for_game_type(self.kwargs['game_type'])
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['categories'] = self.get_queryset()
-        context['game_type'] = get_object_or_404(GameType, pk=self.kwargs['game_type'])
-        return context
+def catalog(request):
+    """Bereich Spielen: all published quizzes, filtered by Spielart (``?spielart=<id>``)."""
+    game_types = GameType.objects.filter(available=True)
+    quizzes = public_quizzes()
+    selected = None
+    wanted = request.GET.get('spielart', '')
+    if wanted.isdigit():
+        selected = game_types.filter(pk=wanted).first()
+        if selected:
+            quizzes = quizzes.filter(game_type=selected)
+    query = request.GET.get('q', '').strip()
+    if query:
+        quizzes = quizzes.filter(name_de__icontains=query)
+    return render(request, 'catalog.html', {
+        'quizzes': quizzes, 'game_types': game_types, 'selected': selected, 'query': query,
+    })
 
 
-def category_detail(request, game_type, id):
-    category = get_object_or_404(Category, id=id)
+def category_detail(request, pk):
+    """The page of one quiz: what it is, and how to play it (online soon, offline by download)."""
+    category = get_object_or_404(Category.objects.select_related('game_type', 'created_by'), pk=pk)
+    if category.private and category.created_by_id != request.user.pk and not request.user.is_staff:
+        raise Http404
 
     # Mapping game type IDs to download URLs
     download_urls = {
@@ -135,31 +127,59 @@ def category_detail(request, game_type, id):
         5: "gamefiles:whoknowsmore-download",
         SORT_GAME_TYPE_ID: "gamefiles:sort-download",
     }
-    
+
     # Get the correct download URL based on category type
     category_download_url = download_urls.get(category.game_type.id, "gamefiles:whoknowsmore-download")
 
-    category_elements = category.get_related_objects()
-    category_elements = category_elements.filter(private_new=False) if category_elements else []
-    
-    difficulty_count = {}
-    for e in category_elements:
-        difficulty_count[e.difficulty] = difficulty_count.get(e.difficulty, 0) + 1
-
     return render(request, 'category_detail.html', {
-        'game_type': game_type,
         'category': category,
-        'labels': list(difficulty_count.keys()),
-        'data': list(difficulty_count.values()),
         "category_download_url": category_download_url,
         "review_summary": reviews.category_summary(category),
+        "own": category.created_by_id == request.user.pk,
     })
+
+
+def my_quizzes(request):
+    """Bereich Erstellen: the quizzes of the signed-in person; for guests what the area offers."""
+    if not request.user.is_authenticated:
+        return render(request, 'my_quizzes.html', {'game_types': GameType.objects.filter(available=True)})
+    categories = with_element_count(
+        with_element_count(Category.objects.filter(created_by=request.user), public_only=False, name='total'),
+    ).select_related('game_type').order_by('-created_on')
+    quizzes = [{
+        'category': c,
+        'add_url': reverse(f"gamefiles:{ELEMENT_KEYS[c.game_type_id]}-create") + f"?category={c.pk}"
+        if c.game_type_id in ELEMENT_KEYS else None,
+        'reviews': reviews.category_summary(c),
+    } for c in categories]
+    return render(request, 'my_quizzes.html', {
+        'quizzes': quizzes,
+        'drafts': sum(1 for q in quizzes if q['category'].private),
+        'published': sum(1 for q in quizzes if not q['category'].private),
+        'may_publish': request.user.has_perm('gameFiles.can_change_private'),
+    })
+
+
+def offline_home(request):
+    """Bereich Offline: the Windows game for quiz nights with buzzers, all in one place."""
+    return render(request, 'offline_home.html', {'game_types': GameType.objects.filter(available=True)})
 
 
 class SuccessUrlMixin:
     def get_success_url(self):
-        return reverse('accounts:profile', kwargs={'per_page': 10})
+        return reverse('create:my-quizzes')
     
+
+class CategoryInitialMixin:
+    """``?category=<id>`` preselects one of the person's own quizzes (link "Frage hinzufügen")."""
+
+    def get_initial(self):
+        initial = super().get_initial()
+        wanted = self.request.GET.get('category', '')
+        if wanted.isdigit() and Category.objects.filter(pk=wanted, created_by=self.request.user).exists():
+            initial['category'] = int(wanted)
+        return initial
+
 
 class CategoryCreateView(LoginRequiredMixin, SuccessUrlMixin, CreateView):
     model = Category
@@ -310,7 +330,7 @@ class SortFormsetMixin(LoginRequiredMixin, SuccessUrlMixin):
         return self.render_to_response(self.get_context_data(form=form, formset=formset))
 
 
-class SortCreateView(SortFormsetMixin, CreateView):
+class SortCreateView(CategoryInitialMixin, SortFormsetMixin, CreateView):
     formset_class = SortElementFormSet
 
     def form_valid(self, form):
@@ -362,10 +382,8 @@ class SortDeleteView(BaseDeleteView, LoginRequiredMixin):
     model = Sort
 
 
-class ParentCreateView(SuccessUrlMixin, CreateView):
-    def get_success_url(self):
-        return reverse('accounts:profile', kwargs={'per_page': 10})
-    
+class ParentCreateView(CategoryInitialMixin, SuccessUrlMixin, CreateView):
+
     def form_valid(self, form):
         form.instance.created_by = self.request.user
         self.object = form.save()
@@ -492,7 +510,7 @@ class BaseDownloadView(LoginRequiredMixin, FormView):
 
     def get_success_url(self):
         category = Category.objects.get(pk=self.kwargs['category_id'])
-        return reverse('gamefiles:category_detail', kwargs={'id': category.id, 'game_type': category.game_type.id})
+        return reverse('play:quiz', args=[category.id])
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -679,7 +697,7 @@ def solution_form_view(request):
         if form.is_valid():
             game_type = form.cleaned_data['game_type'].id
             category_element = form.cleaned_data['category_element'].id
-            return redirect('gamefiles:solution', game_type=game_type, category_element=category_element)
+            return redirect('offline:solution', game_type=game_type, category_element=category_element)
     else:
         form = SolutionForm()
 
@@ -722,7 +740,7 @@ def quiz_results_api(request):
     for result in results:
         data.append({
             'id': result.id,
-            'url': reverse('gameFiles:quiz-result-detail', args=[result.id]),
+            'url': reverse('quizliga:result', args=[result.id]),
             'game_type': result.game_type.name_de,
             'category': result.category_label,
             'quiz_date': result.quiz_date.strftime('%d.%m.%Y'),

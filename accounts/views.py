@@ -29,7 +29,7 @@ TABLE_MAPPING = {
 }
 
 TABLE_NAMES = {
-            "category": "Kategorien",
+            "category": "Quizze",
             #"image": "Bilder",
             #"sound": "Sounds",
             "question": "Fragen",

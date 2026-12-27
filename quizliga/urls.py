@@ -1,11 +1,27 @@
 from django.urls import path
 
+from buzzinga_website.start import moved
+from gameFiles import quiz_views
+from gameFiles import views as game_views
+
 from . import views
 
 app_name = "quizliga"
 
 urlpatterns = [
-    path("quiz/<int:pk>/bewerten/", views.review_quiz, name="review"),
+    path("", views.overview, name="overview"),
+    path("rangliste/", game_views.leaderboard_view, name="leaderboard"),
+    # Quizabende: the results entered, confirmed and reviewed in the organisation
+    path("quizabende/", views.results, name="results"),
+    path("quizabende/neu/", quiz_views.quiz_result_create, name="result-create"),
+    path("quizabende/<int:pk>/", quiz_views.quiz_result_detail, name="result"),
+    path("quizabende/<int:pk>/bearbeiten/", quiz_views.quiz_result_edit, name="result-edit"),
+    path("quizabende/<int:pk>/loeschen/", quiz_views.quiz_result_delete, name="result-delete"),
+    path("quizabende/<int:pk>/bestaetigen/", quiz_views.quiz_result_confirm, name="result-confirm"),
+    path("quizabende/<int:pk>/ablehnen/", quiz_views.quiz_result_reject, name="result-reject"),
+    path("quizabende/<int:pk>/bewerten/", views.review_quiz, name="review"),
+    path("quiz/<int:pk>/bewerten/", moved("quizliga:review")),
+    path("quizze/", moved("quizliga:results")),
     path("rating/", views.rating_help, name="rating-help"),
     path("ich/", views.my_profile, name="me"),
     path("ich/avatar/", views.avatar_edit, name="avatar-edit"),
@@ -21,7 +37,6 @@ urlpatterns = [
     path("plan/neu/", views.plan_create, name="plan-create"),
     path("plan/<int:pk>/", views.plan_detail, name="plan"),
     path("einsaetze/", views.stakes_page, name="stakes"),
-    path("quizze/", views.results, name="results"),
     path("teams/", views.teams, name="teams"),
     path("konto/", views.account, name="account"),
 ]

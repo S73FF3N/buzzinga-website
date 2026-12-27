@@ -23,7 +23,7 @@ class LeadTests(QuizFixtures, TestCase):
     def test_lead_is_referee(self):
         result = self.quiz([(5, ["ben"]), (3, ["carla"])], status=QuizGameResult.PENDING)
         self.client.force_login(self.users["anna"])
-        self.client.post(reverse("gameFiles:quiz-result-confirm", args=[result.pk]))
+        self.client.post(reverse("quizliga:result-confirm", args=[result.pk]))
         result.refresh_from_db()
         self.assertEqual(result.status, QuizGameResult.CONFIRMED)
         self.assertTrue(AuditEntry.objects.filter(action="result.confirmed", actor=self.users["anna"]).exists())

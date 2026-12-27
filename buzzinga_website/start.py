@@ -39,7 +39,7 @@ def _all_cards(request, only):
     org_apps = enabled_apps(org)
     cards = [{
         "key": BUZZINGA, "name": "Buzzinga", "icon": "fa-solid fa-lightbulb", "url": _url("home"),
-        "text": "Quiz-Spiele, Kategorien und Lösungen"
+        "text": "Quizze spielen und selbst erstellen"
                 + (" – und die Quizliga deiner Organisation." if BUZZINGA in org_apps else "."),
     }]
     if apps.is_installed("kicker") and _url("kicker:dashboard"):
@@ -73,6 +73,29 @@ def legacy_redirect(prefix):
     def view(request, rest=""):
         query = request.META.get("QUERY_STRING", "")
         response = HttpResponsePermanentRedirect(prefix + rest + (f"?{query}" if query else ""))
+        response.status_code = 308
+        return response
+
+    return view
+
+
+def moved(pattern_name, query=None, drop=(), **rename):
+    """A view for an old address whose page now has the URL name ``pattern_name``: a 308 there.
+
+    The old URL's keyword arguments are passed on; ``rename`` maps new names to old ones
+    (``pk="id"``), ``query`` maps a query parameter to an old argument (``{"spielart": "game_type"}``),
+    ``drop`` names old arguments the new address no longer needs.
+    The query string of the request is kept.
+    """
+    def view(request, **kwargs):
+        args = {new: kwargs.pop(old) for new, old in rename.items()}
+        extra = {param: kwargs.pop(old) for param, old in (query or {}).items()}
+        args.update({key: value for key, value in kwargs.items() if key not in drop})
+        target = reverse(pattern_name, kwargs=args)
+        params = request.GET.copy()
+        for key, value in extra.items():
+            params[key] = value
+        response = HttpResponsePermanentRedirect(target + (f"?{params.urlencode()}" if params else ""))
         response.status_code = 308
         return response
 

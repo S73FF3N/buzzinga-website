@@ -1,26 +1,25 @@
 from django.urls import path
 from . import views
 from accounts import views as account_views
-from . import quiz_views
+from buzzinga_website.start import moved
 
 urlpatterns = [
-    # General Views
-    path('', views.GameTypeView.as_view(), name='game_type_list'),
-    path('categories/<int:game_type>/', views.CategoryView.as_view(), name='category_list'),
-    path('<int:game_type>/<int:id>/', views.category_detail, name='category_detail'),
-    path('solution-form/', views.solution_form_view, name='solution_form'),
-    path('solution/<int:game_type>/<int:category_element>/', views.solution, name='solution'),
-    path('leaderboard/', views.leaderboard_view, name='leaderboard'),
-    path('instructions/', views.instructions_view, name='instructions'),
     path('api/quiz-results/', views.quiz_results_api, name='quiz_results_api'),
 
-    # Quiz results
-    path('quiz/new/', quiz_views.quiz_result_create, name='quiz-result-create'),
-    path('quiz/<int:pk>/', quiz_views.quiz_result_detail, name='quiz-result-detail'),
-    path('quiz/<int:pk>/edit/', quiz_views.quiz_result_edit, name='quiz-result-edit'),
-    path('quiz/<int:pk>/delete/', quiz_views.quiz_result_delete, name='quiz-result-delete'),
-    path('quiz/<int:pk>/confirm/', quiz_views.quiz_result_confirm, name='quiz-result-confirm'),
-    path('quiz/<int:pk>/reject/', quiz_views.quiz_result_reject, name='quiz-result-reject'),
+    # Old addresses of pages that moved into the areas Spielen, Quizliga and Offline (308).
+    path('', moved('play:catalog')),
+    path('categories/<int:game_type>/', moved('play:catalog', query={'spielart': 'game_type'})),
+    path('<int:game_type>/<int:id>/', moved('play:quiz', drop=('game_type',), pk='id')),
+    path('solution-form/', moved('offline:solutions')),
+    path('solution/<int:game_type>/<int:category_element>/', moved('offline:solution')),
+    path('instructions/', moved('offline:instructions')),
+    path('leaderboard/', moved('quizliga:leaderboard')),
+    path('quiz/new/', moved('quizliga:result-create')),
+    path('quiz/<int:pk>/', moved('quizliga:result')),
+    path('quiz/<int:pk>/edit/', moved('quizliga:result-edit')),
+    path('quiz/<int:pk>/delete/', moved('quizliga:result-delete')),
+    path('quiz/<int:pk>/confirm/', moved('quizliga:result-confirm')),
+    path('quiz/<int:pk>/reject/', moved('quizliga:result-reject')),
 
     # Category Views
     path('category-create', views.CategoryCreateView.as_view(), name='category-create'),

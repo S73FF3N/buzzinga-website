@@ -63,13 +63,13 @@ def qname(user):
 
     return name_of(user)
 
+# Grouped by task: Quizabende covers results and plans, Ich covers profile, badges and shop.
 NAV = [
-    ("rangliste", "Rangliste", "gameFiles:leaderboard"),
-    ("quizze", "Quizze", "quizliga:results"),
-    ("teams", "Teams & Tipps", "quizliga:teams"),
+    ("uebersicht", "Übersicht", "quizliga:overview"),
+    ("quizabende", "Quizabende", "quizliga:results"),
+    ("rangliste", "Rangliste", "quizliga:leaderboard"),
     ("saisons", "Saisons", "quizliga:seasons"),
-    ("badges", "Badges", "quizliga:badges"),
-    ("shop", "Shop", "quizliga:shop"),
+    ("teams", "Teams & Tipps", "quizliga:teams"),
     ("ich", "Ich", "quizliga:me"),
 ]
 
@@ -85,7 +85,7 @@ def quizliga_nav(context, active=""):
     user = getattr(request, "user", None)
     logged_in = bool(user and user.is_authenticated)
     items = [{"key": key, "label": label, "url": reverse(name), "active": key == active}
-             for key, label, name in NAV if logged_in or key == "rangliste"]
+             for key, label, name in NAV if logged_in or key == "uebersicht"]
     org = getattr(request, "quiz_org", None)
     return {"items": items, "balance": balance(user, org) if logged_in and org else None,
             "shop_url": reverse("quizliga:account") if logged_in else ""}

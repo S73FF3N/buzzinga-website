@@ -83,10 +83,10 @@ class AvatarDisplayTests(QuizFixtures, TestCase):
         shared.save_look(self.users["anna"], {"hair": "afro"})
         result = self.quiz([(9, ["anna"]), (5, ["ben"])])
         self.client.force_login(self.users["ben"])
-        response = self.client.get(reverse("gameFiles:quiz-result-detail", args=[result.pk]))
+        response = self.client.get(reverse("quizliga:result", args=[result.pk]))
         self.assertContains(response, 'class="ql-avatar ql-avatar-sm" aria-hidden="true"><svg')
         self.assertContains(response, 'aria-hidden="true">B</span>')  # ben: initials
-        response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=klassisch")
+        response = self.client.get(reverse("quizliga:leaderboard") + "?tab=klassisch")
         self.assertIn(self.users["anna"].pk, response.context["portraits"])
 
     def test_profile_shows_figure_and_edit_link(self):

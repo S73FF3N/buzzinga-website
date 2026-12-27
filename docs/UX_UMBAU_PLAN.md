@@ -13,7 +13,7 @@ Entschieden (26.12.2026), alle Empfehlungen aus Abschnitt 6 angenommen:
 - `/buzzinga/` bleibt eigene Startseite (2.4).
 - Sichtbarkeit „nur meine Organisation“ später (Phase 4/5).
 
-Stand: Plan abgestimmt, Umsetzung noch nicht begonnen.
+Stand: **Phase 1 umgesetzt** (Abschnitt 7).
 
 ## 0a. Ziel
 
@@ -215,3 +215,24 @@ Alle am 26.12.2026 wie empfohlen entschieden (Abschnitt 0); bei Frage 5 kommt So
 6. **Freitext oder Auswahl** bei Bilder-/Hinweisquiz? *Empfehlung:* Auswahl (4 Optionen) im MVP, Freitext mit Tippfehler-Toleranz als Option später.
 7. **Bleibt `/buzzinga/` die Startseite des Spielen-Bereichs**, oder wird `/buzzinga/spielen/` direkt der Einstieg? *Empfehlung:* eigene Startseite wie in 2.4, weil sie auch Quizliga und Erstellen anteasern soll.
 8. **Quizze nur für die eigene Organisation** (Sichtbarkeit zwischen privat und öffentlich) – jetzt oder später? *Empfehlung:* später (Phase 4/5), Datenmodell aber in Phase 4 schon vorsehen.
+
+## 7. Phase 1: umgesetzt (27.12.2026)
+
+- **Navigation** (`gameFiles/templates/index.html`): Spielen · Quizliga · Erstellen · Offline, rechts App-Übersicht, Organisation und ein Benutzermenü (Quizliga-Profil, Meine Quizze, Konto und alle Fragen, Wettbewerbe bzw. Verwaltung, Abmelden). Auf dem Handy eine Leiste mit den vier Bereichen unten. Der aktive Bereich kommt aus `{% buzzinga_area %}` (`gameFiles/templatetags/gameFiles_tags.py`) nach URL-Namespace.
+- **URLs** (`gameFiles/area_urls.py`, `quizliga/urls.py`): `play` unter `/buzzinga/spielen/`, `create` unter `/buzzinga/erstellen/`, `offline` unter `/buzzinga/offline/`; Rangliste und Quizabende unter `/buzzinga/quizliga/` (`quizliga:leaderboard`, `quizliga:result…`, Liste jetzt `quizabende/`). Alle alten Adressen antworten mit 308 (`start.moved`). Unverändert unter `/buzzinga/spiele/`: API, Downloads, Editoren, Autocomplete.
+- **Startseite**: die vier Bereiche, Spielen groß mit den neuesten Quizzen und Spielarten.
+- **Spielen**: ein Katalog mit Filter nach Spielart und Suche (statt Spielarten → Kategorien); Quiz-Seite mit „Online spielen (bald)“ und „Für Offline herunterladen“. Entwürfe (`private`) sieht nur ihr Autor (und Staff), sonst 404.
+- **Quizliga**: Übersichtsseite (nächste eingeteilte Teams, Zu erledigen, eigenes Rating, Top 5, letzte Quizabende, „Ergebnis eintragen“); für Gäste und Personen ohne Quizliga eine Vorstellungsseite. Unternavigation: Übersicht · Quizabende · Rangliste · Saisons · Teams & Tipps · Ich (Badges und Shop über „Ich“).
+- **Erstellen**: „Meine Quizze“ als Karten mit Status, Fragenzahl, Bewertung und „+ Frage“ (wählt das Quiz im Formular vor, nur eigene); nach dem Speichern geht es dorthin zurück. Für Gäste eine Vorstellungsseite.
+- **Offline**: Landingpage mit fünf Schritten (Ausstattung, Installer, Quizze, Anleitung/Lösungen, Ergebnis in die Quizliga); Anleitung und Lösungen hängen darunter.
+- **Begriffe**: „Kategorie“ heißt in der Oberfläche „Quiz“ (Formulare, Tabellen, Anleitung, Badge-Texte; Badge-Schlüssel unverändert). Modelle und `verbose_name` blieben, damit keine Migration nötig ist.
+- Tests: `gameFiles/tests/test_areas.py`; bestehende Tests auf die neuen URL-Namen umgestellt.
+
+Bewusst noch nicht in Phase 1:
+- Die Editoren liegen weiter unter `/buzzinga/spiele/…-create|-edit` (Umzug mit dem Quiz-Editor in Phase 4).
+- Veröffentlichen bleibt bei der Redaktion (Recht `gameFiles.can_change_private`); der Schritt „Veröffentlichen mit Prüfung“ kommt in Phase 4.
+- Beobachtet, nicht geändert: In `category_detail` zeigt Spielart 1 auf `sound-download` und 2 auf `image-download`, `Category.get_related_objects` ordnet 1 aber Bildern und 2 Sounds zu. Bitte mit den Spielart-IDs auf dem Server abgleichen.
+
+### Einspielen
+
+Keine Migration. Nach dem Deploy einmal prüfen: `/buzzinga/spiele/leaderboard/` leitet auf `/buzzinga/quizliga/rangliste/` um, und das Windows-Spiel lädt Ergebnisse weiter über `/buzzinga/spiele/api/quiz-results/`.

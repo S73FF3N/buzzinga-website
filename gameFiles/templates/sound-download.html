@@ -91,7 +91,7 @@
                 </div>
                 <div class="form-actions mt-3">
                     <button type="submit" id="submit" class="btn btn-primary btn-sm" title="Download"><i class="fa fa-download"></i></button>
-                    <a href="{% url 'gamefiles:category_detail' game_type=game_type_id id=category_id %}" title="Zurück" class="btn btn-primary btn-sm"><i class="fa fa-backward"></i></a>
+                    <a href="{% url 'play:quiz' category_id %}" title="Zurück" class="btn btn-primary btn-sm"><i class="fa fa-backward"></i></a>
                 </div>
             </form>
         </div>

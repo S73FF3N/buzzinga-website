@@ -1,14 +1,14 @@
 {% extends "index.html" %}
 {% load widget_tweaks quizliga_tags %}
 
-{% block title %}Quizze{% endblock %}
+{% block title %}Quizabende{% endblock %}
 
 {% block content %}
-{% quizliga_nav "quizze" %}
+{% quizliga_nav "quizabende" %}
 
 <div class="ql-head">
-    <h1>Quizze</h1>
-    <a class="btn btn-primary" href="{% url 'gameFiles:quiz-result-create' %}"><i class="fa-solid fa-plus me-1"></i>Ergebnis eintragen</a>
+    <h1>Quizabende</h1>
+    <a class="btn btn-primary" href="{% url 'quizliga:result-create' %}"><i class="fa-solid fa-plus me-1"></i>Ergebnis eintragen</a>
 </div>
 
 {% include "quizliga/_todo.html" %}
@@ -29,7 +29,7 @@
             {% for row in rows %}
                 <tr>
                     <td class="text-nowrap">{{ row.result.quiz_date|date:"d.m.Y" }}</td>
-                    <td><a href="{% url 'gameFiles:quiz-result-detail' row.result.pk %}">{{ row.result.game_type.name_de }} – {{ row.result.category_label }}</a>
+                    <td><a href="{% url 'quizliga:result' row.result.pk %}">{{ row.result.game_type.name_de }} – {{ row.result.category_label }}</a>
                         <div class="small text-muted">{{ row.teams }} Teams{% if row.result.competition %} · {{ row.result.competition.name }}{% endif %}</div></td>
                     <td>
                         {% for team in row.winners %}<div class="small text-muted">{{ team.label }} ({{ team.points }})</div>{% endfor %}

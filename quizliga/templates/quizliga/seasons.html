@@ -41,7 +41,7 @@
                         <li class="mb-1">{% include "quizliga/_person.html" with person=e.user %} · {{ e.rating }}{% if not e.place %} <small class="text-muted">(noch nicht platziert)</small>{% endif %}</li>
                     {% endfor %}
                 </ol>
-                <a class="small" href="{% url 'gameFiles:leaderboard' %}?tab=rating&amp;saison={{ row.season.pk }}">Ganze Saisontabelle</a>
+                <a class="small" href="{% url 'quizliga:leaderboard' %}?tab=rating&amp;saison={{ row.season.pk }}">Ganze Saisontabelle</a>
             {% elif not row.upcoming %}
                 <p class="text-muted mb-0">Niemand hat genug Quizze für die Wertung gespielt.</p>
             {% endif %}

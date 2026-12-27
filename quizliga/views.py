@@ -30,7 +30,7 @@ def review_quiz(request, pk):
         if review:
             review.delete()
             messages.info(request, "Deine Bewertung ist zurückgezogen.")
-        return redirect("gameFiles:quiz-result-detail", pk=pk)
+        return redirect("quizliga:result", pk=pk)
 
     form = ReviewForm(request.POST, instance=review)
     if form.is_valid():
@@ -41,7 +41,49 @@ def review_quiz(request, pk):
         messages.success(request, "Danke für deine Bewertung!")
     else:
         messages.error(request, "Bitte wähle 0 bis 5 Sterne.")
-    return redirect("gameFiles:quiz-result-detail", pk=pk)
+    return redirect("quizliga:result", pk=pk)
+
+
+def overview(request):
+    """Einstieg in die Quizliga: what is next and what waits for the person in the current organisation.
+
+    Guests and people without an organisation that uses the Quizliga see what it is and how to get it.
+    """
+    from organizations.current import current_org
+
+    from buzzinga_website.new_organization import may_create
+
+    from .access import quiz_org
+
+    org = quiz_org(request) if request.user.is_authenticated else None
+    if org is None:
+        return render(request, "quizliga/intro.html", {
+            "org": current_org(request) if request.user.is_authenticated else None,
+            "may_create": request.user.is_authenticated and may_create(request.user),
+        })
+    request.quiz_org = org
+
+    from gameFiles.models import QuizGameResult
+    from gameFiles.services.quiz_results import open_results_for
+
+    from .models import QuizPlan
+    from .services import stakes
+
+    seasons.ensure_closed()
+    stakes.settle_and_recompute()
+    plans = [p for p in QuizPlan.objects.filter(organization=org, status=QuizPlan.OPEN, result__isnull=True)[:5]
+             if stakes.plan_open(p)]
+    season = seasons.running(org)
+    leaders = (seasons.standings(season) if season else rating.standings(org))[:5]
+    latest = list(QuizGameResult.objects.confirmed().of_org(org).with_teams()
+                  .order_by("-quiz_date", "-created_at")[:3])
+    mine = next((e for e in rating.standings(org, [request.user.pk])), None)
+    people = [e["user"] for e in leaders] + [r.quizmaster for r in latest]
+    return render(request, "quizliga/overview.html", {
+        "org": org, "plans": plans, "season": season, "leaders": leaders, "latest": latest, "mine": mine,
+        "open_results": open_results_for(request.user, org), "unreviewed": reviews.unreviewed_for(request.user, org),
+        "portraits": quiz_avatar.portraits(people, org=org),
+    })
 
 
 def rating_help(request):
@@ -269,7 +311,7 @@ def account(request):
             (f"Dein moderiertes Quiz erreicht Ø {g.LOVED_AVERAGE} Sterne (ab {g.LOVED_REVIEWS} Bewertungen)", g.COINS_LOVED),
             ("Quiz bewertet", g.COINS_REVIEW),
             (f"Öffentliches Element beigesteuert (höchstens {g.COINS_ELEMENTS_PER_WEEK} pro Woche)", g.COINS_ELEMENT),
-            ("Deine öffentliche Kategorie wurde in einem Quiz gespielt", g.COINS_CATEGORY_PLAYED),
+            ("Dein veröffentlichtes Quiz wurde an einem Quizabend gespielt", g.COINS_CATEGORY_PLAYED),
         ],
         "badge_coins": g.COINS_BADGE,
         "badge_repeat_coins": g.COINS_BADGE_REPEAT,
@@ -401,7 +443,7 @@ def _prefill_url(teams):
     for number, (name, users) in enumerate((t for t in teams.items() if t[1]), start=1):
         params.append((f"team_{number}_name", name))
         params.extend((f"team_{number}", user.pk) for user in users)
-    return f"{reverse('gameFiles:quiz-result-create')}?{urlencode(params)}"
+    return f"{reverse('quizliga:result-create')}?{urlencode(params)}"
 
 
 @quizliga_required

@@ -58,7 +58,7 @@ class PlanTests(Base):
     def test_result_from_plan_is_linked_and_pays_the_fair_bonus(self):
         plan = self.plan()
         self.client.force_login(self.qm)
-        url = reverse("gameFiles:quiz-result-create") + f"?plan={plan.pk}"
+        url = reverse("quizliga:result-create") + f"?plan={plan.pk}"
         self.assertContains(self.client.get(url), "Teams aus den festgelegten Teams")
         data = {"game_type": self.game_type.pk, "category_ref": self.category.pk, "category": "",
                 "competition": self.group.pk, "quiz_date": "2026-03-01", "quizmaster": self.qm.pk,
@@ -179,7 +179,7 @@ class BountyTests(Base):
         self.client.post(url, {"action": "bounty", "target": self.users["anna"].pk, "amount": "20"})
         response = self.client.get(url)
         self.assertContains(response, "ql-name\">emil<")
-        self.assertIn(self.users["anna"].pk, self.client.get(reverse("gameFiles:leaderboard")).context["bounty_targets"])
+        self.assertIn(self.users["anna"].pk, self.client.get(reverse("quizliga:leaderboard")).context["bounty_targets"])
 
 
 @override_settings(QUIZ_RATING_START="2026-01-01")
@@ -190,7 +190,7 @@ class PrognosisAndPassTests(Base):
         result = self.quiz([(9, ["anna"]), (5, ["ben"])], day=4)
         recompute_all()
         self.client.force_login(self.users["anna"])
-        response = self.client.get(reverse("gameFiles:quiz-result-detail", args=[result.pk]))
+        response = self.client.get(reverse("quizliga:result", args=[result.pk]))
         self.assertContains(response, "Überraschung!")
 
     def test_noxt_pass_badges_only_with_the_kickerliga(self):
