@@ -237,7 +237,10 @@
 
   function renderList(q) {
     let finished = false;
-    const found = el("ul", { class: "bz-found", "aria-label": "Gefunden" });
+    // One tile per possible answer, empty at first; every right answer fills the next free one
+    // (in the order found, so a tile's place tells nothing about its answer).
+    const tiles = Array.from({ length: q.total }, () => el("li", { class: "bz-tile" }));
+    const found = el("ol", { class: "bz-tiles", "aria-label": `Lösungen, ${q.total} Felder` }, tiles);
     const count = el("p", { class: "bz-found-count" });
     const note = el("p", { class: "bz-note", role: "status" });
     const input = el("input", {
@@ -250,8 +253,17 @@
     const stop = el("button", { class: "btn btn-outline-light btn-sm mt-2", type: "button", text: "Fertig – auflösen", onclick: finish });
     const feedback = el("div", { class: "bz-feedback" });
 
-    function update(list) {
-      found.replaceChildren(...list.map((a) => el("li", { text: a })));
+    function update(list, missed) {
+      list.forEach((answer, i) => {
+        if (tiles[i].textContent !== answer) {
+          tiles[i].textContent = answer;
+          tiles[i].className = "bz-tile is-found is-new";
+        }
+      });
+      (missed || []).forEach((answer, i) => {
+        const tile = tiles[list.length + i];
+        if (tile) { tile.textContent = answer; tile.className = "bz-tile is-missed"; }
+      });
       count.textContent = `${list.length} von ${q.total} gefunden`;
     }
 
@@ -285,12 +297,10 @@
       } catch (error) {
         return failure(error.message);
       }
-      update(result.found);
+      update(result.found, result.missed);
       feedback.replaceChildren(
-        result.missed.length ? el("div", {}, [
-          el("p", { class: "mb-1 text-muted", text: "Nicht gefunden:" }),
-          el("ul", { class: "bz-found is-missed" }, result.missed.map((a) => el("li", { text: a }))),
-        ]) : el("p", { class: "bz-verdict is-right", text: "Alle gefunden!" }),
+        result.missed.length ? el("p", { class: "mb-1 text-muted", text: `${result.missed.length} nicht gefunden (grau).` })
+          : el("p", { class: "bz-verdict is-right", text: "Alle gefunden!" }),
         pointsLine(result), nextButton(result));
     }
 

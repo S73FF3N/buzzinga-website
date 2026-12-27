@@ -4,7 +4,7 @@
 {% block title %}{{ category.name_de }} – Spielen{% endblock %}
 
 {% block content %}
-<div class="bz-play mx-auto" id="play"
+<div class="bz-play mx-auto{% if round.kind == 'hint' %} bz-play-wide{% endif %}" id="play"
      data-question-url="{{ question_url }}" data-answer-url="{{ answer_url }}" data-quiz-url="{% url 'play:quiz' category.pk %}">
     {% csrf_token %}
     <div class="bz-play-head">
@@ -13,9 +13,28 @@
         <span class="bz-play-score" id="play-score" title="Punkte"></span>
     </div>
     <div class="bz-timer" id="play-timer" hidden><div class="bz-timer-bar"></div></div>
+    {% if round.kind == 'hint' %}
+    <p class="bz-play-description" id="quiz-description">{{ category.description_de }}</p>
+    <div class="bz-play-columns">
+        <div id="play-stage" class="bz-play-stage" aria-live="polite">
+            <p class="text-muted">Lädt …</p>
+        </div>
+        <aside class="bz-rules" id="play-rules" aria-labelledby="rules-title">
+            <h2 class="h6" id="rules-title"><i class="fa-solid fa-lightbulb me-2 text-warning" aria-hidden="true"></i>So geht's</h2>
+            <ul>
+                <li>Gesucht ist ein Begriff. Du siehst zuerst einen Hinweis.</li>
+                <li>Tippe die richtige von vier Antworten an, sobald du sie weißt.</li>
+                <li>Unsicher? Deck mit <i>Nächster Hinweis</i> (oder Taste H) einen weiteren auf.</li>
+                <li>Mit dem 1. Hinweis gibt es 10 Punkte, mit jedem weiteren einen weniger. Falsch oder zu spät: 0 Punkte.</li>
+                <li>Pro Begriff hast du 2 Minuten.</li>
+            </ul>
+        </aside>
+    </div>
+    {% else %}
     <div id="play-stage" class="bz-play-stage" aria-live="polite">
         <p class="text-muted">Lädt …</p>
     </div>
+    {% endif %}
     <noscript><p class="alert alert-warning">Zum Online-Spielen braucht dein Browser JavaScript.</p></noscript>
 </div>
 {% endblock %}

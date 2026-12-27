@@ -310,3 +310,9 @@ python manage.py collectstatic --noinput
 ```
 
 Wer veröffentlichen darf, steuert weiter das Recht „Can change private status of categories and elements“ im Admin (Benutzer oder Gruppe).
+
+## 11. Nachträge (27.12.2026)
+
+- **Wer weiß mehr?:** ein Raster mit einer leeren Kachel je möglicher Lösung; jede richtige Antwort füllt die nächste freie Kachel (in der Reihenfolge des Findens, damit die Position nichts verrät). Beim Auflösen erscheinen die verpassten Lösungen grau in den übrigen Kacheln.
+- **10 Hinweise:** Beschreibung des Quiz über dem Spiel, rechts ein Kasten „So geht's“ mit den Regeln (auf dem Handy unter dem Spiel).
+- **Bearbeiten nur durch den Ersteller:** Ein Quiz ändern, seine Einstellungen, seine Fragen und das Löschen sind nur für die Person, die es angelegt hat (eine beigesteuerte Frage zusätzlich für ihre Autorin bzw. ihren Autor). Die Redaktion kann fremde Quizze nicht mehr inhaltlich ändern, behält aber im Editor die Prüf-Aufgaben: ansehen, probespielen, veröffentlichen, Fragen freigeben oder ausblenden, zurückziehen, Einreichung ablehnen. Im Django-Admin kann der Superuser weiterhin alles ändern.

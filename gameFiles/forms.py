@@ -36,10 +36,8 @@ class BaseMediaForm(forms.ModelForm):
             self.fields['category'].label = "Quiz"
             if user is not None and user.is_authenticated:
                 # One's own quizzes and published ones (contributions wait for the Redaktion); not others' drafts.
-                from .services.editor import is_redaktion
-                if not is_redaktion(user):
-                    self.fields['category'].queryset = Category.objects.filter(
-                        models.Q(created_by=user) | models.Q(private=False))
+                self.fields['category'].queryset = Category.objects.filter(
+                    models.Q(created_by=user) | models.Q(private=False))
     class Meta:
         abstract = True
         widgets = {

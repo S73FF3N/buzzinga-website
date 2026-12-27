@@ -65,16 +65,16 @@ def kind_of(category):
 
 def may_view(category, user):
     """Published quizzes for everyone, drafts for their author and the Redaktion."""
-    from .editor import may_edit_quiz
+    from .editor import may_review
 
-    return not category.private or may_edit_quiz(category, user)
+    return not category.private or may_review(category, user)
 
 
 def may_preview(category, user):
     """Probespielen, with the questions that are not published yet: the quiz's author and the Redaktion."""
-    from .editor import may_edit_quiz
+    from .editor import may_review
 
-    return may_edit_quiz(category, user)
+    return may_review(category, user)
 
 
 def elements(category, user, kind=None, preview=False):
