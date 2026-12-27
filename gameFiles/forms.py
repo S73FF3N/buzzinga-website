@@ -32,6 +32,14 @@ class BaseMediaForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if 'private_new' in self.fields and (user is None or not user.has_perm('gameFiles.can_change_private')):
             self.fields.pop('private_new', None)
+        if 'category' in self.fields:
+            self.fields['category'].label = "Quiz"
+            if user is not None and user.is_authenticated:
+                # One's own quizzes and published ones (contributions wait for the Redaktion); not others' drafts.
+                from .services.editor import is_redaktion
+                if not is_redaktion(user):
+                    self.fields['category'].queryset = Category.objects.filter(
+                        models.Q(created_by=user) | models.Q(private=False))
     class Meta:
         abstract = True
         widgets = {
@@ -185,7 +193,7 @@ class BaseDownloadForm(forms.ModelForm):
         labels = {
             'private_new': "Privates ausschließen",
             'explicit': "Anstößiges ausschließen",
-            'category': "Kategorie",
+            'category': "Quiz",
             'created_by': "Ersteller",
         }
 
@@ -235,7 +243,7 @@ class SolutionForm(forms.Form):
 
     category = forms.ModelChoiceField(
         queryset=Category.objects.all(),
-        label="Kategorie (kann leer gelassen werden)",
+        label="Quiz (kann leer gelassen werden)",
         required=False,
         widget=autocomplete.ModelSelect2(
             url='gamefiles:category-autocomplete',
@@ -312,10 +320,10 @@ class QuizGameResultForm(forms.ModelForm):
         required=False,
         widget=autocomplete.ModelSelect2(
             url='gamefiles:category-autocomplete',
-            attrs={'data-placeholder': 'Kategorie der Website wählen...'},
+            attrs={'data-placeholder': 'Quiz der Website wählen …'},
             forward=('game_type',),
         ),
-        label="Kategorie",
+        label="Quiz",
     )
 
     def __init__(self, *args, org=None, user=None, **kwargs):
@@ -337,7 +345,7 @@ class QuizGameResultForm(forms.ModelForm):
         fields = ['game_type', 'category_ref', 'category', 'competition', 'quiz_date', 'quizmaster']
         labels = {
             'game_type': 'Spielart',
-            'category': 'Oder: Kategorie als Freitext',
+            'category': 'Oder: Quiz als Freitext',
             'quiz_date': 'Quiz-Datum',
         }
         widgets = {
@@ -350,11 +358,11 @@ class QuizGameResultForm(forms.ModelForm):
         game_type = cleaned.get('game_type')
         if category_ref:
             if game_type and category_ref.game_type_id != game_type.id:
-                self.add_error('category_ref', "Die Kategorie gehört zu einer anderen Spielart.")
+                self.add_error('category_ref', "Das Quiz gehört zu einer anderen Spielart.")
             # The free text keeps the name, so the result stays readable if the category is deleted.
             cleaned['category'] = category_ref.name_de
         elif not (cleaned.get('category') or '').strip():
-            self.add_error('category_ref', "Wähle eine Kategorie oder gib sie als Freitext ein.")
+            self.add_error('category_ref', "Wähle ein Quiz oder gib es als Freitext ein.")
         competition, quizmaster = cleaned.get('competition'), cleaned.get('quizmaster')
         if competition and quizmaster and not is_participant(quizmaster, competition):
             self.add_error('quizmaster', f"{name_of(quizmaster)} nimmt nicht an „{competition}“ teil.")

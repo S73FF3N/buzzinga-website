@@ -2,8 +2,10 @@
 {% load render_table from django_tables2 %}
 {% load widget_tweaks %}
 {% block content %}
-<div class="container mt-5">
-    <h2>Lösung anzeigen</h2>
+<div class="container">
+    <nav aria-label="breadcrumb"><ol class="breadcrumb small mb-2"><li class="breadcrumb-item"><a href="{% url 'offline:home' %}">Offline</a></li><li class="breadcrumb-item active" aria-current="page">Lösungen</li></ol></nav>
+    <h1 class="h2">Lösungen nachschlagen</h1>
+    <p class="text-muted">Für Quizmaster: die Lösung einer Frage aus dem Offline-Spiel anzeigen.</p>
     {{ form.media }}
     <form method="post">
         {% csrf_token %}

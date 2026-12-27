@@ -1,120 +1,93 @@
 {% extends "index.html" %}
-{% load static %}
 {% load quizliga_tags %}
 
 {% block title %}{{ category.name_de }}{% endblock %}
 
 {% block content %}
-<div class="container mt-5">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h1 class="mb-1">{{ category.name_de }}</h1>
-            {% if review_summary.count %}
-                <div class="mb-1" title="Bewertungen der Quizze, in denen diese Kategorie gespielt wurde">
-                    {% stars review_summary.average %}
-                    <span class="ms-1">{{ review_summary.average|floatformat:1 }}</span>
-                    <small class="text-muted">· {{ review_summary.count }} Bewertung{{ review_summary.count|pluralize:"en" }} aus {{ review_summary.quizzes }} Quiz{{ review_summary.quizzes|pluralize:"zen" }}</small>
-                </div>
-            {% endif %}
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb small m-0 p-0">
-                    <li class="breadcrumb-item">
-                        <a href="{% url 'gamefiles:game_type_list' %}">Spielarten</a>
-                    </li>
-                    <li class="breadcrumb-item">
-                        <a href="{% url 'gamefiles:category_list' category.game_type.pk %}">{{ category.game_type }}</a>
-                    </li>
-                    <li class="breadcrumb-item active" aria-current="page">{{ category.name_de }}</li>
-                </ol>
-            </nav>
-        </div>
-        <a href="{% url category_download_url category.pk %}" class="btn btn-primary">
-            <i class="fa fa-download"></i> Download
-        </a>
-    </div>
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'play:catalog' %}">Quizze</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'play:catalog' %}?spielart={{ category.game_type.pk }}">{{ category.game_type }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ category.name_de }}</li>
+    </ol>
+</nav>
 
-    <div class="row gy-4">
-        <!-- Description -->
-        <div class="col-12">
-            <div class="card border-0 shadow-sm p-4">
-                <h2 class="text-warning text-start mb-0">{{ category.description_de }}</h2>
+<div class="ql-head">
+    <div>
+        <h1>{% if category.logo %}<i class="fa fa-{{ category.logo }} me-2 text-warning" aria-hidden="true"></i>{% endif %}{{ category.name_de }}</h1>
+        {% if review_summary.count %}
+            <div class="mt-1" title="Bewertungen der Quizabende, in denen dieses Quiz gespielt wurde">
+                {% stars review_summary.average %}
+                <span class="ms-1">{{ review_summary.average|floatformat:1 }}</span>
+                <small class="text-muted">· {{ review_summary.count }} Bewertung{{ review_summary.count|pluralize:"en" }} aus {{ review_summary.quizzes }} Quizabend{{ review_summary.quizzes|pluralize:"en" }}</small>
             </div>
-        </div>
-    
-        <!-- Amount of Elements -->
-        <div class="col-md-3 col-12">
-            <div class="card text-center py-4">
-                <div class="card-body">
-                    <h2 class="fw-bold">{{ category.amount_files }}</h2>
-                    <p class="mb-0 fs-5">Elemente</p>
-                </div>
-            </div>
-        </div>
-    
-        <!-- Examples -->
-        <div class="col-md-6 col-12">
-            <div class="card text-left border-0 shadow-sm p-4">
-                <h2 class="text-warning">Beispiele</h2>
-                <ul class="list-unstyled m-0">
-                    {% for e in category.examples %}
-                        <li class="fs-5">{{ e.solution }}</li>
-                    {% endfor %}
-                </ul>
-            </div>
-        </div>
+        {% endif %}
     </div>
-    
+    <div class="d-flex flex-wrap gap-2" id="quiz-actions">
+        <a href="{% url category_download_url category.pk %}" class="btn btn-outline-light" id="quiz-download"><i class="fa fa-download me-1" aria-hidden="true"></i>Für Offline herunterladen</a>
+        {% if own %}<a href="{% url 'create:editor' category.pk %}" class="btn btn-outline-light" id="quiz-edit"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Bearbeiten</a>{% endif %}
+    </div>
 </div>
 
-<!-- External Scripts -->
-<script src="{% static 'admin/js/vendor/select2/select2.full.js' %}"></script>
-<script src="{% static 'autocomplete_light/autocomplete_light.js' %}"></script>
-<script src="{% static 'autocomplete_light/select2.js' %}"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.3/dist/Chart.min.js"></script>
+{% if kind %}
+<form method="post" action="{% url 'play:start' category.pk %}" class="bz-start" id="play-start">
+    {% csrf_token %}
+    <div>
+        <h2 class="h5 mb-1"><i class="fa-solid fa-play me-2 text-warning" aria-hidden="true"></i>Online spielen</h2>
+        <p class="small text-muted mb-0">
+            {% if kind == 'list' %}Tippe so viele Antworten wie möglich, bevor die Zeit abläuft.
+            {% elif kind == 'sort' %}Bring die Elemente in die richtige Reihenfolge.
+            {% elif kind == 'hint' %}Hinweis für Hinweis: Je früher du richtig tippst, desto mehr Punkte.
+            {% else %}20 Sekunden pro Frage, vier Antworten zur Wahl.{% endif %}
+            {% if plays %}{{ plays }}-mal gespielt.{% endif %}
+            {% if best is not None %}Deine Bestleistung: {{ best }} %.{% elif not user.is_authenticated %}Ohne Anmeldung; mit Konto wird dein Ergebnis gespeichert.{% endif %}
+        </p>
+    </div>
+    <fieldset class="bz-lengths" aria-label="Länge">
+        {% for value, label in lengths %}
+        <input type="radio" class="btn-check" name="length" id="length-{{ value }}" value="{{ value }}"{% if value == default_length %} checked{% endif %}>
+        <label class="btn btn-outline-light btn-sm" for="length-{{ value }}">{{ label }}</label>
+        {% endfor %}
+    </fieldset>
+    <button class="btn btn-primary btn-lg" type="submit"><i class="fa-solid fa-play me-1" aria-hidden="true"></i>Jetzt spielen</button>
+</form>
+{% else %}
+<p class="text-muted" id="play-unavailable"><i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>{{ category.game_type }} gibt es online noch nicht – dieses Quiz kannst du im Offline-Spiel spielen.</p>
+{% endif %}
 
-<script type="text/javascript">
-$(document).ready(function() {
-    $('.popover-dismiss').popover({ trigger: 'focus' });
+{% if category.private %}<div class="alert alert-info">Dieses Quiz ist ein Entwurf und nur für dich sichtbar.</div>{% endif %}
 
-    var ctx = document.getElementById('pie-chart').getContext('2d');
-    new Chart(ctx, {
-        type: 'pie',
-        data: {
-            datasets: [{
-                data: {{ data|safe }},
-                backgroundColor: ['#dc2019', '#ffffff', '#104b8f', '#208a3a', '#ebe72f', '#b825d9', '#edb809', '#1fbacf', '#1ced4d', '#e04882', '#000000'],
-                label: 'Schwierigkeit'
-            }],
-            labels: {{ labels|safe }}
-        },
-        options: {
-            responsive: true,
-            layout: { padding: { left: -80 } }
-        }
-    });
-
-    function getCookie(name) {
-        var cookieValue = null;
-        if (document.cookie) {
-            document.cookie.split(';').forEach(function(cookie) {
-                cookie = cookie.trim();
-                if (cookie.startsWith(name + '=')) {
-                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                }
-            });
-        }
-        return cookieValue;
-    }
-
-    var csrftoken = getCookie('csrftoken');
-
-    $.ajaxSetup({
-        beforeSend: function(xhr, settings) {
-            if (!/^(GET|HEAD|OPTIONS|TRACE)$/.test(settings.type)) {
-                xhr.setRequestHeader("X-CSRFToken", csrftoken);
-            }
-        }
-    });
-});
-</script>
+<div class="row g-3">
+    <div class="col-12">
+        <div class="ql-tile"><p class="fs-5 mb-0">{{ category.description_de }}</p></div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="ql-tile text-center">
+            <div class="fs-2 fw-bold">{{ category.amount_files }}</div>
+            <div class="text-muted">Fragen</div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="ql-tile text-center">
+            <div class="fs-2 fw-bold"><i class="fa fa-{{ category.game_type.logo|default:'question' }} text-warning" aria-hidden="true"></i></div>
+            <div class="text-muted">{{ category.game_type }}</div>
+        </div>
+    </div>
+    <div class="col-md-6 col-12">
+        <div class="ql-tile">
+            <h2 class="h6 text-muted">Beispiele</h2>
+            <ul class="list-unstyled m-0">
+                {% for e in category.examples %}<li>{{ e.solution }}</li>{% empty %}<li class="text-muted">Noch keine Fragen.</li>{% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% if kind and not category.private %}
+<section class="ql-tile mt-3" id="leaderboard" aria-labelledby="leaderboard-title">
+    <h2 class="h6" id="leaderboard-title"><i class="fa-solid fa-ranking-star me-2 text-warning" aria-hidden="true"></i>Bestenliste</h2>
+    {% include "_play_leaderboard.html" with highlight_user=user.pk %}
+    <p class="small text-muted mb-0 mt-2">Beste Runde je Person ab {{ ranked_length }} Frage{{ ranked_length|pluralize:"n" }}; bei Gleichstand zählen mehr Fragen, dann die kürzere Zeit.{% if not user.is_authenticated %} Mit Konto kommst du auf die Liste.{% else %} Deinen Namen in der Liste änderst du im <a href="{% url 'accounts:profile' per_page='10' %}#display-name-form">Konto</a>.{% endif %}</p>
+</section>
+{% endif %}
+<p class="small text-muted mt-3">Wie du heruntergeladene Quizze im Offline-Spiel einbindest, steht in der <a href="{% url 'offline:instructions' %}">Anleitung</a>.</p>
 {% endblock %}

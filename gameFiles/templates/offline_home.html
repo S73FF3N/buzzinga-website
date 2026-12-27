@@ -1,0 +1,50 @@
+{% extends "index.html" %}
+
+{% block title %}Offline – Quizabend mit Buzzern{% endblock %}
+
+{% block content %}
+<div class="mx-auto" style="max-width: 860px;">
+    <h1>Quizabend mit Buzzern</h1>
+    <p class="ql-lead">Das Offline-Spiel für Windows: Ein Quizmaster steuert, bis zu vier Spieler oder Teams buzzern. Alles, was du dafür brauchst, auf einer Seite.</p>
+
+    <ol class="bz-steps mt-4" id="offline-steps">
+        <li>
+            <h2>Was du brauchst</h2>
+            <p>Einen Windows-Rechner (am besten an Fernseher oder Beamer) und vier <a href="https://de.wikipedia.org/wiki/Buzz!" rel="noopener">Buzz!-Controller</a> mit USB-Empfänger.</p>
+        </li>
+        <li>
+            <h2>Buzzinga installieren</h2>
+            <p>Installer herunterladen, ausführen und den Anweisungen folgen.</p>
+            <a class="btn btn-primary" id="buzzinga-installer" href="/media/installer/buzzinga_game_installer.exe" download><i class="fa-solid fa-download me-1" aria-hidden="true"></i>Installer für Windows</a>
+        </li>
+        <li>
+            <h2>Quizze besorgen</h2>
+            <p>Lade fertige Quizze herunter und leg sie im Ordner <i>data</i> der Installation ab, oder bau eigene.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-light btn-sm" href="{% url 'play:catalog' %}">Quizze herunterladen</a>
+                <a class="btn btn-outline-light btn-sm" href="{% url 'create:my-quizzes' %}">Eigenes Quiz erstellen</a>
+            </div>
+        </li>
+        <li>
+            <h2>Spielen</h2>
+            <p>Wie Quizmaster und Teilnehmer das Spiel bedienen und wie jede Spielart funktioniert, steht in der Anleitung. Als Quizmaster findest du die Lösungen jederzeit hier.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-light btn-sm" href="{% url 'offline:instructions' %}" id="offline-instructions">Anleitung</a>
+                <a class="btn btn-outline-light btn-sm" href="{% url 'offline:solutions' %}" id="solution-form">Lösungen nachschlagen</a>
+            </div>
+        </li>
+        <li>
+            <h2>Ergebnis festhalten</h2>
+            <p>Spielt ihr in einer Organisation, tragt das Ergebnis in die Quizliga ein: für Rangliste, Rating und Saisons.</p>
+            <a class="btn btn-outline-light btn-sm" href="{% url 'quizliga:overview' %}">Zur Quizliga</a>
+        </li>
+    </ol>
+
+    <h2 class="h5 mt-5">Spielarten</h2>
+    <div class="ql-grid ql-grid-wide">
+        {% for gt in game_types %}
+        <a class="ql-tile d-flex gap-2 align-items-center" href="{% url 'play:catalog' %}?spielart={{ gt.pk }}">{% if gt.logo %}<i class="fa fa-{{ gt.logo }} text-warning ql-badge-icon" aria-hidden="true"></i>{% endif %}<span>{{ gt.name_de }}</span></a>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

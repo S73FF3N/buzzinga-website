@@ -21,7 +21,7 @@
             </div>
             <form method="post" action="{% url 'quizliga:name' %}" class="collapse mt-3" id="nameForm" style="max-width: 28rem;">
                 {% csrf_token %}
-                <label class="form-label small" for="display-name">Dein Name in der Quizliga ({{ name_limits.0 }}–{{ name_limits.1 }} Zeichen)</label>
+                <label class="form-label small" for="display-name">Dein Anzeigename, auch in Bestenlisten ({{ name_limits.0 }}–{{ name_limits.1 }} Zeichen)</label>
                 <div class="d-flex gap-2">
                     <input type="text" name="name" id="display-name" maxlength="{{ name_limits.1 }}" class="form-control"
                            value="{% if display_name != player.username %}{{ display_name }}{% endif %}" placeholder="{{ player.username }}">
@@ -95,7 +95,7 @@
                     <li class="list-group-item px-0 d-flex justify-content-between gap-3">
                         <span>
                             <span class="text-muted small me-1">{{ row.entry.earned_on|date:"d.m." }}</span>
-                            {% if row.entry.result %}<a href="{% url 'gameFiles:quiz-result-detail' row.entry.result_id %}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}
+                            {% if row.entry.result %}<a href="{% url 'quizliga:result' row.entry.result_id %}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}
                             {% if row.badge_names %}<div class="small text-muted"><i class="fa-solid fa-award text-warning me-1"></i>{{ row.badge_names|join:", " }}</div>{% endif %}
                         </span>
                         <span class="text-nowrap small">

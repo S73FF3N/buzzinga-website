@@ -1,0 +1,40 @@
+{% extends "index.html" %}
+
+{% block title %}Spielen – {% if selected %}{{ selected.name_de }}{% else %}alle Quizze{% endif %}{% endblock %}
+
+{% block content %}
+<div class="ql-head">
+    <h1>{% if selected %}{{ selected.name_de }}{% else %}Quizze{% endif %}</h1>
+    <form method="get" class="d-flex gap-2" role="search">
+        {% if selected %}<input type="hidden" name="spielart" value="{{ selected.pk }}">{% endif %}
+        <input class="form-control form-control-sm" type="search" name="q" value="{{ query }}" placeholder="Quiz suchen" aria-label="Quiz suchen">
+        <button class="btn btn-outline-light btn-sm">Suchen</button>
+    </form>
+</div>
+<p class="ql-lead">Quizze mit <span class="bz-online"><i class="fa-solid fa-play" aria-hidden="true"></i> online</span> spielst du direkt hier im Browser, alle anderen im <a href="{% url 'offline:home' %}">Offline-Spiel</a>.</p>
+
+<nav class="ql-pills" aria-label="Spielart" id="game-type-filter">
+    <a href="{% url 'play:catalog' %}{% if query %}?q={{ query|urlencode }}{% endif %}"{% if not selected and not online %} class="active" aria-current="true"{% endif %}>Alle</a>
+    <a href="?online=1{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if online and not selected %} class="active" aria-current="true"{% endif %} id="filter-online"><i class="fa-solid fa-play me-1" aria-hidden="true"></i>Online spielbar</a>
+    {% for gt in game_types %}
+    <a href="?spielart={{ gt.pk }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if selected == gt %} class="active" aria-current="true"{% endif %}>{% if gt.logo %}<i class="fa fa-{{ gt.logo }} me-1" aria-hidden="true"></i>{% endif %}{{ gt.name_de }}</a>
+    {% endfor %}
+</nav>
+{% if selected.description %}<p class="text-muted">{{ selected.description }}</p>{% endif %}
+<nav class="d-flex gap-2 align-items-center small mb-2" aria-label="Sortierung" id="catalog-order">
+    <span class="text-muted">Sortieren:</span>
+    {% for o in orders %}<a href="{{ o.url }}"{% if o.active %} class="fw-bold" aria-current="true"{% else %} class="text-muted"{% endif %}>{{ o.label }}</a>{% endfor %}
+</nav>
+
+<div class="bz-quiz-grid" id="quiz-list">
+    {% for c in quizzes %}
+    <a class="bz-quiz" href="{% url 'play:quiz' c.pk %}">
+        <span class="bz-quiz-title">{% if c.logo %}<i class="fa fa-{{ c.logo }}" aria-hidden="true"></i>{% endif %}{{ c.name_de }}</span>
+        <span class="bz-quiz-meta">{% if not selected %}{{ c.game_type }} · {% endif %}{{ c.file_count }} Frage{{ c.file_count|pluralize:"n" }}</span>
+        {% if c.game_type_id in playable %}<span class="bz-online mt-auto"><i class="fa-solid fa-play" aria-hidden="true"></i> online{% if c.plays %}<span class="text-muted fw-normal"> · {{ c.plays }}-mal gespielt</span>{% endif %}</span>{% endif %}
+    </a>
+    {% empty %}
+    <p class="text-muted">Keine Quizze gefunden.</p>
+    {% endfor %}
+</div>
+{% endblock %}

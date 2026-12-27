@@ -88,7 +88,7 @@ def _result_form_page(request, result=None):
             else:
                 messages.info(request, f"Ergebnis gespeichert. Es zählt, sobald {name_of(result.quizmaster)} "
                                        "es bestätigt hat.")
-            return redirect('gameFiles:quiz-result-detail', pk=result.pk)
+            return redirect('quizliga:result', pk=result.pk)
     else:
         initial = None
         if creating:
@@ -187,7 +187,7 @@ def quiz_result_confirm(request, pk):
     rules.confirm(result, request.user)
     _log(request, result, "result.confirmed", "bestätigt")
     messages.success(request, "Ergebnis bestätigt. Es zählt jetzt für die Rangliste.")
-    return redirect('gameFiles:quiz-result-detail', pk=pk)
+    return redirect('quizliga:result', pk=pk)
 
 
 @quizliga_required
@@ -199,11 +199,11 @@ def quiz_result_reject(request, pk):
     reason = request.POST.get('reason', '').strip()
     if not reason:
         messages.error(request, "Bitte gib einen Grund an, damit das Ergebnis korrigiert werden kann.")
-        return redirect('gameFiles:quiz-result-detail', pk=pk)
+        return redirect('quizliga:result', pk=pk)
     rules.reject(result, request.user, reason)
     _log(request, result, "result.rejected", f"abgelehnt ({reason[:80]})")
     messages.info(request, "Ergebnis abgelehnt.")
-    return redirect('gameFiles:quiz-result-detail', pk=pk)
+    return redirect('quizliga:result', pk=pk)
 
 
 @quizliga_required
@@ -215,5 +215,5 @@ def quiz_result_delete(request, pk):
         _log(request, result, "result.deleted", "gelöscht")
         result.delete()
         messages.success(request, "Ergebnis gelöscht.")
-        return redirect('gameFiles:leaderboard')
+        return redirect('quizliga:leaderboard')
     return render(request, 'quiz_result_delete.html', {'result': result})

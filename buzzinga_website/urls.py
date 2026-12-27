@@ -4,7 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 
-from gameFiles import views
+from gameFiles import area_urls, views
 
 from accounts.app_limit import open_link
 
@@ -20,8 +20,13 @@ urlpatterns = [
     # allauth (no namespace, its views reverse their own names) before our accounts URLs
     path('accounts/', include('allauth.urls')),
     path('accounts/', include(('accounts.urls', 'accounts'), namespace='accounts')),
-    path('buzzinga/spiele/', include(('gameFiles.urls', 'gameFiles'), namespace='gamefiles')),
+    # The four areas of Buzzinga (docs/UX_UMBAU_PLAN.md): Spielen, Quizliga, Erstellen, Offline.
+    path('buzzinga/spielen/', include(area_urls.play)),
     path('buzzinga/quizliga/', include('quizliga.urls')),
+    path('buzzinga/erstellen/', include(area_urls.create)),
+    path('buzzinga/offline/', include(area_urls.offline)),
+    # Editing, downloads and the API for the Windows game (whose addresses stay as they are).
+    path('buzzinga/spiele/', include(('gameFiles.urls', 'gameFiles'), namespace='gamefiles')),
     # Old addresses (bookmarks, links in mails, the installer): permanent redirects.
     path('gameFiles/', start.legacy_redirect('/buzzinga/spiele/')),
     path('gameFiles/<path:rest>', start.legacy_redirect('/buzzinga/spiele/')),

@@ -5,7 +5,7 @@
 {% block head %}{{ form.media }}{% endblock %}
 
 {% block content %}
-{% quizliga_nav "quizze" %}
+{% quizliga_nav "quizabende" %}
 
 <div class="ql-head"><h1>{% if result %}Ergebnis bearbeiten{% else %}Ergebnis eintragen{% endif %}</h1></div>
 
@@ -34,7 +34,7 @@
                 {% endwith %}
             {% endfor %}
             <div class="col-12 col-md-6">
-                <label class="form-label" for="{{ form.category.id_for_label }}">Kategorie nicht auf der Website?</label>
+                <label class="form-label" for="{{ form.category.id_for_label }}">Quiz nicht auf der Website?</label>
                 {% render_field form.category class="form-control" placeholder="Name als Freitext" %}
                 {% if form.category.errors %}<div class="invalid-feedback d-block">{{ form.category.errors }}</div>{% endif %}
             </div>
@@ -54,7 +54,7 @@
 
     <div class="d-flex gap-2">
         <button type="submit" class="btn btn-primary">Speichern</button>
-        <a href="{% if result %}{% url 'gameFiles:quiz-result-detail' result.pk %}{% else %}{% url 'quizliga:results' %}{% endif %}" class="btn btn-outline-light">Abbrechen</a>
+        <a href="{% if result %}{% url 'quizliga:result' result.pk %}{% else %}{% url 'quizliga:results' %}{% endif %}" class="btn btn-outline-light">Abbrechen</a>
     </div>
 </form>
 <script>

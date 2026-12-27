@@ -1,4 +1,4 @@
-{% load static %}
+{% load static gameFiles_tags %}
 <!DOCTYPE html>
 <html lang="de" data-bs-theme="dark">
 <head>
@@ -30,7 +30,7 @@
 </head>
 
 <body>
-    {% with path=request.path %}
+    {% buzzinga_area as area %}
     {% block navbar %}
     <nav class="navbar navbar-expand-md navbar-custom fixed-top">
         <div class="container">
@@ -49,22 +49,15 @@
             </button>
 
             <div class="collapse navbar-collapse" id="navbarResponsive">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item"><a class="nav-link{% if path == '/buzzinga/' %} active{% endif %}" href="{% url 'home' %}">Home</a></li>
-                    <li class="nav-item"><a class="nav-link{% if '/buzzinga/spiele/' in path and '/quiz/' not in path and 'leaderboard' not in path and 'solution' not in path and 'instructions' not in path %} active{% endif %}" id="game-type-list" href="{% url 'gameFiles:game_type_list' %}">Spiele</a></li>
-                    <li class="nav-item"><a class="nav-link{% if 'solution' in path %} active{% endif %}" id="solution-form" href="{% url 'gameFiles:solution_form' %}">Lösungen</a></li>
-                    {% if "buzzinga" in org_apps %}
-                        <li class="nav-item"><a class="nav-link{% if '/quizliga/' in path or 'leaderboard' in path or '/spiele/quiz/' in path %} active{% endif %}" href="{% url 'gameFiles:leaderboard' %}">Quizliga</a></li>
-                    {% endif %}
-                    <li class="nav-item"><a class="nav-link{% if 'instructions' in path %} active{% endif %}" href="{% url 'gameFiles:instructions' %}">Anleitung</a></li>
-                    <li class="nav-item">
-                        <a class="nav-link" id="buzzinga-installer" href="/media/installer/buzzinga_game_installer.exe" download>
-                            <i class="fa-solid fa-download me-1"></i>Installer
-                        </a>
-                    </li>
+                {# The four areas, in the order of their priority (docs/UX_UMBAU_PLAN.md). On phones they are in the tab bar at the bottom. #}
+                <ul class="navbar-nav me-auto d-none d-md-flex" id="area-nav">
+                    <li class="nav-item"><a class="nav-link{% if area == 'spielen' %} active{% endif %}"{% if area == 'spielen' %} aria-current="page"{% endif %} id="nav-play" href="{% url 'play:catalog' %}"><i class="fa-solid fa-play me-1" aria-hidden="true"></i>Spielen</a></li>
+                    <li class="nav-item"><a class="nav-link{% if area == 'quizliga' %} active{% endif %}"{% if area == 'quizliga' %} aria-current="page"{% endif %} id="nav-quizliga" href="{% url 'quizliga:overview' %}"><i class="fa-solid fa-trophy me-1" aria-hidden="true"></i>Quizliga</a></li>
+                    <li class="nav-item"><a class="nav-link{% if area == 'erstellen' %} active{% endif %}"{% if area == 'erstellen' %} aria-current="page"{% endif %} id="nav-create" href="{% url 'create:my-quizzes' %}"><i class="fa-solid fa-pen-to-square me-1" aria-hidden="true"></i>Erstellen</a></li>
+                    <li class="nav-item"><a class="nav-link{% if area == 'offline' %} active{% endif %}"{% if area == 'offline' %} aria-current="page"{% endif %} id="nav-offline" href="{% url 'offline:home' %}"><i class="fa-solid fa-gamepad me-1" aria-hidden="true"></i>Offline</a></li>
                 </ul>
 
-                <ul class="navbar-nav ms-auto gap-2">
+                <ul class="navbar-nav ms-auto gap-2 align-items-md-center">
                     <li class="nav-item">
                         <a class="btn btn-outline-light btn-sm" href="{% url 'start' %}" title="Alle Apps" aria-label="Alle Apps" id="all-apps">
                             <i class="fas fa-th"></i>
@@ -72,33 +65,31 @@
                     </li>
                     {% if request.user.is_authenticated %}
                         {% if my_orgs %}{% include "organizations/_switcher.html" %}{% endif %}
-                        {% if org_member and not can_manage_org %}
-                        <li class="nav-item">
-                            <a class="btn btn-outline-light btn-sm" href="{% url 'organizations:home' %}" id="org-home">
-                                <i class="fas fa-users me-1"></i>Wettbewerbe
-                            </a>
-                        </li>
-                        {% endif %}
-                        {% if can_manage_org %}
-                        <li class="nav-item">
-                            <a class="btn btn-outline-light btn-sm" href="{% url 'organizations:manage' %}" title="{{ current_org.name }} verwalten" id="org-manage">
-                                <i class="fas fa-users-cog me-1"></i>Verwaltung
-                            </a>
-                        </li>
-                        {% endif %}
-                        <li class="nav-item">
-                            <a class="btn btn-outline-light btn-sm" href="{% url 'accounts:profile' per_page='10' %}" title="Meine Inhalte" id="account-profile">
-                                <i class="fas fa-user me-1"></i>{{ request.user.username }}
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            {# Django 5 only logs out on POST, so this is a form, not a link #}
-                            <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-light btn-sm" title="Abmelden" aria-label="Abmelden">
-                                    <i class="fas fa-sign-out-alt"></i>
-                                </button>
-                            </form>
+                        <li class="nav-item dropdown">
+                            <button class="btn btn-outline-light btn-sm dropdown-toggle" type="button" id="account-menu" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-user me-1" aria-hidden="true"></i>{{ request.user.username }}
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="account-menu">
+                                {% if "buzzinga" in org_apps %}
+                                <li><a class="dropdown-item" href="{% url 'quizliga:me' %}" id="quizliga-me"><i class="fa-solid fa-id-badge fa-fw me-2" aria-hidden="true"></i>Mein Quizliga-Profil</a></li>
+                                {% endif %}
+                                <li><a class="dropdown-item" href="{% url 'create:my-quizzes' %}" id="my-quizzes"><i class="fa-solid fa-pen-to-square fa-fw me-2" aria-hidden="true"></i>Meine Quizze</a></li>
+                                <li><a class="dropdown-item" href="{% url 'accounts:profile' per_page='10' %}" id="account-profile"><i class="fa-solid fa-gear fa-fw me-2" aria-hidden="true"></i>Konto und alle Fragen</a></li>
+                                {% if org_member and not can_manage_org %}
+                                <li><a class="dropdown-item" href="{% url 'organizations:home' %}" id="org-home"><i class="fas fa-users fa-fw me-2" aria-hidden="true"></i>Wettbewerbe</a></li>
+                                {% endif %}
+                                {% if can_manage_org %}
+                                <li><a class="dropdown-item" href="{% url 'organizations:manage' %}" title="{{ current_org.name }} verwalten" id="org-manage"><i class="fas fa-users-cog fa-fw me-2" aria-hidden="true"></i>Verwaltung</a></li>
+                                {% endif %}
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    {# Django 5 only logs out on POST, so this is a form, not a link #}
+                                    <form method="post" action="{% url 'accounts:logout' %}" class="m-0">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dropdown-item"><i class="fas fa-sign-out-alt fa-fw me-2" aria-hidden="true"></i>Abmelden</button>
+                                    </form>
+                                </li>
+                            </ul>
                         </li>
                     {% else %}
                         <li class="nav-item">
@@ -109,8 +100,13 @@
             </div>
         </div>
     </nav>
+    <nav class="bz-tabbar d-md-none" aria-label="Bereiche">
+        <a href="{% url 'play:catalog' %}"{% if area == 'spielen' %} class="active" aria-current="page"{% endif %}><i class="fa-solid fa-play" aria-hidden="true"></i><span>Spielen</span></a>
+        <a href="{% url 'quizliga:overview' %}"{% if area == 'quizliga' %} class="active" aria-current="page"{% endif %}><i class="fa-solid fa-trophy" aria-hidden="true"></i><span>Quizliga</span></a>
+        <a href="{% url 'create:my-quizzes' %}"{% if area == 'erstellen' %} class="active" aria-current="page"{% endif %}><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>Erstellen</span></a>
+        <a href="{% url 'offline:home' %}"{% if area == 'offline' %} class="active" aria-current="page"{% endif %}><i class="fa-solid fa-gamepad" aria-hidden="true"></i><span>Offline</span></a>
+    </nav>
     {% endblock %}
-    {% endwith %}
 
     <main class="container py-4" id="content">
         {% if messages %}

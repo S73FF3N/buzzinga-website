@@ -23,7 +23,7 @@ class BaseTable(dt2.Table):
     edit = dt2.TemplateColumn(template_name='edit_column.html', verbose_name="Ändern")
     delete = dt2.TemplateColumn(template_name='delete_column.html', verbose_name="Löschen")
     solution = dt2.Column(verbose_name="Lösung")
-    category = dt2.Column(verbose_name="Kategorie")
+    category = dt2.Column(verbose_name="Quiz")
     difficulty = dt2.Column(verbose_name="Schwierigkeit")
     private_new = dt2.BooleanColumn(verbose_name="Privat")
 

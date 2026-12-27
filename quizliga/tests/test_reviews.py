@@ -61,7 +61,7 @@ class ReviewTests(QuizFixtures, TestCase):
 
     def test_only_quizmaster_sees_single_reviews(self):
         self.review("anna", 2, "Zu schwer")
-        detail = reverse("gameFiles:quiz-result-detail", args=[self.result.pk])
+        detail = reverse("quizliga:result", args=[self.result.pk])
         self.client.force_login(self.users["ben"])
         response = self.client.get(detail)
         self.assertContains(response, "aus 1 Bewertung")
@@ -71,16 +71,16 @@ class ReviewTests(QuizFixtures, TestCase):
 
     def test_reminder_for_unreviewed_quizzes(self):
         self.client.force_login(self.users["anna"])
-        response = self.client.get(reverse("gameFiles:leaderboard"))
+        response = self.client.get(reverse("quizliga:leaderboard"))
         self.assertEqual(response.context["unreviewed"], [self.result])
         self.review("anna", 4)
-        response = self.client.get(reverse("gameFiles:leaderboard"))
+        response = self.client.get(reverse("quizliga:leaderboard"))
         self.assertEqual(response.context["unreviewed"], [])
 
     def test_category_page_shows_stars(self):
         self.review("anna", 4)
         self.review("carla", 2)
-        response = self.client.get(reverse("gameFiles:category_detail", args=[self.game_type.pk, self.category.pk]))
+        response = self.client.get(reverse("play:quiz", args=[self.category.pk]))
         self.assertContains(response, "2 Bewertungen aus 1 Quiz")
 
 
@@ -105,6 +105,6 @@ class QuizmasterStandingsTests(QuizFixtures, TestCase):
         for day in (1, 2, 3):
             self.rated_quiz("dirk", [4, 5], day)
         self.client.force_login(self.users["anna"])
-        response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=quizmaster")
+        response = self.client.get(reverse("quizliga:leaderboard") + "?tab=quizmaster")
         self.assertEqual([e["user"].username for e in response.context["quizmaster_entries"]], ["dirk"])
         self.assertContains(response, "4,5")

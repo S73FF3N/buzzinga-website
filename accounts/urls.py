@@ -18,6 +18,7 @@ urlpatterns = [
     path('reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('reset/done/', auth_views.PasswordResetCompleteView.as_view(), name='password_reset_complete'),
     path('profile/<str:per_page>/', views.profile_view, name='profile'),
+    path('name/', views.set_display_name, name='display-name'),
     path('download/<str:active_table>/<str:element_string>/', views.DownloadView.as_view(), name='download'),
     path('download/<str:active_table>/all/', views.DownloadView.as_view(), name='download_all'),
 ]

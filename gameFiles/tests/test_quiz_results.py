@@ -32,7 +32,7 @@ class ResultFormMixin:
 
 
 class CreateResultTests(QuizFixtures, ResultFormMixin, TestCase):
-    url = reverse('gameFiles:quiz-result-create')
+    url = reverse('quizliga:result-create')
 
     def test_login_required(self):
         response = self.client.get(self.url)
@@ -48,7 +48,7 @@ class CreateResultTests(QuizFixtures, ResultFormMixin, TestCase):
         response = self.client.post(self.url, self.post_data(
             [(8, ['anna', 'ben'], 'Die Ratefüchse'), (5, ['carla']), (None, [])]))
         result = QuizGameResult.objects.get()
-        self.assertRedirects(response, reverse('gameFiles:quiz-result-detail', args=[result.pk]))
+        self.assertRedirects(response, reverse('quizliga:result', args=[result.pk]))
         self.assertEqual(result.status, QuizGameResult.CONFIRMED)
         self.assertEqual(result.confirmed_by, self.qm)
         self.assertEqual(result.created_by, self.qm)
@@ -104,7 +104,7 @@ class CreateResultTests(QuizFixtures, ResultFormMixin, TestCase):
     def test_some_category_is_required(self):
         self.client.force_login(self.qm)
         response = self.client.post(self.url, self.post_data([(8, ['anna']), (5, ['ben'])], category_ref=''))
-        self.assertContains(response, 'Wähle eine Kategorie')
+        self.assertContains(response, 'Wähle ein Quiz')
 
     def test_prefill_from_team_generator(self):
         self.client.force_login(self.users['anna'])
@@ -129,7 +129,7 @@ class ConfirmRejectTests(QuizFixtures, ResultFormMixin, TestCase):
 
     def test_quizmaster_confirms(self):
         self.client.force_login(self.qm)
-        self.client.post(reverse('gameFiles:quiz-result-confirm', args=[self.result.pk]))
+        self.client.post(reverse('quizliga:result-confirm', args=[self.result.pk]))
         self.result.refresh_from_db()
         self.assertEqual(self.result.status, QuizGameResult.CONFIRMED)
         self.assertEqual(self.result.confirmed_by, self.qm)
@@ -137,18 +137,18 @@ class ConfirmRejectTests(QuizFixtures, ResultFormMixin, TestCase):
     def test_players_cannot_confirm(self):
         for name in ['anna', 'ben']:
             self.client.force_login(self.users[name])
-            response = self.client.post(reverse('gameFiles:quiz-result-confirm', args=[self.result.pk]))
+            response = self.client.post(reverse('quizliga:result-confirm', args=[self.result.pk]))
             self.assertEqual(response.status_code, 403)
 
     def test_staff_confirms(self):
         self.client.force_login(self.admin)
-        self.client.post(reverse('gameFiles:quiz-result-confirm', args=[self.result.pk]))
+        self.client.post(reverse('quizliga:result-confirm', args=[self.result.pk]))
         self.result.refresh_from_db()
         self.assertEqual(self.result.status, QuizGameResult.CONFIRMED)
 
     def test_reject_needs_reason_then_creator_corrects(self):
         self.client.force_login(self.qm)
-        url = reverse('gameFiles:quiz-result-reject', args=[self.result.pk])
+        url = reverse('quizliga:result-reject', args=[self.result.pk])
         self.client.post(url, {'reason': ''})
         self.result.refresh_from_db()
         self.assertEqual(self.result.status, QuizGameResult.PENDING)
@@ -162,8 +162,8 @@ class ConfirmRejectTests(QuizFixtures, ResultFormMixin, TestCase):
         data = self.post_data([(8, ['anna']), (6, ['ben'])])
         data.update({'teams-INITIAL_FORMS': '2', 'teams-0-id': team1.pk, 'teams-1-id': team2.pk,
                      'teams-0-result': self.result.pk, 'teams-1-result': self.result.pk})
-        response = self.client.post(reverse('gameFiles:quiz-result-edit', args=[self.result.pk]), data)
-        self.assertRedirects(response, reverse('gameFiles:quiz-result-detail', args=[self.result.pk]))
+        response = self.client.post(reverse('quizliga:result-edit', args=[self.result.pk]), data)
+        self.assertRedirects(response, reverse('quizliga:result', args=[self.result.pk]))
         self.result.refresh_from_db()
         self.assertEqual(self.result.status, QuizGameResult.PENDING)
         self.assertEqual(self.result.rejection_reason, '')
@@ -171,13 +171,13 @@ class ConfirmRejectTests(QuizFixtures, ResultFormMixin, TestCase):
 
     def test_detail_page(self):
         self.client.force_login(self.qm)
-        response = self.client.get(reverse('gameFiles:quiz-result-detail', args=[self.result.pk]))
+        response = self.client.get(reverse('quizliga:result', args=[self.result.pk]))
         self.assertContains(response, 'wartet auf quizmaster')
         self.assertContains(response, 'Bestätigen')
 
     def test_leaderboard_lists_open_result_for_quizmaster(self):
         self.client.force_login(self.qm)
-        response = self.client.get(reverse('gameFiles:leaderboard'))
+        response = self.client.get(reverse('quizliga:leaderboard'))
         self.assertContains(response, 'Zu erledigen')
         self.assertContains(response, 'bitte bestätigen')
         self.assertEqual(response.context['leaderboard'], [])  # pending results do not count
@@ -200,13 +200,13 @@ class EditDeleteTests(QuizFixtures, ResultFormMixin, TestCase):
 
     def test_creator_cannot_change_a_confirmed_result(self):
         self.client.force_login(self.users['anna'])
-        self.assertEqual(self.client.get(reverse('gameFiles:quiz-result-edit', args=[self.result.pk])).status_code, 403)
-        self.assertEqual(self.client.post(reverse('gameFiles:quiz-result-delete', args=[self.result.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse('quizliga:result-edit', args=[self.result.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse('quizliga:result-delete', args=[self.result.pk])).status_code, 403)
 
     def test_quizmaster_removes_a_team_and_slots_are_renumbered(self):
         self.client.force_login(self.qm)
         data = self.edit_data([(8, ['anna']), (5, ['ben']), (3, ['carla'])], delete=[1])
-        response = self.client.post(reverse('gameFiles:quiz-result-edit', args=[self.result.pk]), data)
+        response = self.client.post(reverse('quizliga:result-edit', args=[self.result.pk]), data)
         self.assertEqual(response.status_code, 302)
         self.result.refresh_from_db()
         self.assertEqual([(t.slot, t.points) for t in self.result.team_list()], [(1, 8), (2, 3)])
@@ -214,7 +214,7 @@ class EditDeleteTests(QuizFixtures, ResultFormMixin, TestCase):
 
     def test_staff_deletes(self):
         self.client.force_login(self.admin)
-        url = reverse('gameFiles:quiz-result-delete', args=[self.result.pk])
+        url = reverse('quizliga:result-delete', args=[self.result.pk])
         self.assertContains(self.client.get(url), 'Endgültig löschen')
         self.client.post(url)
         self.assertFalse(QuizGameResult.objects.exists())
@@ -228,7 +228,7 @@ class ApiAndLeaderboardTests(QuizFixtures, TestCase):
         data = self.client.get(reverse('gameFiles:quiz_results_api')).json()['results']
         self.assertEqual([r['id'] for r in data], [confirmed.pk])
         self.assertEqual(data[0]['teams'][0], {'name': 'Team 1', 'users': ['anna'], 'points': 8})
-        self.assertEqual(data[0]['url'], reverse('gameFiles:quiz-result-detail', args=[confirmed.pk]))
+        self.assertEqual(data[0]['url'], reverse('quizliga:result', args=[confirmed.pk]))
 
     def test_team_generator_links_to_prefilled_form(self):
         self.client.force_login(self.users['anna'])

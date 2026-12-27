@@ -1,0 +1,83 @@
+{% extends "index.html" %}
+
+{% block title %}Ergebnis – {{ category.name_de }}{% endblock %}
+
+{% block content %}
+<div class="bz-play mx-auto" id="play-result">
+    <p class="small mb-1"><a href="{% url 'play:quiz' category.pk %}">{{ category.name_de }}</a> · {{ category.game_type }}</p>
+    {% if round.preview %}<div class="alert alert-info py-2" id="preview-note"><i class="fa-solid fa-flask me-1" aria-hidden="true"></i>Probespiel mit allen Fragen, auch den noch nicht sichtbaren. Es zählt nicht für Bestenliste und Bestleistung. <a href="{% url 'create:editor' category.pk %}">Zurück zum Editor</a></div>{% endif %}
+    <div class="bz-result">
+        <div class="bz-result-percent">{{ round.percent }} %</div>
+        <div>
+            <h1 class="h3 mb-1">{% if round.percent >= 90 %}Hervorragend!{% elif round.percent >= 70 %}Stark!{% elif round.percent >= 40 %}Gut gespielt!{% else %}Weiter üben!{% endif %}</h1>
+            <p class="mb-0 text-muted">{{ round.score }} von {{ round.max_score }} Punkten aus {{ round.count }} {% if round.kind == 'list' %}Liste{{ round.count|pluralize:"n" }}{% elif round.kind == 'sort' %}Runde{{ round.count|pluralize:"n" }}{% elif round.kind == 'image' %}Bild{{ round.count|pluralize:"ern" }}{% elif round.kind == 'hint' %}Begriff{{ round.count|pluralize:"en" }}{% else %}Frage{{ round.count|pluralize:"n" }}{% endif %}.</p>
+            {% if round.preview %}
+            {% elif round.user_id %}
+                {% if new_best %}<p class="mb-0 text-warning" id="new-best"><i class="fa-solid fa-star me-1" aria-hidden="true"></i>Deine Bestleistung in diesem Quiz!</p>
+                {% elif best is not None %}<p class="mb-0 text-muted">Deine Bestleistung: {{ best }} %</p>{% endif %}
+                {% if place %}<p class="mb-0 text-warning" id="place"><i class="fa-solid fa-ranking-star me-1" aria-hidden="true"></i>Platz {{ place }} in der Bestenliste</p>
+                {% elif round.count < ranked_length %}<p class="mb-0 small text-muted">Für die Bestenliste zählen Runden ab {{ ranked_length }} Fragen.</p>{% endif %}
+            {% else %}
+                <p class="mb-0 mt-1" id="save-hint"><a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Anmelden</a>, um dein Ergebnis zu speichern und deine Bestleistung zu sehen.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 my-3">
+        <form method="post" action="{% url 'play:start' category.pk %}" class="m-0">
+            {% csrf_token %}<input type="hidden" name="length" value="{{ length }}">{% if round.preview %}<input type="hidden" name="probe" value="1">{% endif %}
+            <button class="btn btn-primary" type="submit" id="play-again"><i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Nochmal</button>
+        </form>
+        <a class="btn btn-outline-light" href="{% url 'play:catalog' %}?spielart={{ category.game_type_id }}">Anderes Quiz</a>
+        <button class="btn btn-outline-light" type="button" id="share" data-url="{{ share_url }}"
+                data-text="Ich habe {{ round.percent }} % im Quiz „{{ category.name_de }}“ geschafft. Schaffst du mehr?"><i class="fa-solid fa-share-nodes me-1" aria-hidden="true"></i>Teilen</button>
+        <span class="align-self-center small text-muted" id="share-note" role="status"></span>
+    </div>
+
+    {% if not round.preview %}
+    <section class="ql-tile mt-3" aria-labelledby="leaders-title">
+        <h2 class="h6" id="leaders-title"><i class="fa-solid fa-ranking-star me-2 text-warning" aria-hidden="true"></i>Bestenliste</h2>
+        {% include "_play_leaderboard.html" with highlight_round=round.pk %}
+    </section>
+    {% endif %}
+
+    <h2 class="h6 text-muted mt-4">Deine Antworten</h2>
+    <ol class="bz-answers">
+        {% for a in answers %}
+        <li class="{% if a.points == 10 %}is-right{% elif a.points == 0 %}is-wrong{% else %}is-partly{% endif %}">
+            <span class="bz-answer-prompt">{{ a.prompt }}</span>
+            <span class="bz-answer-detail">
+                {% if round.kind == 'hint' %}
+                    {% if a.points %}nach {{ a.answer.hints }} Hinweis{{ a.answer.hints|pluralize:"en" }}{% else %}{% if a.answer.choice %}{{ a.answer.choice }} · {% elif a.answer.late %}Zeit abgelaufen · {% endif %}richtig: {{ a.solution }}{% endif %}
+                {% elif round.kind == 'choice' or round.kind == 'image' %}
+                    {% if a.points %}{{ a.solution }}{% else %}{% if a.answer.choice %}{{ a.answer.choice }} · {% elif a.answer.late %}Zeit abgelaufen · {% endif %}richtig: {{ a.solution }}{% endif %}
+                {% else %}{{ a.solution }}{% endif %}
+            </span>
+            <span class="bz-answer-points">{{ a.points }}</span>
+        </li>
+        {% endfor %}
+    </ol>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const button = document.getElementById("share");
+    const note = document.getElementById("share-note");
+    button.addEventListener("click", async function () {
+        const data = { title: document.title, text: button.dataset.text, url: button.dataset.url };
+        if (navigator.share) {
+            try { await navigator.share(data); } catch (error) { /* closed by the person */ }
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(data.text + " " + data.url);
+            note.textContent = "Link kopiert.";
+        } catch (error) {
+            note.textContent = data.url;
+        }
+    });
+})();
+</script>
+{% endblock %}

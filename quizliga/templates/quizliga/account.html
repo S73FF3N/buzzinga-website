@@ -35,7 +35,7 @@
                     <td class="text-nowrap">{{ row.date|date:"d.m.Y" }}</td>
                     <td>
                         {% for part in row.parts %}{{ part.label }}{% if row.parts|length > 1 %} ({{ part.coins|stringformat:"+d" }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
-                        {% if row.result %}<br><small><a href="{% url 'gameFiles:quiz-result-detail' row.result.pk %}">{{ row.result.game_type.name_de }}-Quiz</a></small>{% endif %}
+                        {% if row.result %}<br><small><a href="{% url 'quizliga:result' row.result.pk %}">{{ row.result.game_type.name_de }}-Quiz</a></small>{% endif %}
                     </td>
                     <td class="text-end text-nowrap {% if row.amount < 0 %}ql-down{% else %}ql-up{% endif %}">{{ row.amount|stringformat:"+d" }} ⚡</td>
                 </tr>

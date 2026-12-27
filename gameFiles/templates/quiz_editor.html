@@ -1,0 +1,106 @@
+{% extends "index.html" %}
+
+{% block title %}{{ category.name_de }} bearbeiten{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small mb-2">
+        <li class="breadcrumb-item"><a href="{% url 'create:my-quizzes' %}">Meine Quizze</a></li>
+        {% if redaktion and not own %}<li class="breadcrumb-item"><a href="{% url 'create:review' %}">Prüfen</a></li>{% endif %}
+        <li class="breadcrumb-item active" aria-current="page">{{ category.name_de }}</li>
+    </ol>
+</nav>
+
+<div class="ql-head">
+    <div>
+        <h1>{% if category.logo %}<i class="fa fa-{{ category.logo }} me-2 text-warning" aria-hidden="true"></i>{% endif %}{{ category.name_de }}</h1>
+        <div class="small text-muted mt-1">
+            <span class="bz-status{% if status == 'published' or status == 'published_review' %} is-public{% endif %}" id="quiz-status">{{ status_label }}</span>
+            {{ category.game_type }}{% if not own %} · von {{ category.created_by.username }}{% endif %}
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if kind %}
+        <form method="post" action="{% url 'play:start' category.pk %}" class="m-0">
+            {% csrf_token %}<input type="hidden" name="probe" value="1"><input type="hidden" name="length" value="0">
+            <button class="btn btn-outline-light" type="submit" id="probe"><i class="fa-solid fa-flask me-1" aria-hidden="true"></i>Probespielen</button>
+        </form>
+        {% endif %}
+        <a class="btn btn-outline-light" href="{% url 'gamefiles:category-edit' category.pk %}" id="quiz-settings"><i class="fa-solid fa-gear me-1" aria-hidden="true"></i>Einstellungen</a>
+        <a class="btn btn-outline-light" href="{% url 'play:quiz' category.pk %}">Ansehen</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8 order-2 order-lg-1">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+            <h2 class="h5 m-0">{{ rows|length }} Frage{{ rows|length|pluralize:"n" }}{% if pending %} <span class="small text-muted fw-normal">· {{ pending }} noch nicht sichtbar</span>{% endif %}</h2>
+            {% if add_url %}<a class="btn btn-primary btn-sm" href="{{ add_url }}" id="question-add"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Frage hinzufügen</a>{% endif %}
+        </div>
+        <ul class="bz-editor-list" id="questions">
+            {% for r in rows %}
+            <li class="{% if not r.visible %}is-pending{% endif %}">
+                {% if r.image %}<img src="{{ r.image }}" alt="" class="bz-editor-thumb" loading="lazy">{% endif %}
+                <div class="bz-editor-text">
+                    <div class="bz-editor-title">{{ r.element.solution }}
+                        {% if not r.visible %}<span class="bz-status ms-1">{% if category.private %}Entwurf{% else %}wartet auf Prüfung{% endif %}</span>{% endif %}
+                        {% if r.element.explicit %}<span class="bz-status ms-1">explizit</span>{% endif %}
+                    </div>
+                    <div class="small text-muted">{{ r.detail }} · Schwierigkeit {{ r.element.difficulty }}{% if not r.mine %} · von {{ r.element.created_by.username }}{% endif %}</div>
+                </div>
+                <div class="bz-editor-actions">
+                    {% if redaktion and not category.private %}
+                    <form method="post" class="m-0">{% csrf_token %}
+                        <input type="hidden" name="element" value="{{ r.element.pk }}">
+                        {% if r.visible %}<button class="btn btn-outline-light btn-sm" name="action" value="hide" title="Ausblenden"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i><span class="visually-hidden">Ausblenden</span></button>
+                        {% else %}<button class="btn btn-outline-light btn-sm" name="action" value="show" title="Freigeben"><i class="fa-solid fa-check" aria-hidden="true"></i><span class="visually-hidden">Freigeben</span></button>{% endif %}
+                    </form>
+                    {% endif %}
+                    {% if r.may_edit %}
+                    <a class="btn btn-outline-light btn-sm" href="{{ r.edit_url }}">Bearbeiten</a>
+                    <form method="post" action="{{ r.delete_url }}" class="m-0" onsubmit="return confirm('Frage „{{ r.element.solution|escapejs }}“ löschen?');">{% csrf_token %}
+                        <button class="btn btn-outline-light btn-sm" title="Löschen"><i class="fa-solid fa-trash" aria-hidden="true"></i><span class="visually-hidden">Löschen</span></button>
+                    </form>
+                    {% endif %}
+                </div>
+            </li>
+            {% empty %}
+            <li class="text-muted">Noch keine Fragen. Leg mit „Frage hinzufügen“ los.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <aside class="col-lg-4 order-1 order-lg-2">
+        <section class="ql-tile h-auto" id="publish" aria-labelledby="publish-title">
+            <h2 class="h6" id="publish-title">Veröffentlichen</h2>
+            <ul class="bz-checks">
+                {% for c in checks %}<li class="{{ c.ok|yesno:'is-ok,is-missing' }}"><i class="fa-solid {{ c.ok|yesno:'fa-check,fa-xmark' }} me-2" aria-hidden="true"></i>{{ c.text }}</li>{% endfor %}
+            </ul>
+            <form method="post" class="d-flex flex-wrap gap-2 m-0">{% csrf_token %}
+                {% if redaktion %}
+                    {% if category.private or pending %}
+                    <button class="btn btn-primary btn-sm" name="action" value="publish" id="action-publish"{% if category.private and not ready %} disabled{% endif %}>
+                        {% if category.private %}Veröffentlichen{% else %}{{ pending }} Frage{{ pending|pluralize:"n" }} freigeben{% endif %}</button>
+                    {% endif %}
+                    {% if not category.private %}<button class="btn btn-outline-light btn-sm" name="action" value="unpublish" onclick="return confirm('Quiz wieder zum Entwurf machen?');">Zurückziehen</button>{% endif %}
+                    {% if category.review_requested_at and not own %}<button class="btn btn-outline-light btn-sm" name="action" value="withdraw">Einreichung ablehnen</button>{% endif %}
+                {% elif status == 'review' or status == 'published_review' %}
+                    <p class="small text-muted w-100 mb-1">Eingereicht am {{ category.review_requested_at|date:"d.m.Y, H:i" }}. Die Redaktion sieht es sich an.</p>
+                    <button class="btn btn-outline-light btn-sm" name="action" value="withdraw">Zurückziehen</button>
+                {% elif category.private %}
+                    <button class="btn btn-primary btn-sm" name="action" value="submit" id="action-submit"{% if not ready %} disabled{% endif %}>Zur Prüfung einreichen</button>
+                    {% if not ready %}<p class="small text-muted w-100 mb-0">Erst wenn alles grün ist, kannst du einreichen.</p>{% endif %}
+                {% elif pending %}
+                    <button class="btn btn-primary btn-sm" name="action" value="submit">Neue Fragen einreichen</button>
+                {% else %}
+                    <p class="small text-muted mb-0">Veröffentlicht. Neue oder geänderte Fragen prüft die Redaktion, bevor sie sichtbar werden.</p>
+                {% endif %}
+            </form>
+        </section>
+        <p class="small text-muted mt-2">{% if kind %}Mit <i>Probespielen</i> spielst du alle Fragen, auch die noch nicht sichtbaren; die Runde zählt nicht.{% else %}Probespielen geht, sobald das Quiz online spielbar ist{% if category.game_type_id == 1 or category.game_type_id == 3 %} (mindestens zwei Fragen){% endif %}.{% endif %}</p>
+        <form method="post" action="{% url 'gamefiles:category-delete' category.pk %}" class="mt-3" onsubmit="return confirm('Quiz „{{ category.name_de|escapejs }}“ mit allen Fragen löschen?');">{% csrf_token %}
+            <button class="btn btn-link btn-sm text-danger p-0" id="quiz-delete"><i class="fa-solid fa-trash me-1" aria-hidden="true"></i>Quiz löschen</button>
+        </form>
+    </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "index.html" %}
+{% load quizliga_tags %}
+
+{% block title %}Quizliga – {{ org.name }}{% endblock %}
+
+{% block content %}
+{% quizliga_nav "uebersicht" %}
+
+<div class="ql-head">
+    <h1>Quizliga {{ org.short_name|default:org.name }}</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="{% url 'quizliga:result-create' %}" id="result-create"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Ergebnis eintragen</a>
+        <a class="btn btn-outline-light" href="{% url 'quizliga:teams' %}"><i class="fa-solid fa-people-group me-1" aria-hidden="true"></i>Teams einteilen</a>
+    </div>
+</div>
+
+{% include "quizliga/_todo.html" %}
+
+<div class="ql-grid ql-grid-wide">
+    <section class="ql-tile" id="next-quiz" aria-labelledby="next-quiz-title">
+        <h2 class="h6" id="next-quiz-title">Als Nächstes</h2>
+        {% for plan in plans %}
+            <p class="mb-1"><a href="{% url 'quizliga:plan' plan.pk %}">Teams vom {{ plan.created_at|date:"d.m., H:i" }} Uhr</a>
+                <span class="text-muted small">· {{ plan.teams|length }} Teams{% if plan.fair %} · fair{% endif %}</span></p>
+        {% empty %}
+            <p class="text-muted mb-2">Keine Teams eingeteilt. Für den nächsten Quizabend Teams einteilen, dann kann getippt werden.</p>
+        {% endfor %}
+    </section>
+
+    <section class="ql-tile" id="my-standing" aria-labelledby="my-standing-title">
+        <h2 class="h6" id="my-standing-title">Du</h2>
+        {% if mine %}
+            <p class="mb-1">Rating <strong>{{ mine.rating }}</strong> nach {{ mine.quizzes }} Quizabend{{ mine.quizzes|pluralize:"en" }}{% if mine.provisional %} <span class="text-muted small">(vorläufig)</span>{% endif %}</p>
+        {% else %}
+            <p class="text-muted mb-1">Noch kein Quizabend gespielt.</p>
+        {% endif %}
+        <a class="small" href="{% url 'quizliga:me' %}">Mein Profil, Badges und Shop</a>
+    </section>
+</div>
+
+<div class="row g-3 mt-1">
+    <section class="col-md-6" aria-labelledby="leaders-title">
+        <div class="ql-tile">
+            <h2 class="h6" id="leaders-title">{% if season %}Saison {{ season.name }}{% else %}Rangliste{% endif %} · Top 5</h2>
+            {% if leaders %}
+            <ol class="mb-2 ps-3">
+                {% for e in leaders %}<li class="mb-1">{% include "quizliga/_person.html" with person=e.user %} · {{ e.rating }}{% if e.provisional %} <small class="text-muted">(vorläufig)</small>{% endif %}</li>{% endfor %}
+            </ol>
+            {% else %}
+            <p class="text-muted">Noch kein Rating berechnet.</p>
+            {% endif %}
+            <a class="small" href="{% url 'quizliga:leaderboard' %}">Ganze Rangliste</a>
+        </div>
+    </section>
+    <section class="col-md-6" aria-labelledby="latest-title">
+        <div class="ql-tile">
+            <h2 class="h6" id="latest-title">Letzte Quizabende</h2>
+            {% if latest %}
+            <ul class="list-unstyled mb-2">
+                {% for r in latest %}<li class="mb-1"><a href="{% url 'quizliga:result' r.pk %}">{{ r.game_type.name_de }} – {{ r.category_label }}</a>
+                    <span class="text-muted small">· {{ r.quiz_date|date:"d.m.Y" }} · Quizmaster {% player_name r.quizmaster portraits %}</span></li>{% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted">Noch keine Quizabende eingetragen.</p>
+            {% endif %}
+            <a class="small" href="{% url 'quizliga:results' %}">Alle Quizabende</a>
+        </div>
+    </section>
+</div>
+{% endblock %}

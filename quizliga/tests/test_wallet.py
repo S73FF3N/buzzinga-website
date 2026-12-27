@@ -73,7 +73,7 @@ class EarningTests(QuizFixtures, TestCase):
     def test_category_creator_earns_when_played(self):
         self.quiz([(9, ["anna"]), (5, ["ben"])])
         recompute_all()
-        self.assertIn("Deine Kategorie wurde gespielt",
+        self.assertIn("Dein Quiz wurde gespielt",
                       [p["label"] for e in XPEntry.objects.filter(user=self.admin) for p in e.coin_breakdown])
 
 

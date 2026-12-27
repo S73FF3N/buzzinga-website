@@ -10,7 +10,7 @@ class BaseFilter(django_filters.FilterSet):
     category = django_filters.ModelMultipleChoiceFilter(
         queryset=Category.objects.all(),
         widget=autocomplete.ModelSelect2Multiple(url='gamefiles:category-autocomplete'),
-        label="Kategorie"
+        label="Quiz"
     )
     private_new = django_filters.BooleanFilter(label='Privat')
 

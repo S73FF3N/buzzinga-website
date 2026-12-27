@@ -1,0 +1,20 @@
+{% extends "index.html" %}
+
+{% block title %}Prüfen{% endblock %}
+
+{% block content %}
+<div class="ql-head"><h1>Eingereichte Quizze</h1></div>
+<p class="ql-lead">Quizze und neue oder geänderte Fragen, die auf die Redaktion warten, die ältesten zuerst.</p>
+<ul class="bz-editor-list" id="review-list">
+    {% for q in quizzes %}
+    <li>
+        <div class="bz-editor-text">
+            <div class="bz-editor-title"><a href="{% url 'create:editor' q.category.pk %}">{{ q.category.name_de }}</a> <span class="bz-status ms-1">{{ q.status }}</span></div>
+            <div class="small text-muted">{{ q.category.game_type }} · von {{ q.category.created_by.username }} · eingereicht {{ q.category.review_requested_at|date:"d.m.Y, H:i" }} · {{ q.pending }} Frage{{ q.pending|pluralize:"n" }} offen{% if not q.ready and q.category.private %} · Prüfliste nicht erfüllt{% endif %}</div>
+        </div>
+    </li>
+    {% empty %}
+    <li class="text-muted">Nichts zu prüfen.</li>
+    {% endfor %}
+</ul>
+{% endblock %}

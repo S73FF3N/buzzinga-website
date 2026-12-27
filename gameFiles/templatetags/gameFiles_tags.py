@@ -30,3 +30,26 @@ def get_field(form, field_name):
         return form[field_name]
     except (KeyError, TypeError):
         return None
+
+AREAS = {"play": "spielen", "quizliga": "quizliga", "create": "erstellen", "offline": "offline"}
+
+
+@register.simple_tag(takes_context=True)
+def buzzinga_area(context):
+    """The area of Buzzinga the page belongs to: spielen, quizliga, erstellen, offline or "" (start page).
+
+    By URL namespace; the editors and the content table still live under /buzzinga/spiele/ and
+    /accounts/profile/ and belong to Erstellen, the downloads belong to Spielen.
+    """
+    request = context.get("request")
+    match = getattr(request, "resolver_match", None)
+    if match is None:
+        return ""
+    if match.namespace in AREAS:
+        return AREAS[match.namespace]
+    name = match.url_name or ""
+    if match.namespace == "gamefiles":
+        return "spielen" if name.endswith("-download") else "erstellen"
+    if match.namespace == "accounts" and name.startswith(("profile", "download")):
+        return "erstellen"
+    return ""

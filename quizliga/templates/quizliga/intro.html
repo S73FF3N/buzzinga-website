@@ -1,0 +1,28 @@
+{% extends "index.html" %}
+
+{% block title %}Quizliga{% endblock %}
+
+{% block content %}
+<div class="mx-auto" style="max-width: 760px;" id="quizliga-intro">
+    <h1>Die Quizliga</h1>
+    <p class="ql-lead">Für Firmen, Vereine, Freundeskreise und Familien, die regelmäßig gegeneinander quizzen: Quizabende planen, Ergebnisse eintragen und sehen, wer vorne liegt.</p>
+
+    <div class="ql-grid ql-grid-wide my-4">
+        <div class="ql-tile"><h2 class="h6"><i class="fa-solid fa-people-group text-warning me-2" aria-hidden="true"></i>Faire Teams</h2><p class="small text-muted mb-0">Der Teamgenerator teilt nach Rating ein; vor dem Quiz kann getippt werden.</p></div>
+        <div class="ql-tile"><h2 class="h6"><i class="fa-solid fa-ranking-star text-warning me-2" aria-hidden="true"></i>Rangliste und Saisons</h2><p class="small text-muted mb-0">Ein Rating pro Person, Saisons mit Podium und Preisen.</p></div>
+        <div class="ql-tile"><h2 class="h6"><i class="fa-solid fa-medal text-warning me-2" aria-hidden="true"></i>Badges und Avatare</h2><p class="small text-muted mb-0">Level, Badges und Geistesblitze für den Avatar-Shop.</p></div>
+    </div>
+
+    {% if not user.is_authenticated %}
+        <p>Die Quizliga gibt es innerhalb einer Organisation. Melde dich an, um einer beizutreten oder eine anzulegen.</p>
+        <a class="btn btn-primary" href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Anmelden</a>
+        <a class="btn btn-outline-light" href="{% url 'account_signup' %}">Registrieren</a>
+    {% elif org %}
+        <p>Für „{{ org.name }}“ ist die Quizliga nicht freigeschaltet.{% if my_orgs %} Wechsle oben rechts in eine andere Organisation, oder frag die Verwaltung.{% endif %}</p>
+        {% if may_create %}<a class="btn btn-outline-light" href="{% url 'organization-new' %}">Weitere Organisation anlegen</a>{% endif %}
+    {% else %}
+        <p>Du gehörst noch zu keiner Organisation mit Quizliga. Lass dich einladen{% if may_create %}, oder lege selbst eine an{% endif %}.</p>
+        {% if may_create %}<a class="btn btn-primary" href="{% url 'organization-new' %}" id="organization-new">Organisation anlegen</a>{% endif %}
+    {% endif %}
+</div>
+{% endblock %}

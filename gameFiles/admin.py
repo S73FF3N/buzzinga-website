@@ -9,6 +9,7 @@ from django.contrib.auth import get_user_model
 from django.utils.timezone import now
 from django.contrib.auth.models import User
 from .models import (
+    PlayAnswer, PlayRound,
     GameType, Category, Sound, Image, Question, Hints,
     WhoKnowsMore, WhoKnowsMoreElement, Sort, SortElement, SORT_GAME_TYPE_ID, QuizGameResult, QuizTeam
 )
@@ -223,3 +224,21 @@ class SortAdmin(JsonUploadMixin, admin.ModelAdmin):
                 SortElement(category_element=sort_round, name=e["name"], value=e["value"], display=e.get("display", ""))
                 for e in entry["elements"]
             ])
+
+
+class PlayAnswerInline(admin.TabularInline):
+    model = PlayAnswer
+    extra = 0
+    can_delete = False
+    readonly_fields = ("position", "prompt", "solution", "answer", "points", "seconds")
+    fields = readonly_fields
+
+
+@admin.register(PlayRound)
+class PlayRoundAdmin(admin.ModelAdmin):
+    list_display = ("category", "user", "kind", "score", "max_score", "started_at", "finished_at")
+    list_filter = ("kind",)
+    search_fields = ("category__name_de", "user__username")
+    raw_id_fields = ("category", "user")
+    readonly_fields = ("token", "kind", "element_ids", "position", "state", "score", "max_score", "finished_at")
+    inlines = [PlayAnswerInline]

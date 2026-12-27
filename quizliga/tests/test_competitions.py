@@ -35,7 +35,7 @@ class CompetitionTests(QuizFixtures, TestCase):
         for i, (points, names) in enumerate(teams):
             data[f"teams-{i}-points"] = str(points)
             data[f"teams-{i}-members"] = [self.users[n].pk for n in names]
-        return self.client.post(reverse("gameFiles:quiz-result-create"), data)
+        return self.client.post(reverse("quizliga:result-create"), data)
 
     def test_only_participants_can_play(self):
         self.client.force_login(self.users["anna"])
@@ -52,10 +52,10 @@ class CompetitionTests(QuizFixtures, TestCase):
 
     def test_choices_follow_participation(self):
         self.client.force_login(self.users["carla"])  # only in the main competition
-        form = self.client.get(reverse("gameFiles:quiz-result-create")).context["form"]
+        form = self.client.get(reverse("quizliga:result-create")).context["form"]
         self.assertEqual(list(form.fields["competition"].queryset), [self.group])
         self.client.force_login(self.admin)  # organisation admin: all of them
-        form = self.client.get(reverse("gameFiles:quiz-result-create")).context["form"]
+        form = self.client.get(reverse("quizliga:result-create")).context["form"]
         self.assertEqual(set(form.fields["competition"].queryset), {self.group, self.lunch})
 
     def test_archived_takes_no_results(self):
@@ -74,12 +74,12 @@ class CompetitionTests(QuizFixtures, TestCase):
         self.quiz([(9, ["anna"]), (4, ["carla"])], day=1)  # main competition
         recompute_all()
         self.client.force_login(self.users["anna"])
-        response = self.client.get(reverse("gameFiles:leaderboard") + f"?tab=rating&competition={self.lunch.pk}")
+        response = self.client.get(reverse("quizliga:leaderboard") + f"?tab=rating&competition={self.lunch.pk}")
         self.assertEqual([e["user"].username for e in response.context["rating_entries"]], ["anna"])
         # the competition chosen last is the default; "" shows all competitions
-        response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=rating")
+        response = self.client.get(reverse("quizliga:leaderboard") + "?tab=rating")
         self.assertEqual(response.context["filterset"].form.cleaned_data["competition"], self.lunch)
-        response = self.client.get(reverse("gameFiles:leaderboard") + "?tab=rating&competition=")
+        response = self.client.get(reverse("quizliga:leaderboard") + "?tab=rating&competition=")
         self.assertEqual({e["user"].username for e in response.context["rating_entries"]}, {"anna", "carla"})
 
     def test_season_admin(self):
