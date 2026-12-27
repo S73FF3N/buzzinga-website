@@ -288,6 +288,11 @@ class LivePageTests(LiveFixtures, TestCase):
                              reverse("quizliga:live-screen", args=[game.token]))
         page = self.client.get(reverse("quizliga:live-screen", args=[game.token]))
         self.assertContains(page, 'data-master="0"')
+        # the screen fills the window without scrolling: no navigation, boxes that live.js fits
+        self.assertNotContains(page, "bz-tabbar")
+        self.assertContains(page, "overflow: hidden")
+        self.assertContains(page, 'id="live-board-box"')
+        self.assertContains(page, 'id="live-side-box"')
         state = self.client.get(reverse("quizliga:live-state", args=[game.token])).json()
         self.assertEqual(state["phase"], live.READY)
         self.assertTrue(all(a["text"] is None for a in state["board"]["answers"]))

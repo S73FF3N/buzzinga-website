@@ -3,6 +3,9 @@
 
 {% block title %}{{ game.category.name_de }} – Live{% endblock %}
 
+{% block head %}{% if not master %}<style>html, body { overflow: hidden; height: 100%; }</style>{% endif %}{% endblock %}
+{% block navbar %}{% if master %}{{ block.super }}{% endif %}{% endblock %}
+
 {% block content %}
 <div class="bz-live{% if not master %} bz-live-screen{% endif %}" id="live"
      data-state-url="{% url 'quizliga:live-state' game.token %}{% if not master %}?screen=1{% endif %}"
@@ -26,11 +29,11 @@
 
     <div class="bz-live-layout">
         <div class="bz-live-main">
-            <section class="bz-live-board" id="live-board" aria-live="polite"><p class="text-muted">Lädt …</p></section>
+            <section class="bz-live-board" id="live-board-box"><div class="bz-live-fit" id="live-board" aria-live="polite"><p class="text-muted">Lädt …</p></div></section>
             <p class="bz-live-message" id="live-message" role="status"></p>
             {% if master %}<div class="bz-live-controls" id="live-controls"></div>{% endif %}
         </div>
-        <aside class="bz-live-side">
+        <aside class="bz-live-side" id="live-side-box"><div class="bz-live-fit" id="live-side">
             <ol class="bz-live-teams" id="live-teams" aria-label="Teams"></ol>
             <p class="bz-live-target small text-muted" id="live-target"></p>
             {% if master %}
@@ -41,7 +44,7 @@
                 <p class="mb-0" data-kind="sort">Sortieren: Nummer des Elements, <kbd>Enter</kbd>, dann Nummer des Platzes, <kbd>Enter</kbd>. <kbd>⌫</kbd> hebt die Auswahl auf.</p>
             </div>
             {% endif %}
-        </aside>
+        </div></aside>
     </div>
 </div>
 {% endblock %}

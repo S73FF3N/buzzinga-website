@@ -114,6 +114,43 @@
     messageEl.className = "bz-live-message" + (error || s.tone === "wrong" ? " is-wrong" : s.tone === "right" ? " is-right" : "");
     if (master) renderControls();
     tick();
+    fitScreen();
+  }
+
+  // --- Screen: everything fits, nothing scrolls --------------------------------------------------
+  // The board and the team list are scaled (CSS transform) to the largest size at which their whole
+  // content fits into their box: smaller for long lists, larger on a big screen.
+
+  const MAX_SCALE = 2;
+
+  function fit(box, inner) {
+    if (!box || !inner) return;
+    const style = getComputedStyle(box);
+    const width = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const height = box.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    if (width <= 0 || height <= 0) return;
+    const fits = (scale) => {
+      inner.style.width = `${width / scale}px`;
+      return inner.scrollHeight * scale <= height + 0.5;
+    };
+    let low = 0.15;
+    let high = MAX_SCALE;
+    if (fits(high)) low = high;
+    else {
+      for (let i = 0; i < 14; i += 1) {
+        const mid = (low + high) / 2;
+        if (fits(mid)) low = mid;
+        else high = mid;
+      }
+    }
+    inner.style.width = `${width / low}px`;
+    inner.style.transform = `scale(${low})`;
+  }
+
+  function fitScreen() {
+    if (master) return;
+    fit(document.getElementById("live-board-box"), board);
+    fit(document.getElementById("live-side-box"), document.getElementById("live-side"));
   }
 
   function renderTeams() {
@@ -259,7 +296,7 @@
 
     board.replaceChildren(
       roundTitle(b.title),
-      el("div", { class: "bz-live-sort-grid" }, [
+      el("div", { class: "bz-live-sort-grid" + (reveal ? " is-solution" : "") }, [
         el("div", {}, [list]),
         reveal ? null : el("div", {}, [el("p", { class: "bz-sort-label", text: master && open ? (selected === null ? "Element wählen, dann den Platz:" : "Jetzt den Platz wählen:") : "Noch einzusortieren:" }), pool]),
       ]),
@@ -344,6 +381,12 @@
       if (document.fullscreenElement) document.exitFullscreen();
       else if (root.requestFullscreen) root.requestFullscreen();
     });
+  }
+
+  if (!master) {
+    window.addEventListener("resize", fitScreen);
+    document.addEventListener("fullscreenchange", () => setTimeout(fitScreen, 50));
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitScreen);
   }
 
   load();
