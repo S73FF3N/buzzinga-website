@@ -521,7 +521,8 @@ a.bz-quiz:hover { border-color: var(--bq-accent); background: var(--bq-surface-2
 .bz-live-team-score { font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
 .bz-live-team-score.is-best { color: var(--bq-accent); }
 .bz-live-team.is-turn { border: 2px solid var(--bq-brand); background: rgba(217, 83, 79, .15); }
-.bz-live-team.is-out { opacity: .45; text-decoration: line-through; }
+.bz-live-team.is-out { opacity: .45; }
+.bz-live-team.is-out .bz-live-team-name { text-decoration: line-through; }
 .bz-live-team.is-point, .bz-live-team.is-winner { border-color: #3fb950; background: rgba(63, 185, 80, .15); }
 .bz-live-clock { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--bq-accent); }
 .bz-live-clock.is-low { color: #ff7b72; }
@@ -601,3 +602,8 @@ button.bz-live-pool-item:hover { border-color: var(--bq-accent); }
 }
 .bz-live-sort-grid.is-solution { grid-template-columns: minmax(0, 1fr) !important; }
 .bz-live-screen .bz-live-team-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+/* Live-Quiz: players below the team name */
+.bz-live-team-info { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.bz-live-team-info .bz-live-team-name { flex: none; }
+.bz-live-team-members { font-size: .8em; font-weight: 400; color: var(--bq-muted); line-height: 1.25; overflow-wrap: anywhere; }
+.bz-live-final li { align-items: center; gap: 1rem; }
