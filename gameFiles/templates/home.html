@@ -13,7 +13,18 @@
 <div class="bz-areas" id="areas">
     <section class="bz-area bz-area-main" id="area-play" aria-labelledby="area-play-title">
         <h2 id="area-play-title"><i class="fa-solid fa-play" aria-hidden="true"></i>Spielen</h2>
-        <p>Such dir ein Quiz aus: Bilder, Fragen, Wer weiß mehr?, Sortieren und mehr. Online spielen im Browser kommt bald; bis dahin kannst du jedes Quiz für das Offline-Spiel herunterladen.</p>
+        <p>Spiel direkt im Browser: Multiple Choice, Bilderquiz, Wer weiß mehr? und Sortieren. Ohne Anmeldung, mit Konto wird dein Ergebnis gespeichert.</p>
+        {% if featured %}
+        <form method="post" action="{% url 'play:start' featured.category.pk %}" class="bz-hero" id="play-featured">
+            {% csrf_token %}<input type="hidden" name="length" value="{{ featured.length }}">
+            <div>
+                <span class="small text-muted">{% if featured.plays %}Beliebt · {{ featured.plays }}-mal gespielt{% else %}Neu{% endif %}</span>
+                <h3 class="h4 m-0">{% if featured.category.logo %}<i class="fa fa-{{ featured.category.logo }} me-2 text-warning" aria-hidden="true"></i>{% endif %}<a href="{% url 'play:quiz' featured.category.pk %}">{{ featured.category.name_de }}</a></h3>
+                <span class="small text-muted">{{ featured.category.game_type }}</span>
+            </div>
+            <button class="btn btn-primary btn-lg" type="submit"><i class="fa-solid fa-play me-1" aria-hidden="true"></i>Jetzt spielen</button>
+        </form>
+        {% endif %}
         {% if newest_quizzes %}
         <h3 class="h6 text-muted mt-2 mb-0">Neue Quizze</h3>
         <div class="bz-quiz-grid">
@@ -21,6 +32,7 @@
             <a class="bz-quiz" href="{% url 'play:quiz' c.pk %}">
                 <span class="bz-quiz-title">{% if c.logo %}<i class="fa fa-{{ c.logo }}" aria-hidden="true"></i>{% endif %}{{ c.name_de }}</span>
                 <span class="bz-quiz-meta">{{ c.game_type }} · {{ c.file_count }} Frage{{ c.file_count|pluralize:"n" }}</span>
+                {% if c.game_type_id in playable %}<span class="bz-online mt-auto"><i class="fa-solid fa-play" aria-hidden="true"></i> online</span>{% endif %}
             </a>
             {% endfor %}
         </div>

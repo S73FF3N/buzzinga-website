@@ -19,6 +19,7 @@ from .forms import CategoryForm, ImageForm, ImageEditForm, SoundForm, QuestionFo
 from .filters import QuizGameResultFilter
 from .services.leaderboard import compute_leaderboard
 from .services.quiz_results import open_results_for
+from .services import play
 from quizliga.models import RatingSnapshot
 from quizliga.services import rating, reviews
 from quizliga.services import seasons as quiz_seasons
@@ -82,16 +83,32 @@ def home(request):
     from buzzinga_website.new_organization import may_create
 
     newest = list(public_quizzes()[:6])
+    featured = _featured_quiz(request.user)
     member = request.user.is_authenticated and quiz_org(request) is not None
     drafts = (Category.objects.filter(created_by=request.user).order_by('-created_on')[:3]
               if request.user.is_authenticated else [])
     return render(request, 'home.html', {
         'newest_quizzes': newest,
+        'featured': featured,
+        'playable': play.playable_game_types(),
         'game_types': GameType.objects.filter(available=True),
         'quizliga_member': member,
         'may_create_org': request.user.is_authenticated and may_create(request.user),
         'my_latest': drafts,
     })
+
+
+def _featured_quiz(user):
+    """The quiz offered first on the start page: the most played lately, else the newest that can be played."""
+    candidates = public_quizzes().filter(game_type__in=play.playable_game_types())
+    by_id = {c.pk: c for c in candidates.filter(pk__in=play.most_played()[:20])}
+    ordered = [by_id[pk] for pk in play.most_played()[:20] if pk in by_id] + list(candidates[:5])
+    for category in ordered:
+        kind = play.playable(category, user)
+        if kind:
+            return {'category': category, 'kind': kind, 'length': play.LENGTHS[kind][0],
+                    'plays': play.plays_of(category)}
+    return None
 
 
 def catalog(request):
@@ -107,16 +124,22 @@ def catalog(request):
     query = request.GET.get('q', '').strip()
     if query:
         quizzes = quizzes.filter(name_de__icontains=query)
+    online = request.GET.get('online') == '1'
+    if online:
+        quizzes = quizzes.filter(game_type__in=play.playable_game_types())
     return render(request, 'catalog.html', {
-        'quizzes': quizzes, 'game_types': game_types, 'selected': selected, 'query': query,
+        'quizzes': quizzes, 'game_types': game_types, 'selected': selected, 'query': query, 'online': online,
+        'playable': play.playable_game_types(),
     })
 
 
 def category_detail(request, pk):
     """The page of one quiz: what it is, and how to play it (online soon, offline by download)."""
     category = get_object_or_404(Category.objects.select_related('game_type', 'created_by'), pk=pk)
-    if category.private and category.created_by_id != request.user.pk and not request.user.is_staff:
+    if not play.may_view(category, request.user):
         raise Http404
+    kind = play.playable(category, request.user)
+    lengths = play.length_choices(kind, play.elements(category, request.user, kind).count()) if kind else []
 
     # Mapping game type IDs to download URLs
     download_urls = {
@@ -136,6 +159,11 @@ def category_detail(request, pk):
         "category_download_url": category_download_url,
         "review_summary": reviews.category_summary(category),
         "own": category.created_by_id == request.user.pk,
+        "kind": kind,
+        "lengths": lengths,
+        "default_length": play.default_length(lengths),
+        "plays": play.plays_of(category),
+        "best": play.best_of(category, request.user),
     })
 
 

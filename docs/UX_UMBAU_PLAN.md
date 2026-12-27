@@ -13,7 +13,7 @@ Entschieden (26.12.2026), alle Empfehlungen aus Abschnitt 6 angenommen:
 - `/buzzinga/` bleibt eigene Startseite (2.4).
 - Sichtbarkeit „nur meine Organisation“ später (Phase 4/5).
 
-Stand: **Phase 1 umgesetzt** (Abschnitt 7).
+Stand: **Phase 1 umgesetzt** (Abschnitt 7), **Phase 2 umgesetzt** (Abschnitt 8).
 
 ## 0a. Ziel
 
@@ -236,3 +236,35 @@ Bewusst noch nicht in Phase 1:
 ### Einspielen
 
 Keine Migration. Nach dem Deploy einmal prüfen: `/buzzinga/spiele/leaderboard/` leitet auf `/buzzinga/quizliga/rangliste/` um, und das Windows-Spiel lädt Ergebnisse weiter über `/buzzinga/spiele/api/quiz-results/`.
+
+## 8. Phase 2: Spielen-MVP umgesetzt (27.12.2026)
+
+Online spielen, allein, ohne Konto: **Multiple Choice, Bilderquiz, Wer weiß mehr?, Sortieren**.
+
+- **Ablauf:** Quiz-Seite → Länge wählen (z. B. 10/20/alle Fragen, 1/3/alle Listen, 3/5/alle Runden; nur was das Quiz hergibt) → „Jetzt spielen“ → Fragen nacheinander → Ergebnisseite mit Prozent, Punkten, allen Antworten, „Nochmal“ und „Anderes Quiz“.
+- **Server als Schiedsrichter** (`gameFiles/services/play.py`): wählt und mischt die Fragen, merkt sich je Frage, was angezeigt wurde, und prüft die Antworten. Der Browser bekommt keine Lösung vor seiner Antwort; die Zeit wird auf dem Server gemessen (3 Sekunden Kulanz).
+- **Spielarten:**
+  - Multiple Choice: Lösung + drei falsche Optionen gemischt, 20 Sekunden.
+  - Bilderquiz: vier Optionen aus den Lösungen anderer Bilder desselben Quiz (braucht mindestens zwei Bilder), Urheber und Lizenz unter dem Bild, 20 Sekunden.
+  - Wer weiß mehr?: Freitext, Groß-/Kleinschreibung, Akzente, Satzzeichen, Artikel und Zusätze in Klammern egal, Tippfehler bis 1 (bis 7 Buchstaben) bzw. 2 (länger), Wörter bis 3 Buchstaben exakt. Zeit 30 s + 6 s je Antwort (60–300 s). Punkte nach Anteil gefundener Antworten.
+  - Sortieren: Referenz mit Wert, die anderen gemischt; Ziehen am Griff (Maus und Touch) oder Pfeiltasten. Punkte nach dem Anteil richtig geordneter Paare, gleiche Werte gelten als austauschbar.
+- **Je Frage 10 Punkte**; Ergebnis in Prozent.
+- **Gäste:** Runde gehört dem Browser (Sitzung), wird nach 30 Tagen gelöscht; wer sich danach im selben Browser anmeldet, bekommt sie ins Konto. Explizite Fragen nur für Angemeldete.
+- **Angemeldete:** Runden gespeichert, Bestleistung je Quiz auf Quiz- und Ergebnisseite.
+- **Entwürfe** kann ihr Autor schon spielen (Probespiel, inklusive unveröffentlichter Fragen).
+- **Startseite:** Hero „Jetzt spielen“ mit dem meistgespielten Quiz der letzten 30 Tage (sonst dem neuesten spielbaren). **Katalog:** Markierung „online“ und Filter „Online spielbar“.
+- Audioquiz und 10 Hinweise zeigen weiter „gibt es online noch nicht“.
+- Datenschutzerklärung um gespeicherte Runden und das Sitzungs-Cookie für Gäste ergänzt.
+
+Technisch: Modelle `PlayRound` und `PlayAnswer` in `gameFiles` (Migration `0024_play_rounds`), abweichend vom Plan keine eigene App `play` – so braucht der Server keine Änderung an `INSTALLED_APPS`. Views `gameFiles/play_views.py`, Oberfläche `gameFiles/static/js/play.js` (ohne Bibliotheken), Templates `play_round.html`, `play_result.html`. URLs unter `/buzzinga/spielen/`: `<quiz>/start/`, `runde/<token>/`, `runde/<token>/frage/`, `runde/<token>/antwort/`. Runden im Admin unter „Online-Runden“. Tests: `gameFiles/tests/test_play.py`.
+
+Offen für Phase 3: Bestenliste je Quiz (die Daten sind da), 10 Hinweise, Audioquiz (nach Klärung der Rechte), Quiz des Tages, Teilen.
+
+### Einspielen
+
+```bash
+python manage.py migrate
+python manage.py collectstatic --noinput
+```
+
+`collectstatic`, weil `gameFiles/static/js/play.js` neu ist und `custom.css` sich geändert hat.

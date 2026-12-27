@@ -1,0 +1,45 @@
+{% extends "index.html" %}
+
+{% block title %}Ergebnis – {{ category.name_de }}{% endblock %}
+
+{% block content %}
+<div class="bz-play mx-auto" id="play-result">
+    <p class="small mb-1"><a href="{% url 'play:quiz' category.pk %}">{{ category.name_de }}</a> · {{ category.game_type }}</p>
+    <div class="bz-result">
+        <div class="bz-result-percent">{{ round.percent }} %</div>
+        <div>
+            <h1 class="h3 mb-1">{% if round.percent >= 90 %}Hervorragend!{% elif round.percent >= 70 %}Stark!{% elif round.percent >= 40 %}Gut gespielt!{% else %}Weiter üben!{% endif %}</h1>
+            <p class="mb-0 text-muted">{{ round.score }} von {{ round.max_score }} Punkten aus {{ round.count }} {% if round.kind == 'list' %}Liste{{ round.count|pluralize:"n" }}{% elif round.kind == 'sort' %}Runde{{ round.count|pluralize:"n" }}{% elif round.kind == 'image' %}Bild{{ round.count|pluralize:"ern" }}{% else %}Frage{{ round.count|pluralize:"n" }}{% endif %}.</p>
+            {% if round.user_id %}
+                {% if new_best %}<p class="mb-0 text-warning" id="new-best"><i class="fa-solid fa-star me-1" aria-hidden="true"></i>Deine Bestleistung in diesem Quiz!</p>
+                {% elif best is not None %}<p class="mb-0 text-muted">Deine Bestleistung: {{ best }} %</p>{% endif %}
+            {% else %}
+                <p class="mb-0 mt-1" id="save-hint"><a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Anmelden</a>, um dein Ergebnis zu speichern und deine Bestleistung zu sehen.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 my-3">
+        <form method="post" action="{% url 'play:start' category.pk %}" class="m-0">
+            {% csrf_token %}<input type="hidden" name="length" value="{{ length }}">
+            <button class="btn btn-primary" type="submit" id="play-again"><i class="fa-solid fa-rotate-right me-1" aria-hidden="true"></i>Nochmal</button>
+        </form>
+        <a class="btn btn-outline-light" href="{% url 'play:catalog' %}?spielart={{ category.game_type_id }}">Anderes Quiz</a>
+    </div>
+
+    <h2 class="h6 text-muted mt-4">Deine Antworten</h2>
+    <ol class="bz-answers">
+        {% for a in answers %}
+        <li class="{% if a.points == 10 %}is-right{% elif a.points == 0 %}is-wrong{% else %}is-partly{% endif %}">
+            <span class="bz-answer-prompt">{{ a.prompt }}</span>
+            <span class="bz-answer-detail">
+                {% if round.kind == 'choice' or round.kind == 'image' %}
+                    {% if a.points %}{{ a.solution }}{% else %}{% if a.answer.choice %}{{ a.answer.choice }} · {% elif a.answer.late %}Zeit abgelaufen · {% endif %}richtig: {{ a.solution }}{% endif %}
+                {% else %}{{ a.solution }}{% endif %}
+            </span>
+            <span class="bz-answer-points">{{ a.points }}</span>
+        </li>
+        {% endfor %}
+    </ol>
+</div>
+{% endblock %}

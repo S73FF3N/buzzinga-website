@@ -7,11 +7,15 @@ Each list is included with its own namespace in the project's urls.py:
 
 from django.urls import path
 
-from . import views
+from . import play_views, views
 
 play = ([
     path('', views.catalog, name='catalog'),
     path('<int:pk>/', views.category_detail, name='quiz'),
+    path('<int:pk>/start/', play_views.start, name='start'),
+    path('runde/<uuid:token>/', play_views.round_page, name='round'),
+    path('runde/<uuid:token>/frage/', play_views.question, name='question'),
+    path('runde/<uuid:token>/antwort/', play_views.answer, name='answer'),
 ], 'play')
 
 create = ([

@@ -17,6 +17,7 @@ def upload_storage():
     return FileSystemStorage(location=settings.UPLOAD_ROOT, base_url='/uploads')
 
 import random
+import uuid
 
 DIFFICULTY = [(i + 1, i + 1) for i in range(10)]
 
@@ -65,19 +66,14 @@ class Category(models.Model):
     created_on = models.DateTimeField(auto_now_add=True, db_index=True)
     created_by = models.ForeignKey('auth.User', default=1, on_delete=models.SET_DEFAULT)
 
-    def get_related_objects(self):
-        model_map = {
-            2: self.sounds,
-            1: self.images,
-            4: self.questions,
-            3: self.hints,
-            5: self.whoknowsmoreelements,
-            SORT_GAME_TYPE_ID: self.sorts,
-        }
-        related_manager = model_map.get(self.game_type.id)
+    # Spielart (id) → related name of its elements
+    ELEMENTS = {1: "images", 2: "sounds", 3: "hints", 4: "questions", 5: "whoknowsmoreelements",
+                SORT_GAME_TYPE_ID: "sorts"}
 
-        if related_manager:
-            return related_manager.all()
+    def get_related_objects(self):
+        related_name = self.ELEMENTS.get(self.game_type_id)
+        if related_name:
+            return getattr(self, related_name).all()
         return []
 
     def amount_files(self):
@@ -384,3 +380,64 @@ class QuizTeam(models.Model):
     @property
     def label(self):
         return self.name or f"Team {self.slot}"
+
+
+class PlayRound(models.Model):
+    """One round of a quiz played online, alone (Bereich Spielen).
+
+    The server keeps the state: which questions in which order (``element_ids``), where the player is
+    (``position``) and what the current question showed (``state``: options, start time, found answers).
+    The browser never gets a solution before it has answered. Guests own their rounds through their
+    session; signing in afterwards attaches the round to the account.
+    """
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name="play_rounds",
+                                 verbose_name="Quiz")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name="play_rounds",
+                             verbose_name="Spieler")
+    kind = models.CharField(max_length=10, verbose_name="Art")
+    length = models.PositiveSmallIntegerField(default=0, verbose_name="Gewählte Länge (0 = alle)")
+    element_ids = models.JSONField(default=list)
+    position = models.PositiveSmallIntegerField(default=0)
+    state = models.JSONField(default=dict, blank=True)
+    score = models.PositiveIntegerField(default=0, verbose_name="Punkte")
+    max_score = models.PositiveIntegerField(default=0, verbose_name="Höchstpunktzahl")
+    started_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    finished_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        verbose_name = "Online-Runde"
+        verbose_name_plural = "Online-Runden"
+
+    def __str__(self):
+        return f"{self.category} ({self.started_at:%d.%m.%Y %H:%M})"
+
+    @property
+    def count(self):
+        return len(self.element_ids)
+
+    @property
+    def finished(self):
+        return self.finished_at is not None
+
+    @property
+    def percent(self):
+        return round(100 * self.score / self.max_score) if self.max_score else 0
+
+
+class PlayAnswer(models.Model):
+    """The answer to one question of a ``PlayRound``, with what was asked and the right solution."""
+    round = models.ForeignKey(PlayRound, on_delete=models.CASCADE, related_name="answers")
+    position = models.PositiveSmallIntegerField()
+    element_id = models.PositiveIntegerField()
+    prompt = models.CharField(max_length=200, blank=True)
+    solution = models.CharField(max_length=200, blank=True)
+    answer = models.JSONField(default=dict, blank=True)
+    points = models.PositiveSmallIntegerField(default=0)
+    seconds = models.FloatField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["round", "position"]
+        unique_together = ("round", "position")

@@ -1,0 +1,25 @@
+{% extends "index.html" %}
+{% load static %}
+
+{% block title %}{{ category.name_de }} – Spielen{% endblock %}
+
+{% block content %}
+<div class="bz-play mx-auto" id="play"
+     data-question-url="{{ question_url }}" data-answer-url="{{ answer_url }}" data-quiz-url="{% url 'play:quiz' category.pk %}">
+    {% csrf_token %}
+    <div class="bz-play-head">
+        <a class="small text-muted" href="{% url 'play:quiz' category.pk %}"><i class="fa-solid fa-xmark me-1" aria-hidden="true"></i>{{ category.name_de }}</a>
+        <span class="bz-play-progress" id="play-progress"></span>
+        <span class="bz-play-score" id="play-score" title="Punkte"></span>
+    </div>
+    <div class="bz-timer" id="play-timer" hidden><div class="bz-timer-bar"></div></div>
+    <div id="play-stage" class="bz-play-stage" aria-live="polite">
+        <p class="text-muted">Lädt …</p>
+    </div>
+    <noscript><p class="alert alert-warning">Zum Online-Spielen braucht dein Browser JavaScript.</p></noscript>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/play.js' %}"></script>
+{% endblock %}

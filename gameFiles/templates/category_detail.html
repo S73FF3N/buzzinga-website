@@ -24,11 +24,35 @@
         {% endif %}
     </div>
     <div class="d-flex flex-wrap gap-2" id="quiz-actions">
-        <button class="btn btn-outline-light" type="button" disabled title="Online spielen kommt bald"><i class="fa-solid fa-play me-1" aria-hidden="true"></i>Online spielen (bald)</button>
         <a href="{% url category_download_url category.pk %}" class="btn btn-outline-light" id="quiz-download"><i class="fa fa-download me-1" aria-hidden="true"></i>Für Offline herunterladen</a>
         {% if own %}<a href="{% url 'gamefiles:category-edit' category.pk %}" class="btn btn-outline-light"><i class="fa-solid fa-pen me-1" aria-hidden="true"></i>Bearbeiten</a>{% endif %}
     </div>
 </div>
+
+{% if kind %}
+<form method="post" action="{% url 'play:start' category.pk %}" class="bz-start" id="play-start">
+    {% csrf_token %}
+    <div>
+        <h2 class="h5 mb-1"><i class="fa-solid fa-play me-2 text-warning" aria-hidden="true"></i>Online spielen</h2>
+        <p class="small text-muted mb-0">
+            {% if kind == 'list' %}Tippe so viele Antworten wie möglich, bevor die Zeit abläuft.
+            {% elif kind == 'sort' %}Bring die Elemente in die richtige Reihenfolge.
+            {% else %}20 Sekunden pro Frage, vier Antworten zur Wahl.{% endif %}
+            {% if plays %}{{ plays }}-mal gespielt.{% endif %}
+            {% if best is not None %}Deine Bestleistung: {{ best }} %.{% elif not user.is_authenticated %}Ohne Anmeldung; mit Konto wird dein Ergebnis gespeichert.{% endif %}
+        </p>
+    </div>
+    <fieldset class="bz-lengths" aria-label="Länge">
+        {% for value, label in lengths %}
+        <input type="radio" class="btn-check" name="length" id="length-{{ value }}" value="{{ value }}"{% if value == default_length %} checked{% endif %}>
+        <label class="btn btn-outline-light btn-sm" for="length-{{ value }}">{{ label }}</label>
+        {% endfor %}
+    </fieldset>
+    <button class="btn btn-primary btn-lg" type="submit"><i class="fa-solid fa-play me-1" aria-hidden="true"></i>Jetzt spielen</button>
+</form>
+{% else %}
+<p class="text-muted" id="play-unavailable"><i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>{{ category.game_type }} gibt es online noch nicht – dieses Quiz kannst du im Offline-Spiel spielen.</p>
+{% endif %}
 
 {% if category.private %}<div class="alert alert-info">Dieses Quiz ist ein Entwurf und nur für dich sichtbar.</div>{% endif %}
 

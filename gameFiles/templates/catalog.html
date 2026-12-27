@@ -11,10 +11,11 @@
         <button class="btn btn-outline-light btn-sm">Suchen</button>
     </form>
 </div>
-<p class="ql-lead">Online spielen im Browser kommt bald. Bis dahin kannst du jedes Quiz für das <a href="{% url 'offline:home' %}">Offline-Spiel</a> herunterladen.</p>
+<p class="ql-lead">Quizze mit <span class="bz-online"><i class="fa-solid fa-play" aria-hidden="true"></i> online</span> spielst du direkt hier im Browser, alle anderen im <a href="{% url 'offline:home' %}">Offline-Spiel</a>.</p>
 
 <nav class="ql-pills" aria-label="Spielart" id="game-type-filter">
-    <a href="{% url 'play:catalog' %}{% if query %}?q={{ query|urlencode }}{% endif %}"{% if not selected %} class="active" aria-current="true"{% endif %}>Alle</a>
+    <a href="{% url 'play:catalog' %}{% if query %}?q={{ query|urlencode }}{% endif %}"{% if not selected and not online %} class="active" aria-current="true"{% endif %}>Alle</a>
+    <a href="?online=1{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if online and not selected %} class="active" aria-current="true"{% endif %} id="filter-online"><i class="fa-solid fa-play me-1" aria-hidden="true"></i>Online spielbar</a>
     {% for gt in game_types %}
     <a href="?spielart={{ gt.pk }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}"{% if selected == gt %} class="active" aria-current="true"{% endif %}>{% if gt.logo %}<i class="fa fa-{{ gt.logo }} me-1" aria-hidden="true"></i>{% endif %}{{ gt.name_de }}</a>
     {% endfor %}
@@ -26,6 +27,7 @@
     <a class="bz-quiz" href="{% url 'play:quiz' c.pk %}">
         <span class="bz-quiz-title">{% if c.logo %}<i class="fa fa-{{ c.logo }}" aria-hidden="true"></i>{% endif %}{{ c.name_de }}</span>
         <span class="bz-quiz-meta">{% if not selected %}{{ c.game_type }} · {% endif %}{{ c.file_count }} Frage{{ c.file_count|pluralize:"n" }}</span>
+        {% if c.game_type_id in playable %}<span class="bz-online mt-auto"><i class="fa-solid fa-play" aria-hidden="true"></i> online</span>{% endif %}
     </a>
     {% empty %}
     <p class="text-muted">Keine Quizze gefunden.</p>
