@@ -1,0 +1,8 @@
+{% comment %}Context: pick (from quizliga.services.competition_pick.pick).{% endcomment %}
+{% if pick.choices %}
+    <div class="ql-pills" role="tablist" aria-label="Wettbewerb" id="competition-pick">
+        {% for c in pick.choices %}<a href="{{ c.url }}"{% if c.active %} class="active" aria-current="page"{% endif %}>{{ c.label }}</a>{% endfor %}
+    </div>
+{% elif pick.single %}
+    <p class="small text-muted mb-3" id="competition-single">Wettbewerb: {{ pick.single.name }}</p>
+{% endif %}

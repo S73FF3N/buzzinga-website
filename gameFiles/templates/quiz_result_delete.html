@@ -4,7 +4,7 @@
 {% block title %}Ergebnis löschen{% endblock %}
 
 {% block content %}
-{% quizliga_nav "quizabende" %}
+{% quizliga_nav "ergebnisse" %}
 <div class="ql-tile" style="max-width: 640px;">
     <h1 class="h4">Ergebnis löschen?</h1>
     <p>{{ result.game_type.name_de }} – {{ result.category_label }} vom {{ result.quiz_date|date:"d.m.Y" }} (Quizmaster: {{ result.quizmaster|qname }}).

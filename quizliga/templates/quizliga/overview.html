@@ -66,16 +66,16 @@
     </section>
     <section class="col-md-6" aria-labelledby="latest-title">
         <div class="ql-tile">
-            <h2 class="h6" id="latest-title">Letzte Quizabende</h2>
+            <h2 class="h6" id="latest-title">Letzte Ergebnisse</h2>
             {% if latest %}
             <ul class="list-unstyled mb-2">
                 {% for r in latest %}<li class="mb-1"><a href="{% url 'quizliga:result' r.pk %}">{{ r.game_type.name_de }} – {{ r.category_label }}</a>
                     <span class="text-muted small">· {{ r.quiz_date|date:"d.m.Y" }} · Quizmaster {% player_name r.quizmaster portraits %}</span></li>{% endfor %}
             </ul>
             {% else %}
-            <p class="text-muted">Noch keine Quizabende eingetragen.</p>
+            <p class="text-muted">Noch keine Ergebnisse eingetragen.</p>
             {% endif %}
-            <a class="small" href="{% url 'quizliga:results' %}">Alle Quizabende</a>
+            <a class="small" href="{% url 'quizliga:results' %}">Alle Ergebnisse</a>
         </div>
     </section>
 </div>

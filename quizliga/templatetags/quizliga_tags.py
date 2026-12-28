@@ -63,10 +63,10 @@ def qname(user):
 
     return name_of(user)
 
-# Grouped by task: Quizabende covers results and plans, Ich covers profile, badges and shop.
+# Grouped by task: Ergebnisse covers results and plans, Ich covers profile, badges and shop.
 NAV = [
     ("uebersicht", "Übersicht", "quizliga:overview"),
-    ("quizabende", "Quizabende", "quizliga:results"),
+    ("ergebnisse", "Ergebnisse", "quizliga:results"),
     ("rangliste", "Rangliste", "quizliga:leaderboard"),
     ("saisons", "Saisons", "quizliga:seasons"),
     ("teams", "Teams & Tipps", "quizliga:teams"),

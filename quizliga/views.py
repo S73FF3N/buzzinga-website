@@ -418,8 +418,11 @@ def results(request):
     from gameFiles.models import QuizGameResult
     from gameFiles.services.quiz_results import open_results_for
 
+    from .services import competition_pick
+
     org = request.quiz_org
-    filterset = QuizGameResultFilter(request.GET, queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams()
+    chosen = competition_pick.pick(request, org)
+    filterset = QuizGameResultFilter(competition_pick.filter_data(request, chosen), queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams()
                                      .annotate(stars=Avg("reviews__stars"), review_count=Count("reviews", distinct=True)),
                                      org=org)
     page = Paginator(filterset.qs.order_by("-quiz_date", "-created_at"), 20).get_page(request.GET.get("seite"))
@@ -434,7 +437,7 @@ def results(request):
     query = request.GET.copy()
     query.pop("seite", None)
     return render(request, "quizliga/results.html", {
-        "rows": rows, "page": page, "query": query.urlencode(), "filterset": filterset,
+        "rows": rows, "page": page, "query": query.urlencode(), "filterset": filterset, "pick": chosen,
         "portraits": quiz_avatar.portraits(people, org=org),
         "open_results": open_results_for(request.user, org), "unreviewed": reviews.unreviewed_for(request.user, org),
     })

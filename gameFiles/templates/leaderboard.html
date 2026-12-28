@@ -16,6 +16,8 @@
 
 {% include "quizliga/_todo.html" %}
 
+{% include "quizliga/_competition_pick.html" %}
+
 <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-3">
     <div class="ql-pills mb-0" role="tablist">
         <a href="{{ tab_urls.rating }}"{% if tab == 'rating' %} class="active"{% endif %}>Rating</a>
@@ -26,18 +28,14 @@
         <summary class="btn btn-outline-light btn-sm"><i class="fa-solid fa-filter me-1"></i>Filter{% if filters_used %} ({{ filters_used }}){% endif %}</summary>
         <form method="get" class="row g-2 align-items-end mt-2">
             <input type="hidden" name="tab" value="{{ tab }}">
+            <input type="hidden" name="competition" value="{{ pick.competition.pk|default:'' }}">
             <div class="col-6 col-md-auto">{{ filterset.form.game_type.label_tag }}{% render_field filterset.form.game_type class="form-select form-select-sm" %}</div>
             <div class="col-6 col-md-auto">{{ filterset.form.quiz_date__gte.label_tag }}{% render_field filterset.form.quiz_date__gte class="form-control form-control-sm" %}</div>
             <div class="col-6 col-md-auto">{{ filterset.form.quiz_date__lte.label_tag }}{% render_field filterset.form.quiz_date__lte class="form-control form-control-sm" %}</div>
-            {% if user.is_superuser %}
-                <div class="col-6 col-md-auto">{{ filterset.form.competition.label_tag }}{% render_field filterset.form.competition class="form-select form-select-sm" %}</div>
-            {% else %}
-                {% if request.GET.competition %}<input type="hidden" name="competition" value="{{ request.GET.competition }}">{% endif %}
-            {% endif %}
             <div class="col-6 col-md-auto">{{ filterset.form.quizmaster.label_tag }}{% render_field filterset.form.quizmaster class="form-select form-select-sm" %}</div>
             <div class="col-12 col-md-auto">
                 <button class="btn btn-primary btn-sm">Anwenden</button>
-                <a class="btn btn-link btn-sm" href="?tab={{ tab }}{% if request.GET.competition %}&amp;competition={{ request.GET.competition }}{% endif %}">Zurücksetzen</a>
+                <a class="btn btn-link btn-sm" href="?tab={{ tab }}&amp;competition={{ pick.competition.pk|default:'' }}">Zurücksetzen</a>
             </div>
         </form>
     </details>

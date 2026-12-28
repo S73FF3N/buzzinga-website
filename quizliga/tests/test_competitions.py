@@ -82,6 +82,27 @@ class CompetitionTests(QuizFixtures, TestCase):
         response = self.client.get(reverse("quizliga:leaderboard") + "?tab=rating&competition=")
         self.assertEqual({e["user"].username for e in response.context["rating_entries"]}, {"anna", "carla"})
 
+    def test_competition_pills_on_rangliste_and_ergebnisse(self):
+        self.quiz([(9, ["anna"]), (4, ["carla"])], day=1)  # noxt!
+        lunch_result = self.quiz([(7, ["anna"]), (3, ["ben"])], day=2)
+        QuizGameResult.objects.filter(pk=lunch_result.pk).update(competition=self.lunch)
+        self.client.force_login(self.users["anna"])
+        for name in ("quizliga:leaderboard", "quizliga:results"):
+            url = reverse(name)
+            page = self.client.get(url + f"?competition={self.lunch.pk}")
+            self.assertContains(page, 'id="competition-pick"')
+            self.assertContains(page, ">Alle</a>")
+            self.assertContains(page, f'?competition={self.group.pk}"')
+            self.assertNotContains(page, 'name="competition" class="form-select')  # not a filter any more
+            self.assertEqual(page.context["pick"]["competition"], self.lunch)
+            # remembered: the next visit without a choice shows the same competition
+            self.assertEqual(self.client.get(url).context["pick"]["competition"], self.lunch)
+            self.assertIsNone(self.client.get(url + "?competition=").context["pick"]["competition"])
+        page = self.client.get(reverse("quizliga:results") + f"?competition={self.lunch.pk}")
+        self.assertEqual([r["result"].pk for r in page.context["rows"]], [lunch_result.pk])
+        page = self.client.get(reverse("quizliga:results") + "?competition=")
+        self.assertEqual(len(page.context["rows"]), 2)
+
     def test_season_admin(self):
         self.client.force_login(self.users["anna"])
         self.assertEqual(self.client.get(reverse("quizliga:season-admin")).status_code, 404)
@@ -167,3 +188,15 @@ class GroupsToCompetitionsMigrationTests(TransactionTestCase):
         self.assertEqual(members, {"anna", "ben", "member"})
         self.assertEqual(apps.get_model("gameFiles", "QuizGameResult").objects.get().competition_id, competition.pk)
         self.assertEqual(apps.get_model("quizliga", "QuizSeason").objects.get().competition_id, competition.pk)
+
+
+class SingleCompetitionTests(QuizFixtures, TestCase):
+    def test_only_competition_is_named_not_offered(self):
+        self.quiz([(9, ["anna"]), (4, ["carla"])], day=1)
+        self.client.force_login(self.users["anna"])
+        for name in ("quizliga:leaderboard", "quizliga:results"):
+            page = self.client.get(reverse(name))
+            self.assertNotContains(page, 'id="competition-pick"')
+            self.assertContains(page, 'id="competition-single"')
+            self.assertContains(page, "Wettbewerb: noxt!")
+        self.assertContains(self.client.get(reverse("quizliga:results")), "<h1>Ergebnisse</h1>")

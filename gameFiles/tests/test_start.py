@@ -58,7 +58,7 @@ class StartPageTests(TestCase):
         self.assertEqual(response["Location"], "/buzzinga/quizliga/rangliste/?tab=rating")
         self.assertEqual(self.client.get("/gameFiles/")["Location"], "/buzzinga/spiele/")
         self.assertEqual(self.client.get("/quizliga/quizze/")["Location"], "/buzzinga/quizliga/quizze/")
-        self.assertEqual(self.client.get("/buzzinga/quizliga/quizze/")["Location"], "/buzzinga/quizliga/quizabende/")
+        self.assertEqual(self.client.get("/buzzinga/quizliga/quizze/")["Location"], "/buzzinga/quizliga/ergebnisse/")
         self.assertEqual(self.client.post("/gameFiles/api/quiz-results/").status_code, 308)
 
     def test_login_leads_to_the_start_page(self):
