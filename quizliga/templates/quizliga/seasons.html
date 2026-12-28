@@ -6,7 +6,15 @@
 {% block content %}
 {% quizliga_nav "saisons" %}
 <div>
-    <div class="ql-head"><h1>Saisons</h1></div>
+    <div class="ql-head">
+        <h1>Saisons</h1>
+        {% if may_manage %}
+        <div class="d-flex flex-wrap gap-2" id="season-actions">
+            <a class="btn btn-primary" href="{% url 'quizliga:season-new' %}" id="season-new"><i class="fa-solid fa-plus me-1" aria-hidden="true"></i>Neue Saison</a>
+            <a class="btn btn-outline-light" href="{% url 'quizliga:season-admin' %}">Saisons verwalten</a>
+        </div>
+        {% endif %}
+    </div>
     <p class="ql-lead">
         In jeder Saison starten alle bei 1000. Wer genug Quizze gespielt hat, wird platziert. Am Ende gibt es für Platz 1–3
         ⚡ {{ prizes.1 }} / {{ prizes.2 }} / {{ prizes.3 }} Geistesblitze, für den Sieger den Titel „Quizmeister“ und den goldenen Buzzer.
@@ -15,7 +23,7 @@
 
     {% for row in rows %}
         <section class="ql-tile mb-4">
-            <h2 class="h5 mb-0">{{ row.season.name }}</h2>
+            <h2 class="h5 mb-0">{{ row.season.name }}{% if row.season.pk in editable %} <a class="small fw-normal ms-2" href="{% url 'quizliga:season-edit' row.season.pk %}">Bearbeiten</a>{% endif %}</h2>
             <div class="small text-muted mb-3">
                 {{ row.season.start|date:"d.m.Y" }} – {{ row.season.end|date:"d.m.Y" }}
                 · {% if row.season.competition %}{{ row.season.competition.name }}{% else %}alle Wettbewerbe{% endif %}
@@ -61,7 +69,9 @@
             {% endif %}
         </section>
     {% empty %}
-        <div class="ql-empty">Noch keine Saisons. Ein Admin legt sie im Django-Admin unter „Quizliga → Saisons“ an.</div>
+        <div class="ql-empty">Noch keine Saisons.
+            {% if may_manage %}<a href="{% url 'quizliga:season-new' %}">Lege die erste Saison an.</a>
+            {% else %}Die Admins deiner Organisation legen sie an.{% endif %}</div>
     {% endfor %}
 </div>
 {% endblock %}

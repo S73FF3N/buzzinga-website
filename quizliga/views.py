@@ -86,6 +86,7 @@ def overview(request):
         "open_results": open_results_for(request.user, org), "unreviewed": reviews.unreviewed_for(request.user, org),
         "portraits": quiz_avatar.portraits(people, org=org),
         "live_games": running_games(org),
+        "season_new": not season and _season_rights(request),
     })
 
 
@@ -341,8 +342,11 @@ def season_list(request):
         rows.append({"season": season, "podium": podium, "awards": awards, "quizzes": len(results),
                      "placed": sum(1 for e in entries if e["place"]), "leaders": entries[:5] if season.is_running else []})
         people += [e["user"] for e in rows[-1]["leaders"]]
+    may_manage = _season_rights(request)
+    editable = set(request.season_scope.values_list("pk", flat=True)) if may_manage else set()
     return render(request, "quizliga/seasons.html", {
         "rows": rows, "portraits": quiz_avatar.portraits(people, org=request.quiz_org), "prizes": g.SEASON_PRIZES,
+        "may_manage": may_manage, "editable": editable,
     })
 
 
@@ -519,13 +523,10 @@ def set_name(request):
     return redirect("quizliga:me")
 
 
-def _season_admin(view):
-    """Admins of the organisation and competition leads (404 for everyone else).
-    ``request.season_scope``: the seasons they may manage."""
-    from functools import wraps
-
+def _season_rights(request):
+    """Sets ``request.led``, ``request.is_org_admin`` and ``request.season_scope`` (the seasons the person may
+    manage); returns whether they may manage seasons at all: organisation admins and competition leads."""
     from django.db.models import Q
-    from django.http import Http404
 
     from organizations.access import can_manage
     from organizations.joining import led_competitions
@@ -533,18 +534,27 @@ def _season_admin(view):
 
     from .models import QuizSeason
 
+    org = request.quiz_org
+    request.led = led_competitions(request.user, org, BUZZINGA)
+    request.is_org_admin = can_manage(request.user, org)
+    seasons_ = QuizSeason.objects.filter(organization=org)
+    if not request.is_org_admin:  # leads: only the seasons of their competitions
+        seasons_ = seasons_.filter(Q(competition__in=request.led))
+    request.season_scope = seasons_
+    return request.is_org_admin or request.led.exists()
+
+
+def _season_admin(view):
+    """Admins of the organisation and competition leads (404 for everyone else)."""
+    from functools import wraps
+
+    from django.http import Http404
+
     @quizliga_required
     @wraps(view)
     def wrapper(request, *args, **kwargs):
-        org = request.quiz_org
-        request.led = led_competitions(request.user, org, BUZZINGA)
-        request.is_org_admin = can_manage(request.user, org)
-        if not request.is_org_admin and not request.led.exists():
+        if not _season_rights(request):
             raise Http404
-        seasons_ = QuizSeason.objects.filter(organization=org)
-        if not request.is_org_admin:  # leads: only the seasons of their competitions
-            seasons_ = seasons_.filter(Q(competition__in=request.led))
-        request.season_scope = seasons_
         return view(request, *args, **kwargs)
 
     return wrapper
