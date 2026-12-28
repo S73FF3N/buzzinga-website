@@ -16,13 +16,14 @@ class CategoryForm(forms.ModelForm):
     class Meta:
         model = Category
         form_tag = False
-        fields = ('name_de', 'game_type', 'description_de', 'logo', 'private')
+        fields = ('name_de', 'game_type', 'description_de', 'logo', 'as_of', 'source')
+        widgets = {'as_of': forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M')}
 
     def __init__(self, *args, **kwargs):
-        user = kwargs.pop('user', None)
+        # Published or not is decided only by the action "Veröffentlichen" in the quiz editor.
+        kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
-        if user is None or not user.has_perm('gameFiles.can_change_private'):
-            self.fields.pop('private', None)
+        self.fields['as_of'].input_formats = ['%Y-%m-%dT%H:%M', '%Y-%m-%d %H:%M', '%d.%m.%Y %H:%M', '%Y-%m-%d', '%d.%m.%Y']
 
 
 class BaseMediaForm(forms.ModelForm):

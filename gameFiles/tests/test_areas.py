@@ -37,7 +37,7 @@ class AreaTests(TestCase):
         self.assertEqual(positions, sorted(positions))
         for key in ("play", "quizliga", "create", "offline"):
             self.assertIn(f'id="area-{key}"', page)
-        self.assertNotIn('id="buzzinga-installer"', page)  # moved into the area Offline
+        self.assertNotIn('id="buzzinga-repo"', page)  # moved into the area Offline
 
     def test_active_area(self):
         def active(url):
@@ -122,8 +122,9 @@ class AreaTests(TestCase):
 
     def test_offline_area(self):
         page = self.client.get(reverse("offline:home"))
-        self.assertContains(page, 'id="buzzinga-installer"')
-        self.assertContains(page, "/media/installer/buzzinga_game_installer.exe")
+        self.assertContains(page, 'id="buzzinga-repo"')
+        self.assertContains(page, 'href="https://github.com/S73FF3N/buzzinga"')
+        self.assertNotContains(page, "buzzinga_game_installer.exe")
         for name in ("offline:instructions", "offline:solutions", "play:catalog", "quizliga:overview"):
             self.assertContains(page, reverse(name))
 

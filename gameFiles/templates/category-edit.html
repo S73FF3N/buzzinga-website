@@ -54,11 +54,23 @@
                     
                     <div class="col-12 col-lg-6 mb-3">
                         <div class="form-group">
-                            {{ form.private.label_tag }}
-                            {% render_field form.private class="form-check-input" aria-label="Privat" %}
-                            {% if form.private.errors %}
+                            {{ form.as_of.label_tag }} <span class="text-muted small">(optional)</span>
+                            {% render_field form.as_of class="form-control" aria-label="Stand" %}
+                            {% if form.as_of.errors %}
                                 <div class="invalid-feedback d-block">
-                                    {{ form.private.errors }}
+                                    {{ form.as_of.errors }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="col-12 mb-3">
+                        <div class="form-group">
+                            {{ form.source.label_tag }} <span class="text-muted small">(optional)</span>
+                            {% render_field form.source class="form-control" placeholder="z. B. Link zur Quelle" aria-label="Quelle" %}
+                            {% if form.source.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {{ form.source.errors }}
                                 </div>
                             {% endif %}
                         </div>
