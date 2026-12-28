@@ -99,6 +99,25 @@ class CompetitionTests(QuizFixtures, TestCase):
         self.client.post(reverse("quizliga:season-edit", args=[season.pk]), {"delete": "1"})
         self.assertFalse(QuizSeason.objects.exists())
 
+    def test_seasons_page_lets_admins_create_seasons(self):
+        seasons_url, new_url = reverse("quizliga:seasons"), reverse("quizliga:season-new")
+        self.client.force_login(self.users["anna"])  # member: no way to create one
+        page = self.client.get(seasons_url)
+        self.assertNotContains(page, 'id="season-new"')
+        self.assertNotContains(page, new_url)
+        self.assertNotContains(page, "Django-Admin")
+        self.assertNotContains(self.client.get(reverse("quizliga:overview")), 'id="overview-season-new"')
+
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(seasons_url), 'id="season-new"')
+        self.assertContains(self.client.get(reverse("quizliga:overview")), 'id="overview-season-new"')
+        self.assertContains(self.client.get(reverse("quizliga:season-admin")), f'href="{seasons_url}"')
+        self.client.post(new_url, {"name": "Frühling", "competition": "", "start": "2026-03-01",
+                                   "end": "2026-05-31", "min_quizzes": 3})
+        season = QuizSeason.objects.get(name="Frühling")
+        self.assertEqual((season.organization, season.competition), (self.org, None))
+        self.assertContains(self.client.get(seasons_url), reverse("quizliga:season-edit", args=[season.pk]))
+
     def test_management_link_only_for_admins(self):
         self.client.force_login(self.users["anna"])
         self.assertNotContains(self.client.get(reverse("home")), 'id="org-manage"')

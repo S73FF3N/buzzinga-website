@@ -61,6 +61,7 @@
             <p class="text-muted">Noch kein Rating berechnet.</p>
             {% endif %}
             <a class="small" href="{% url 'quizliga:leaderboard' %}">Ganze Rangliste</a>
+            {% if season_new %}<a class="small ms-2" href="{% url 'quizliga:season-new' %}" id="overview-season-new">Saison anlegen</a>{% endif %}
         </div>
     </section>
     <section class="col-md-6" aria-labelledby="latest-title">
