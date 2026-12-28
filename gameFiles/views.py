@@ -25,14 +25,14 @@ from quizliga.models import RatingSnapshot
 from quizliga.services import rating, reviews
 from quizliga.services import seasons as quiz_seasons
 from quizliga.services import stakes as quiz_stakes
+from quizliga.services import competition_pick
 from quizliga.models import QuizBounty
 from quizliga.services.profile import levels_for
 from quizliga import names as quiz_names
 from quizliga import avatar as quiz_avatar
 from quizliga.access import quizliga_api_required, quizliga_required
 from organizations.access import participants_of
-from organizations.current import current_competition, current_org, switch_competition
-from organizations.models import BUZZINGA
+from organizations.current import current_org
 
 from dal import autocomplete
 from itertools import chain
@@ -860,11 +860,8 @@ def leaderboard_view(request):
     org = request.quiz_org
     quiz_seasons.ensure_closed()
     quiz_stakes.settle_and_recompute()
-    data = request.GET.copy()
-    if 'competition' not in data:  # the competition looked at last; "" shows all competitions
-        current = current_competition(request, BUZZINGA)
-        data['competition'] = current.pk if current else ''
-    filterset = QuizGameResultFilter(data, queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams(),
+    chosen = competition_pick.pick(request, org)
+    filterset = QuizGameResultFilter(competition_pick.filter_data(request, chosen), queryset=QuizGameResult.objects.confirmed().of_org(org).with_teams(),
                                      org=org)
     # Chronological order matters for the streaks.
     results = filterset.qs.order_by("quiz_date", "created_at", "id")
@@ -881,11 +878,8 @@ def leaderboard_view(request):
 
     # The rating is one per person and organisation; a competition only picks whose rating is shown:
     # its participants (its own ranking).
-    competition = filterset.form.cleaned_data.get('competition') if filterset.is_valid() else None
-    rating_players = None
-    if competition:
-        switch_competition(request, competition)
-        rating_players = participants_of(competition).values('pk')
+    competition = chosen['competition']
+    rating_players = participants_of(competition).values('pk') if competition else None
     season_list = quiz_seasons.seasons_for(org, competition)
     wanted = request.GET.get('saison')
     season = next((s for s in season_list if str(s.pk) == wanted), None)
@@ -930,6 +924,7 @@ def leaderboard_view(request):
         'open_results': open_results_for(request.user, org),
         'filterset': filterset,
         'filters_used': filters_used,
+        'pick': chosen,
         **summary,
     })
 

@@ -1,13 +1,13 @@
 {% extends "index.html" %}
 {% load widget_tweaks quizliga_tags %}
 
-{% block title %}Quizabende{% endblock %}
+{% block title %}Ergebnisse{% endblock %}
 
 {% block content %}
-{% quizliga_nav "quizabende" %}
+{% quizliga_nav "ergebnisse" %}
 
 <div class="ql-head">
-    <h1>Quizabende</h1>
+    <h1>Ergebnisse</h1>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-primary" href="{% url 'quizliga:live-new' %}"><i class="fa-solid fa-tower-broadcast me-1" aria-hidden="true"></i>Live-Quiz starten</a>
         <a class="btn btn-outline-light" href="{% url 'quizliga:result-create' %}"><i class="fa-solid fa-plus me-1"></i>Ergebnis eintragen</a>
@@ -16,7 +16,10 @@
 
 {% include "quizliga/_todo.html" %}
 
+{% include "quizliga/_competition_pick.html" %}
+
 <form method="get" class="row g-2 align-items-end mb-3">
+    <input type="hidden" name="competition" value="{{ pick.competition.pk|default:'' }}">
     <div class="col-6 col-md-auto">{{ filterset.form.game_type.label_tag }}{% render_field filterset.form.game_type class="form-select form-select-sm" %}</div>
     <div class="col-6 col-md-auto">{{ filterset.form.quizmaster.label_tag }}{% render_field filterset.form.quizmaster class="form-select form-select-sm" %}</div>
     <div class="col-6 col-md-auto">{{ filterset.form.quiz_date__gte.label_tag }}{% render_field filterset.form.quiz_date__gte class="form-control form-control-sm" %}</div>
@@ -33,7 +36,7 @@
                 <tr>
                     <td class="text-nowrap">{{ row.result.quiz_date|date:"d.m.Y" }}</td>
                     <td><a href="{% url 'quizliga:result' row.result.pk %}">{{ row.result.game_type.name_de }} – {{ row.result.category_label }}</a>
-                        <div class="small text-muted">{{ row.teams }} Teams{% if row.result.competition %} · {{ row.result.competition.name }}{% endif %}</div></td>
+                        <div class="small text-muted">{{ row.teams }} Teams{% if pick.choices and not pick.competition %} · {{ row.result.competition.name }}{% endif %}</div></td>
                     <td>
                         {% for team in row.winners %}<div class="small text-muted">{{ team.label }} ({{ team.points }})</div>{% endfor %}
                         <div class="d-flex flex-wrap gap-1 mt-1">{% for u in row.members %}<span title="{% with entry=portraits|get_item:u.pk %}{{ entry.name }}{% endwith %}">{% avatar u portraits "ql-avatar-sm" %}</span>{% endfor %}</div>
@@ -53,6 +56,6 @@
         </nav>
     {% endif %}
 {% else %}
-    <div class="ql-empty">Noch keine bestätigten Quizze{% if query %} für diese Auswahl{% endif %}.</div>
+    <div class="ql-empty">Noch keine bestätigten Ergebnisse{% if query %} für diese Auswahl{% endif %}.</div>
 {% endif %}
 {% endblock %}

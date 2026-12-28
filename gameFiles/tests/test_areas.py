@@ -149,17 +149,20 @@ class AreaTests(TestCase):
             "/buzzinga/spiele/solution-form/": "/buzzinga/offline/loesungen/",
             "/buzzinga/spiele/solution/3/7/": "/buzzinga/offline/loesungen/3/7/",
             "/buzzinga/spiele/leaderboard/?tab=rating": "/buzzinga/quizliga/rangliste/?tab=rating",
-            "/buzzinga/spiele/quiz/new/": "/buzzinga/quizliga/quizabende/neu/",
-            "/buzzinga/spiele/quiz/5/": "/buzzinga/quizliga/quizabende/5/",
-            "/buzzinga/spiele/quiz/5/edit/": "/buzzinga/quizliga/quizabende/5/bearbeiten/",
-            "/buzzinga/quizliga/quiz/5/bewerten/": "/buzzinga/quizliga/quizabende/5/bewerten/",
+            "/buzzinga/spiele/quiz/new/": "/buzzinga/quizliga/ergebnisse/neu/",
+            "/buzzinga/spiele/quiz/5/": "/buzzinga/quizliga/ergebnisse/5/",
+            "/buzzinga/spiele/quiz/5/edit/": "/buzzinga/quizliga/ergebnisse/5/bearbeiten/",
+            "/buzzinga/quizliga/quiz/5/bewerten/": "/buzzinga/quizliga/ergebnisse/5/bewerten/",
+            "/buzzinga/quizliga/quizabende/": "/buzzinga/quizliga/ergebnisse/",
+            "/buzzinga/quizliga/quizabende/?seite=2": "/buzzinga/quizliga/ergebnisse/?seite=2",
+            "/buzzinga/quizliga/quizabende/5/bearbeiten/": "/buzzinga/quizliga/ergebnisse/5/bearbeiten/",
         }
         for old, new in cases.items():
             response = self.client.get(old)
             self.assertEqual((response.status_code, response["Location"]), (308, new), old)
         # 308 keeps the method: forms posted to the old address still arrive
         response = self.client.post("/buzzinga/spiele/quiz/5/confirm/")
-        self.assertEqual((response.status_code, response["Location"]), (308, "/buzzinga/quizliga/quizabende/5/bestaetigen/"))
+        self.assertEqual((response.status_code, response["Location"]), (308, "/buzzinga/quizliga/ergebnisse/5/bestaetigen/"))
 
 
 class QuizligaNavTests(TestCase):
@@ -167,4 +170,4 @@ class QuizligaNavTests(TestCase):
         from quizliga.templatetags.quizliga_tags import NAV
 
         self.assertEqual([label for _, label, _ in NAV],
-                         ["Übersicht", "Quizabende", "Rangliste", "Saisons", "Teams & Tipps", "Ich"])
+                         ["Übersicht", "Ergebnisse", "Rangliste", "Saisons", "Teams & Tipps", "Ich"])
