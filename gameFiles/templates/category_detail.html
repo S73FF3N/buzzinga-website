@@ -73,14 +73,16 @@
             <div class="text-muted">{{ category.game_type }}</div>
         </div>
     </div>
+    {% if category.as_of or category.source %}
     <div class="col-md-6 col-12">
-        <div class="ql-tile">
-            <h2 class="h6 text-muted">Beispiele</h2>
-            <ul class="list-unstyled m-0">
-                {% for e in category.examples %}<li>{{ e.solution }}</li>{% empty %}<li class="text-muted">Noch keine Fragen.</li>{% endfor %}
-            </ul>
+        <div class="ql-tile" id="quiz-meta">
+            <dl class="m-0">
+                {% if category.as_of %}<dt class="text-muted small">Stand</dt><dd>{{ category.as_of|date:"d.m.Y, H:i" }}</dd>{% endif %}
+                {% if category.source %}<dt class="text-muted small">Quelle</dt><dd class="mb-0">{{ category.source|urlize }}</dd>{% endif %}
+            </dl>
         </div>
     </div>
+    {% endif %}
 </div>
 {% if kind and not category.private %}
 <section class="ql-tile mt-3" id="leaderboard" aria-labelledby="leaderboard-title">

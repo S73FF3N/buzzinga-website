@@ -127,6 +127,34 @@ class PermissionTests(EditorFixtures, TestCase):
         self.assertRedirects(response, reverse("create:editor", args=[new.pk]), fetch_redirect_response=False)
         self.assertTrue(new.private)
 
+    def test_settings_have_no_private_field_but_as_of_and_source(self):
+        """Publishing happens only through the action "Veröffentlichen"; Stand and Quelle are optional."""
+        for user in (self.author, self.redaktion):
+            self.client.force_login(user)
+            form = self.client.get(reverse("gamefiles:category-create")).context["form"]
+            self.assertNotIn("private", form.fields)
+            self.assertFalse(form.fields["as_of"].required)
+            self.assertFalse(form.fields["source"].required)
+        self.client.force_login(self.author)
+        data = {"name_de": "Flüsse", "game_type": self.mc.pk, "description_de": "Flüsse der Welt",
+                "private": "", "as_of": "2026-12-01T18:30", "source": "https://de.wikipedia.org/wiki/Fluss"}
+        response = self.client.post(reverse("gamefiles:category-edit", args=[self.public.pk]), data)
+        self.assertEqual(response.status_code, 302)
+        self.public.refresh_from_db()
+        self.assertFalse(self.public.private)  # a stray "private" in the request changes nothing
+        self.assertEqual(self.public.source, "https://de.wikipedia.org/wiki/Fluss")
+        self.assertEqual((self.public.as_of.year, self.public.as_of.month, self.public.as_of.day), (2026, 12, 1))
+        page = self.client.get(reverse("play:quiz", args=[self.public.pk]))
+        self.assertContains(page, 'id="quiz-meta"')
+        self.assertContains(page, "01.12.2026")
+        self.assertContains(page, 'href="https://de.wikipedia.org/wiki/Fluss"')
+        self.assertNotContains(page, "Beispiele")
+
+    def test_detail_page_without_as_of_and_source(self):
+        page = self.client.get(reverse("play:quiz", args=[self.public.pk]))
+        self.assertNotContains(page, 'id="quiz-meta"')
+        self.assertNotContains(page, "Beispiele")
+
 
 class PublishTests(EditorFixtures, TestCase):
     def post(self, action, category=None, **extra):

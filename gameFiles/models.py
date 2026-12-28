@@ -16,7 +16,6 @@ def upload_storage():
     # function instead of the machine-specific UPLOAD_ROOT path.
     return FileSystemStorage(location=settings.UPLOAD_ROOT, base_url='/uploads')
 
-import random
 import uuid
 
 DIFFICULTY = [(i + 1, i + 1) for i in range(10)]
@@ -62,6 +61,10 @@ class Category(models.Model):
     description_de = models.TextField(verbose_name="Beschreibung")
     private = models.BooleanField(default=True, verbose_name="Privat")
     logo = models.CharField(max_length=20, blank=True)
+    as_of = models.DateTimeField(null=True, blank=True, verbose_name="Stand",
+                                 help_text="Zeitpunkt, auf den sich die Antworten beziehen (optional).")
+    source = models.CharField(max_length=300, blank=True, verbose_name="Quelle",
+                              help_text="Woher die Antworten stammen, z. B. ein Link (optional).")
 
     created_on = models.DateTimeField(auto_now_add=True, db_index=True)
     created_by = models.ForeignKey('auth.User', default=1, on_delete=models.SET_DEFAULT)
@@ -82,12 +85,6 @@ class Category(models.Model):
     def amount_files(self):
         related_objects = self.get_related_objects()
         return related_objects.filter(private_new=False).count() if related_objects else 0
-
-    def examples(self):
-        related_objects = self.get_related_objects().filter(private_new=False)
-        category_element_id_list = list(related_objects.values_list('id', flat=True))
-        random_category_element_id_list = random.sample(category_element_id_list, min(len(category_element_id_list), 5))
-        return related_objects.filter(id__in=random_category_element_id_list)
 
     def latest_elements(self):
         related_objects = self.get_related_objects()
